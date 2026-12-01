@@ -34,6 +34,7 @@ const baseOpacity = computed(() => (props.state === 'popped' ? 0.3 : 1))
     class="group cursor-grab outline-none"
     :aria-label="$t(`parts.${part.kind}`)"
     :data-part-id="part.id"
+    :data-kind="part.kind"
     :data-lit="litAttr"
     :data-state="state"
     :transform="transform"

@@ -5,7 +5,6 @@ import { terminalPosition } from '~/lib/circuit/geometry'
 import type { TerminalId } from '~/lib/circuit/doc'
 
 export const TAP_THRESHOLD = 6
-export const SNAP_RADIUS = 28
 export const NEAR_RADIUS = 80
 const SETTLE_MS = 300
 
@@ -13,7 +12,7 @@ type Mode =
   | { t: 'none' }
   | { t: 'part'; id: string; kind: string; off: Pt; sx: number; sy: number; moved: boolean; pressed: boolean; x: number; y: number }
   | { t: 'wire'; from: TerminalId; sx: number; sy: number; moved: boolean }
-  | { t: 'wiretap'; id: string }
+  | { t: 'wiretap'; id: string; anchor: Pt; sx: number; sy: number }
   | { t: 'pan'; anchor: Pt; sx: number; sy: number; moved: boolean }
   | { t: 'pinch'; d0: number; zoom0: number; anchor: Pt }
 
@@ -58,7 +57,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
   function updateDraft(from: TerminalId, cx: number, cy: number) {
     const c = view.toCanvas(cx, cy)
     let snap: TerminalId | null = null
-    let best = SNAP_RADIUS
+    let best = view.snapR.value
     const close = new Set<string>()
     for (const p of store.doc.parts) {
       for (const t of ['a', 'b'] as const) {
@@ -80,12 +79,12 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     if (m.t === 'part') {
       if (m.pressed) store.setPressed(m.id, false)
       if (m.moved) {
-        if (e && overTray(e.clientX, e.clientY)) store.removePart(m.id)
+        if (e && commitTap && overTray(e.clientX, e.clientY)) store.removePart(m.id)
         else { store.movePart(m.id, m.x, m.y, true); settle(m.id) }
         lifted.value = null
       } else if (commitTap) {
         if (m.kind === 'switch') store.toggleSwitch(m.id)
-        else if (m.kind !== 'button') select(m.id)
+        select(m.id)
       }
     } else if (m.t === 'wire') {
       if (m.moved && commitTap && draft.value?.snap) store.connect(m.from, draft.value.snap)
@@ -99,6 +98,9 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
   }
 
   function onDown(e: PointerEvent) {
+    // Floating selection buttons handle their own click.
+    if ((e.target as Element | null)?.closest?.('[data-sel-action]')) return
+    view.refreshScale()
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     try { (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId) } catch { /* synthetic pointer */ }
     if (pointers.size >= 2) {
@@ -123,7 +125,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
       if (pressed) store.setPressed(id, true)
       mode = { t: 'part', id, kind: part.kind, off: { x: c.x - part.x, y: c.y - part.y }, sx: e.clientX, sy: e.clientY, moved: false, pressed, x: part.x, y: part.y }
     } else if (wireEl) {
-      mode = { t: 'wiretap', id: wireEl.getAttribute('data-wire-id')! }
+      mode = { t: 'wiretap', id: wireEl.getAttribute('data-wire-id')!, anchor: view.toCanvas(e.clientX, e.clientY), sx: e.clientX, sy: e.clientY }
     } else {
       mode = { t: 'pan', anchor: view.toCanvas(e.clientX, e.clientY), sx: e.clientX, sy: e.clientY, moved: false }
     }
@@ -155,6 +157,12 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     } else if (m.t === 'wire') {
       if (!m.moved && far(m.sx, m.sy)) m.moved = true
       if (m.moved) updateDraft(m.from, e.clientX, e.clientY)
+    } else if (m.t === 'wiretap') {
+      // A drag that starts on a wire is a pan, not a tap.
+      if (far(m.sx, m.sy)) {
+        mode = { t: 'pan', anchor: m.anchor, sx: m.sx, sy: m.sy, moved: true }
+        view.anchorTo(m.anchor, e.clientX, e.clientY)
+      }
     } else if (m.t === 'pan') {
       if (!m.moved && far(m.sx, m.sy)) m.moved = true
       if (m.moved) view.anchorTo(m.anchor, e.clientX, e.clientY)
@@ -174,6 +182,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
   }
 
   function onWheel(e: WheelEvent) {
+    view.refreshScale()
     view.setZoomAt(view.zoom.value * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY)
   }
 

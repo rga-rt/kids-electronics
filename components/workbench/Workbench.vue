@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
@@ -15,6 +15,7 @@ import WireView from './WireView.vue'
 import TerminalView from './TerminalView.vue'
 import Tray from './Tray.vue'
 import ComponentCard from './ComponentCard.vue'
+import SelectionActions from './SelectionActions.vue'
 
 const props = withDefaults(defineProps<{ tray?: TrayItem[]; showUnits?: boolean }>(), { tray: () => [], showUnits: false })
 
@@ -36,7 +37,19 @@ const drag = usePointerDrag({
 })
 
 const selectedPart = computed(() => store.doc.parts.find((p) => p.id === store.selectedId))
+// The card docks on the side opposite the selected part (part in the right half -> card on the left);
+// the floating buttons sit on the part's inner side so they stay on screen.
+const side = computed<'left' | 'right'>(() => {
+  const p = selectedPart.value
+  return p && p.x * view.zoom.value + view.pan.value.x > 512 ? 'left' : 'right'
+})
 const selectedWire = computed(() => store.doc.wires.find((w) => w.id === store.selectedId))
+
+onMounted(() => {
+  view.refreshScale()
+  window.addEventListener('resize', view.refreshScale)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', view.refreshScale))
 
 function place(item: TrayItem, x: number, y: number) {
   store.addPart(item.kind, x, y, item.params)
@@ -144,8 +157,17 @@ function wireCurrent(id: string) {
             :near="drag.near.value.has(`${p.id}:${t}`)"
             :pending="keys.pending.value === `${p.id}:${t}`"
             :reduced="reduced"
+            :hit-r="view.hitR.value"
           />
         </template>
+        <SelectionActions
+          v-if="selectedPart"
+          :part="selectedPart"
+          :r="view.hitR.value"
+          :side="side"
+          @rotate="store.rotatePart(selectedPart.id)"
+          @delete="store.removePart(selectedPart.id)"
+        />
       </g>
     </svg>
     <div v-if="props.tray.length" ref="trayBox" data-tray-box>
@@ -155,15 +177,13 @@ function wireCurrent(id: string) {
       v-if="selectedPart"
       :kind="selectedPart.kind"
       :show-units="props.showUnits"
-      @rotate="store.rotatePart(selectedPart.id)"
-      @delete="store.removePart(selectedPart.id)"
-      @close="store.selectedId = null"
+      :side="side"
     />
-    <div v-else-if="selectedWire" class="absolute inset-x-0 bottom-20 z-20 flex justify-center">
+    <div v-else-if="selectedWire" class="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center">
       <button
         type="button"
         data-action="delete-wire"
-        class="min-h-12 min-w-12 rounded-2xl border-2 border-magenta bg-panel px-5 text-base font-bold text-magenta focus-visible:outline-3 focus-visible:outline-white"
+        class="pointer-events-auto min-h-12 min-w-12 rounded-2xl border-2 border-magenta bg-panel px-5 text-base font-bold text-magenta focus-visible:outline-3 focus-visible:outline-white"
         @click="removeSelectedWire"
       >
         {{ $t('actions.deleteWire') }}

@@ -35,13 +35,13 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
       const arrows: Record<string, [number, number]> = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] }
       const mv = arrows[key]
       if (mv) { e.preventDefault(); store.movePart(part.id, part.x + mv[0], part.y + mv[1], true) }
-      else if (key.toLowerCase() === 'r') store.rotatePart(part.id)
+      else if (key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) store.rotatePart(part.id)
       else if (key === 'Delete' || key === 'Backspace') { e.preventDefault(); store.removePart(part.id) }
-      else if (key === 'Enter' || key === ' ') {
+      else if (key === 'Enter') { e.preventDefault(); store.selectedId = part.id }
+      else if (key === ' ') {
         e.preventDefault()
         if (part.kind === 'button') store.setPressed(part.id, true)
-        else if (part.kind === 'switch' && key === ' ') store.toggleSwitch(part.id)
-        else store.selectedId = part.id
+        else if (part.kind === 'switch') store.toggleSwitch(part.id)
       }
     } else if ((key === 'Delete' || key === 'Backspace') && store.selectedId) {
       const sel = store.selectedId
@@ -51,7 +51,7 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
   }
 
   function onKeyup(e: KeyboardEvent) {
-    if (e.key !== 'Enter' && e.key !== ' ') return
+    if (e.key !== ' ') return
     const id = (e.target as Element | null)?.closest?.('[data-part-id]')?.getAttribute('data-part-id')
     if (id) store.setPressed(id, false)
   }

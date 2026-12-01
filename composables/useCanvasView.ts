@@ -8,6 +8,14 @@ export type Pt = { x: number; y: number }
 export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
   const pan = ref<Pt>({ x: 0, y: 0 })
   const zoom = ref(1)
+  // Physical px per viewBox unit at zoom 1 (the SVG's own fit scale). Refreshed on mount/resize/gestures.
+  const scale = ref(1)
+
+  function refreshScale() {
+    const el = svg.value
+    const ctm = el && typeof el.getScreenCTM === 'function' ? el.getScreenCTM() : null
+    scale.value = ctm && Number.isFinite(ctm.a) && ctm.a > 0 ? ctm.a : 1
+  }
 
   // Client px -> viewBox units (before pan/zoom). Uses the SVG's CTM when available;
   // otherwise assumes 1 px = 1 unit relative to the SVG's bounding-rect origin (happy-dom: 0,0).
@@ -43,7 +51,12 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
     anchorTo(anchor, cx, cy)
   }
 
+  // Touch targets: at least `px` physical px in canvas units at the current fit scale and zoom.
+  const unitsFor = (px: number, min: number) => Math.max(min, px / (scale.value * zoom.value))
+  const hitR = computed(() => unitsFor(22, 24))
+  const snapR = computed(() => unitsFor(22, 28))
+
   const transform = computed(() => `translate(${pan.value.x} ${pan.value.y}) scale(${zoom.value})`)
 
-  return { pan, zoom, transform, clientToView, toCanvas, anchorTo, setZoomAt }
+  return { pan, zoom, scale, refreshScale, hitR, snapR, transform, clientToView, toCanvas, anchorTo, setZoomAt }
 }

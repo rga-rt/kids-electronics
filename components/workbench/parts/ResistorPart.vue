@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ lit: number }>()
+defineProps<{ lit: number; closed?: boolean }>()
 </script>
 
 <template>

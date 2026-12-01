@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { terminalPosition } from '~/lib/circuit/geometry'
 
-const props = defineProps<{ part: PlacedPart; t: 'a' | 'b'; near: boolean; pending: boolean; reduced: boolean }>()
+const props = defineProps<{ part: PlacedPart; t: 'a' | 'b'; near: boolean; pending: boolean; reduced: boolean; hitR: number }>()
 const { t: tr } = useI18n()
 
 const pos = computed(() => terminalPosition(props.part, props.t))
@@ -17,7 +17,7 @@ const grown = computed(() => props.near || props.pending)
 <template>
   <g :transform="`translate(${pos.x} ${pos.y})`">
     <circle
-      r="24" fill="transparent" class="peer cursor-crosshair outline-none"
+      :r="hitR" fill="transparent" class="peer cursor-crosshair outline-none"
       tabindex="0" role="button" :aria-label="label" :data-terminal="`${part.id}:${t}`"
     />
     <circle r="22" fill="none" stroke="#fff" stroke-width="3" class="pointer-events-none opacity-0 peer-focus-visible:opacity-100" />

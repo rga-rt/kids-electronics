@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
@@ -7,7 +7,8 @@ import { useWorkbenchStore } from '~/stores/workbench'
 import { solve } from '~/engine/solve'
 import type { CircuitDoc, TrayItem } from '~/lib/circuit/doc'
 
-vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(false) }) }))
+const motion = vi.hoisted(() => ({ reduced: false }))
+vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
 vi.mock('~/composables/useSimulation', async () => {
   const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
   return {
@@ -44,6 +45,7 @@ async function render(doc: CircuitDoc, props: Record<string, unknown> = { tray }
 const ptr = (x: number, y: number, id = 1) => ({ clientX: x, clientY: y, pointerId: id, button: 0, isPrimary: true })
 
 describe('Workbench interaction', () => {
+  beforeEach(() => { motion.reduced = false })
   it('places a part dragged from the tray', async () => {
     const { w, store } = await render(empty)
     const item = w.find('[data-tray-item="lamp"]')
@@ -195,5 +197,168 @@ describe('Workbench interaction', () => {
     b.store.selectedId = 'b1'
     await flushPromises()
     expect(b.w.find('[data-component-card]').text()).toContain('voltios')
+  })
+
+  const switchDoc = (): CircuitDoc => ({ parts: [{ id: 's1', kind: 'switch', x: 300, y: 200, rotation: 0, params: { closed: false } }, { id: 'k1', kind: 'button', x: 600, y: 300, rotation: 0, params: {} }], wires: [] })
+
+  it.each([['s1', 300, 200], ['k1', 600, 300]])('tapping %s selects it, and the floating buttons rotate and delete it', async (id, x, y) => {
+    const { w, store, svg } = await render(switchDoc())
+    await w.find(`[data-part-id="${id}"]`).trigger('pointerdown', ptr(x, y))
+    await svg.trigger('pointerup', ptr(x, y))
+    expect(store.selectedId).toBe(id)
+    expect(w.find('[data-component-card]').exists()).toBe(true)
+    expect(store.doc.parts.find((p) => p.id === 'k1')!.params.closed).toBeFalsy()
+    await w.find('[data-action="rotate"]').trigger('click')
+    expect(store.doc.parts.find((p) => p.id === id)!.rotation).toBe(90)
+    await w.find('[data-action="delete"]').trigger('click')
+    expect(store.doc.parts.map((p) => p.id)).not.toContain(id)
+  })
+
+  it('Enter selects a focused switch; Space toggles it; Space holds a button', async () => {
+    const { w, store } = await render(switchDoc())
+    const sw = w.find('[data-part-id="s1"]')
+    await sw.trigger('keydown', { key: 'Enter' })
+    expect(store.selectedId).toBe('s1')
+    await sw.trigger('keydown', { key: ' ' })
+    expect(store.doc.parts[0]!.params.closed).toBe(true)
+    const k = w.find('[data-part-id="k1"]')
+    await k.trigger('keydown', { key: 'Enter' })
+    expect(store.selectedId).toBe('k1')
+    await k.trigger('keydown', { key: ' ' })
+    expect(store.doc.parts[1]!.params.closed).toBe(true)
+    await k.trigger('keyup', { key: ' ' })
+    expect(store.doc.parts[1]!.params.closed).toBeFalsy()
+  })
+
+  it('does not rotate with Ctrl+R', async () => {
+    const { w, store } = await render(two)
+    await w.find('[data-part-id="l1"]').trigger('keydown', { key: 'r', ctrlKey: true })
+    expect(store.doc.parts[1]!.rotation).toBe(0)
+  })
+
+  it('docks the card on the side opposite the part', async () => {
+    const { w, store } = await render(two)
+    store.selectedId = 'b1' // x 200: left half
+    await flushPromises()
+    expect(w.find('[data-component-card]').classes()).toContain('min-[760px]:right-4')
+    store.selectedId = 'l1' // x 500 + pan 0 -> still left half; move it right
+    store.doc.parts[1]!.x = 800
+    await flushPromises()
+    expect(w.find('[data-component-card]').classes()).toContain('min-[760px]:left-4')
+  })
+
+  it('a drag starting on a wire pans instead of selecting it', async () => {
+    const doc: CircuitDoc = { ...two, wires: [{ id: 'w1', from: 'b1:a', to: 'l1:a' }] }
+    const { w, store, svg } = await render(doc)
+    await w.find('[data-wire-id="w1"]').trigger('pointerdown', ptr(300, 120))
+    await svg.trigger('pointermove', ptr(340, 150))
+    await svg.trigger('pointerup', ptr(340, 150))
+    expect(store.selectedId).toBeNull()
+    expect(w.find('[data-canvas-layer]').attributes('transform')).toContain('translate(40 30)')
+  })
+
+  it('selects a wire on tap and deletes it with the delete-wire button', async () => {
+    const doc: CircuitDoc = { ...two, wires: [{ id: 'w1', from: 'b1:a', to: 'l1:a' }] }
+    const { w, store, svg } = await render(doc)
+    await w.find('[data-wire-id="w1"]').trigger('pointerdown', ptr(300, 120))
+    await svg.trigger('pointerup', ptr(300, 120))
+    expect(store.selectedId).toBe('w1')
+    await w.find('[data-action="delete-wire"]').trigger('click')
+    expect(store.doc.wires).toHaveLength(0)
+    expect(store.selectedId).toBeNull()
+  })
+
+  it('does not snap to a terminal 30 px away', async () => {
+    const { w, store, svg } = await render(two)
+    await w.find('[data-terminal="b1:a"]').trigger('pointerdown', ptr(200, 150))
+    await svg.trigger('pointermove', ptr(300, 190))
+    await svg.trigger('pointermove', ptr(486, 200)) // l1:a at (456, 200)
+    await svg.trigger('pointerup', ptr(486, 200))
+    expect(store.doc.wires).toHaveLength(0)
+  })
+
+  it('pinch zooms about the midpoint and two-finger drag pans', async () => {
+    const a = await render(two)
+    await a.svg.trigger('pointerdown', ptr(500, 300, 1))
+    await a.svg.trigger('pointerdown', ptr(600, 300, 2))
+    await a.svg.trigger('pointermove', ptr(450, 300, 1))
+    await a.svg.trigger('pointermove', ptr(650, 300, 2))
+    await a.svg.trigger('pointerup', ptr(450, 300, 1))
+    await a.svg.trigger('pointerup', ptr(650, 300, 2))
+    expect(a.w.find('[data-canvas-layer]').attributes('transform')).toBe('translate(-550 -300) scale(2)')
+
+    const b = await render(two)
+    await b.svg.trigger('pointerdown', ptr(500, 300, 1))
+    await b.svg.trigger('pointerdown', ptr(600, 300, 2))
+    await b.svg.trigger('pointermove', ptr(540, 330, 1))
+    await b.svg.trigger('pointermove', ptr(640, 330, 2))
+    expect(b.w.find('[data-canvas-layer]').attributes('transform')).toBe('translate(40 30) scale(1)')
+    expect(b.store.doc.parts).toHaveLength(2)
+  })
+
+  it('a tray drag that ends inside the tray places nothing', async () => {
+    const { w, store } = await render(empty)
+    const item = w.find('[data-tray-item="lamp"]')
+    const bar = w.find('[role="toolbar"]').element as HTMLElement
+    bar.getBoundingClientRect = () => ({ left: 0, top: 540, right: 1024, bottom: 600, width: 1024, height: 60, x: 0, y: 540, toJSON() {} }) as DOMRect
+    await item.trigger('pointerdown', ptr(40, 570))
+    await item.trigger('pointermove', ptr(300, 570))
+    await item.trigger('pointerup', ptr(300, 570))
+    expect(store.doc.parts).toHaveLength(0)
+  })
+
+  it('pointercancel over the tray commits the move but never removes the part', async () => {
+    const { w, store, svg } = await render(two)
+    ;(w.find('[data-tray-box]').element as HTMLElement).getBoundingClientRect = () =>
+      ({ left: 0, top: 540, right: 1024, bottom: 600, width: 1024, height: 60, x: 0, y: 540, toJSON() {} }) as DOMRect
+    await w.find('[data-part-id="l1"]').trigger('pointerdown', ptr(500, 200))
+    await svg.trigger('pointermove', ptr(500, 570))
+    await svg.trigger('pointercancel', ptr(500, 570))
+    expect(store.doc.parts).toHaveLength(2)
+    expect(store.doc.parts[1]).toMatchObject({ y: 570 })
+  })
+
+  it('lift uses scale normally and only an opacity highlight under reduced motion', async () => {
+    const lift = async () => {
+      const { w, svg } = await render(two)
+      await w.find('[data-part-id="l1"]').trigger('pointerdown', ptr(500, 200))
+      await svg.trigger('pointermove', ptr(520, 220))
+      return w.find('[data-part-id="l1"] > g').classes()
+    }
+    expect(await lift()).toContain('scale-[1.08]')
+    motion.reduced = true
+    const reduced = await lift()
+    expect(reduced).not.toContain('scale-[1.08]')
+    expect(reduced).toContain('opacity-80')
+  })
+
+  describe('touch target sizes', () => {
+    const proto = () => (window as unknown as { SVGSVGElement: { prototype: Record<string, unknown> } }).SVGSVGElement.prototype
+    let orig: unknown
+    beforeEach(() => {
+      orig = proto().getScreenCTM
+      // Phone-like fit scale 0.5: 1 viewBox unit = 0.5 px.
+      proto().getScreenCTM = () => ({ a: 0.5, b: 0, c: 0, d: 0.5, e: 0, f: 0, inverse: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) })
+    })
+    afterEach(() => { proto().getScreenCTM = orig })
+
+    it('terminal hit circles stay at least 22 px physical', async () => {
+      const { w } = await render(two)
+      for (const h of w.findAll('[data-terminal]')) expect(Number(h.attributes('r'))).toBeGreaterThanOrEqual(44)
+    })
+
+    it('floating buttons stay at least 44 px across and the snap radius grows', async () => {
+      const { w, store, svg } = await render(two)
+      store.selectedId = 'l1'
+      await flushPromises()
+      const c = w.find('[data-action="rotate"] circle')
+      expect(Number(c.attributes('r')) * 2 * 0.5).toBeGreaterThanOrEqual(44)
+      // Client px are viewBox/2 here: l1:a is at canvas (456, 200); 40 canvas units away = within the 44-unit snap radius.
+      await w.find('[data-terminal="b1:a"]').trigger('pointerdown', ptr(100, 75))
+      await svg.trigger('pointermove', ptr(150, 100))
+      await svg.trigger('pointermove', ptr(248, 100)) // canvas (496, 200)
+      await svg.trigger('pointerup', ptr(248, 100))
+      expect(store.doc.wires).toHaveLength(1)
+    })
   })
 })
