@@ -1,6 +1,6 @@
 <template>
-  <div>
-    <h1>{{ $t('app.title') }}</h1>
+  <div class="min-h-screen font-sans text-white">
+    <h1 class="text-lime">{{ $t('app.title') }}</h1>
     <NuxtPage />
   </div>
 </template>

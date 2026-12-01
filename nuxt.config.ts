@@ -1,3 +1,5 @@
+import tailwindcss from '@tailwindcss/vite'
+
 export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
   ssr: false,
@@ -7,8 +9,11 @@ export default defineNuxtConfig({
     '@fontsource/baloo-2/500.css',
     '@fontsource/baloo-2/700.css',
     '@fontsource/baloo-2/800.css',
-    '~/assets/css/tokens.css',
+    '~/assets/css/main.css',
   ],
+  vite: {
+    plugins: [tailwindcss()],
+  },
   i18n: {
     restructureDir: false,
     strategy: 'no_prefix',
