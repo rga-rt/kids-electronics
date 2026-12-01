@@ -24,3 +24,7 @@ describe('sanitizeName', () => {
     expect(sanitizeName('José')).toBe('José')
   })
 })
+
+describe('control characters', () => {
+  it('removes them without leaving a gap', () => expect(sanitizeName('A\u0000B')).toBe('AB'))
+})

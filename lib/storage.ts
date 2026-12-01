@@ -71,21 +71,36 @@ class MemoryFirstStorage implements Storage {
   }
 }
 
+const OPEN_TIMEOUT_MS = 2500
+
 /** IndexedDB 'chispa' v1 (stores 'profiles', 'progress'); falls back to memory with persistent=false. */
-export async function openStorage(): Promise<Storage> {
+export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS): Promise<Storage> {
+  const fallback = () => new MemoryFirstStorage(null)
   try {
-    if (typeof indexedDB === 'undefined' || !indexedDB) throw new Error('no indexedDB')
-    const db = await openDB(DB_NAME, 1, {
+    if (typeof indexedDB === 'undefined' || !indexedDB) return fallback()
+    let giveUp: (v: null) => void = () => {}
+    const gate = new Promise<null>((resolve) => {
+      giveUp = resolve
+      setTimeout(() => resolve(null), timeoutMs)
+    })
+    const opening = openDB(DB_NAME, 1, {
       upgrade(d) {
         d.createObjectStore('profiles', { keyPath: 'id' })
         d.createObjectStore('progress', { keyPath: 'profileId' })
       },
-      blocked() { throw new Error('blocked') },
+      blocked: () => giveUp(null),
     })
+    // A hung or blocked open never settles on its own, so race it against the gate.
+    const db = await Promise.race([opening.catch(() => null), gate])
+    if (!db) {
+      // If the real open finishes later, close it so it cannot block anyone.
+      opening.then((late) => late.close(), () => {})
+      return fallback()
+    }
     const s = new MemoryFirstStorage(db as unknown as IDBPDatabase)
     await s.load()
     return s
   } catch {
-    return new MemoryFirstStorage(null)
+    return fallback()
   }
 }

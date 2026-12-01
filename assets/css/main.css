@@ -12,6 +12,12 @@
   --color-yellow: #ffe14d;
   --color-lilac: #b89cff;
   --color-mint: #5cffc0;
+  /* Derived shades: input well, chip edge, soft text, button shadow shades. */
+  --color-night-3: #0f0e36;
+  --color-edge: #4a49a8;
+  --color-mist: #d9d9ff;
+  --color-lime-deep: #7fb320;
+  --color-yellow-deep: #b89a00;
 
   --font-sans: "Baloo 2", system-ui, sans-serif;
 }
@@ -28,6 +34,11 @@
   --yellow: var(--color-yellow);
   --lilac: var(--color-lilac);
   --mint: var(--color-mint);
+  --night-3: var(--color-night-3);
+  --edge: var(--color-edge);
+  --mist: var(--color-mist);
+  --lime-deep: var(--color-lime-deep);
+  --yellow-deep: var(--color-yellow-deep);
   --text: #fff;
 }
 

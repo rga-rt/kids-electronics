@@ -39,14 +39,14 @@
     "label": "Wire"
   },
   "onboarding": {
-    "greet": "Hi! I am Chispa. Let us build things that glow.",
+    "greet": "Hi! I'm Chispa. Let's build things that glow.",
     "nameLabel": "What is your name?",
     "namePlaceholder": "Type your name",
     "ageLabel": "How old are you?",
     "avatarLabel": "Pick your buddy",
     "next": "Next",
     "back": "Back",
-    "go": "Let us go to the workshop, {name}!",
+    "go": "Let's go to the workshop, {name}!",
     "ageUnder": "Under 8",
     "ageOver": "Over 14",
     "step": "Step {n} of 3"

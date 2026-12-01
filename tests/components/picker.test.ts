@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { useRouter, useNuxtApp } from '#imports'
@@ -14,6 +14,11 @@ async function until(fn: () => boolean) {
 }
 
 describe('profile picker', () => {
+  // Force IndexedDB to fail explicitly, before the store first opens storage.
+  beforeAll(() => {
+    vi.stubGlobal('indexedDB', { open: () => { throw new Error('denied') } })
+  })
+
   beforeEach(async () => {
     setActivePinia(useNuxtApp().$pinia as never)
     const store = useProfilesStore()
@@ -41,8 +46,21 @@ describe('profile picker', () => {
     expect(w.text()).toContain('¿Quién va a jugar?')
     expect(w.text()).toContain('Sofi')
     expect(w.text()).toContain('Leo')
-    // happy-dom has no IndexedDB, so storage is in memory.
+    expect(store.storageOk).toBe(false)
     expect(w.text()).toContain('Tu progreso no se guardará en este dispositivo.')
+    w.unmount()
+  })
+
+  it('hides the notice when storage is persistent', async () => {
+    const store = useProfilesStore()
+    await store.create('Sofi', 10, 'lumi')
+    const router = useRouter()
+    await router.push('/')
+    const w = await mountSuspended(App, { route: '/' })
+    await until(() => w.text().includes('Sofi'))
+    store.storageOk = true
+    await flushPromises()
+    expect(w.text()).not.toContain('Tu progreso no se guardará')
     w.unmount()
   })
 
@@ -55,7 +73,7 @@ describe('profile picker', () => {
     const w = await mountSuspended(App, { route: '/' })
     await until(() => w.text().includes('Leo'))
     await w.find('[data-remove]').trigger('click')
-    expect(w.find('[role="dialog"]').exists()).toBe(true)
+    expect(w.find('dialog').exists()).toBe(true)
     expect(store.profiles).toHaveLength(2)
     await w.find('[data-testid="remove-confirm"]').trigger('click')
     await until(() => store.profiles.length === 1)

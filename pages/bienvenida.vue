@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from '#imports'
 import AvatarArt from '~/components/avatars/AvatarArt.vue'
-import { AVATAR_IDS, AVATARS, avatarName } from '~/components/avatars/avatars'
+import { AVATAR_IDS, AVATARS, avatarName, avatarWhat } from '~/components/avatars/avatars'
 import type { AvatarId, Reaction } from '~/components/avatars/avatars'
 import { sanitizeName } from '~/lib/name'
 import { useProfilesStore } from '~/stores/profiles'
@@ -33,7 +33,16 @@ function react(r: Reaction, ms: number) {
   timer = setTimeout(() => (reaction.value = 'idle'), ms)
 }
 onBeforeUnmount(() => clearTimeout(timer))
-onMounted(() => profiles.load())
+const nameInput = ref<HTMLInputElement | null>(null)
+onMounted(() => {
+  profiles.load()
+  nameInput.value?.focus()
+})
+
+// Keep keyboard / screen-reader focus with the step that just slid in.
+function focusStep(el: Element) {
+  nextTick(() => (el.querySelector('input, button[aria-pressed="true"], button') as HTMLElement | null)?.focus())
+}
 
 watch(name, (n, old) => {
   if (n && !old) react('wave', 1000)
@@ -56,8 +65,9 @@ function prev() {
 async function go() {
   if (saving.value || !name.value || age.value === null) return
   saving.value = true
+  await profiles.load()
   const p = await profiles.create(name.value, age.value, avatar.value)
-  if (p) await router.push('/mapa')
+  if (p) await router.replace('/mapa')
   else saving.value = false
 }
 </script>
@@ -70,20 +80,21 @@ async function go() {
     </section>
 
     <section class="flex flex-1 flex-col gap-3 rounded-3xl bg-night/60 p-4 md:p-6">
-      <p class="text-sm font-bold text-white/60">{{ t('onboarding.step', { n: step + 1 }) }}</p>
+      <p aria-live="polite" class="text-sm font-bold text-white/60">{{ t('onboarding.step', { n: step + 1 }) }}</p>
       <div class="relative min-h-52 overflow-hidden md:min-h-60">
-        <Transition :name="back ? 'step-back' : 'step'" mode="out-in">
+        <Transition :name="back ? 'step-back' : 'step'" mode="out-in" @after-enter="focusStep">
           <div v-if="step === 0" key="name" class="flex flex-col gap-2">
             <label for="name" class="text-xl font-extrabold">{{ t('onboarding.nameLabel') }}</label>
             <input
               id="name"
+              ref="nameInput"
               v-model="rawName"
               type="text"
               maxlength="40"
               autocomplete="off"
               enterkeyhint="next"
               :placeholder="t('onboarding.namePlaceholder')"
-              class="min-h-14 rounded-2xl border-[3px] border-cyan bg-[#0F0E36] px-4 text-2xl font-bold shadow-[0_0_14px_-4px_var(--color-cyan)] outline-none placeholder:text-white/30 focus-visible:border-white"
+              class="min-h-14 rounded-2xl border-[3px] border-cyan bg-night-3 px-4 text-2xl font-bold shadow-[0_0_14px_-4px_var(--color-cyan)] outline-none placeholder:text-white/30 focus-visible:border-white"
               @keydown.enter.prevent="next"
             />
           </div>
@@ -97,7 +108,7 @@ async function go() {
                 :data-age="a"
                 :aria-pressed="age === a"
                 class="min-h-11 min-w-11 rounded-2xl border-2 px-3 text-lg font-extrabold transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white"
-                :class="age === a ? 'border-lime bg-lime text-night shadow-[0_0_16px_-2px_var(--color-lime)]' : 'border-[#4A49A8] text-[#D9D9FF]'"
+                :class="age === a ? 'border-lime bg-lime text-night shadow-[0_0_16px_-2px_var(--color-lime)]' : 'border-edge text-mist'"
                 @click="chooseAge(a)"
               >{{ ageLabel(a) }}</button>
             </div>
@@ -119,7 +130,10 @@ async function go() {
                 <span class="block size-[86%]"><AvatarArt :id="id" :reaction="avatar === id ? 'cheer' : 'idle'" /></span>
               </button>
             </div>
-            <p class="text-center font-extrabold" :style="{ color: AVATARS[avatar].color }">{{ avatarName(avatar, locale) }}</p>
+            <p class="text-center leading-tight" aria-live="polite">
+              <span class="font-extrabold" :style="{ color: AVATARS[avatar].color }">{{ avatarName(avatar, locale) }}</span>,
+              <span class="text-mist">{{ avatarWhat(avatar, locale) }}</span>
+            </p>
           </div>
         </Transition>
       </div>
@@ -138,7 +152,7 @@ async function go() {
           type="button"
           data-testid="next"
           :disabled="!canNext"
-          class="min-h-12 flex-1 rounded-2xl bg-lime px-5 text-xl font-extrabold text-night shadow-[0_5px_0_#7fb320] transition-transform active:translate-y-1 disabled:opacity-40 disabled:shadow-none focus-visible:outline-3 focus-visible:outline-white"
+          class="min-h-12 flex-1 rounded-2xl bg-lime px-5 text-xl font-extrabold text-night shadow-[0_5px_0_var(--color-lime-deep)] transition-transform active:translate-y-1 disabled:opacity-40 disabled:shadow-none focus-visible:outline-3 focus-visible:outline-white"
           @click="next"
         >{{ t('onboarding.next') }}</button>
         <button
@@ -146,7 +160,7 @@ async function go() {
           type="button"
           data-testid="go"
           :disabled="saving"
-          class="min-h-14 flex-1 rounded-2xl bg-yellow px-5 text-xl font-extrabold text-night shadow-[0_6px_0_#b89a00,0_0_24px_-6px_var(--color-yellow)] transition-transform active:translate-y-1 disabled:opacity-60 focus-visible:outline-3 focus-visible:outline-white"
+          class="min-h-14 flex-1 rounded-2xl bg-yellow px-5 text-xl font-extrabold text-night shadow-[0_6px_0_var(--color-yellow-deep),0_0_24px_-6px_var(--color-yellow)] transition-transform active:translate-y-1 disabled:opacity-60 focus-visible:outline-3 focus-visible:outline-white"
           @click="go"
         >{{ t('onboarding.go', { name }) }}</button>
       </div>

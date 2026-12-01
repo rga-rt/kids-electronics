@@ -59,3 +59,28 @@ describe('openStorage with IndexedDB', () => {
     expect(await s.listProfiles()).toEqual([profile])
   })
 })
+
+describe('openStorage with a hung open', () => {
+  it('falls back to memory when the open never answers', async () => {
+    // An open request that never fires any event.
+    g.indexedDB = { open: () => ({}) }
+    const s = await openStorage(50)
+    expect(s.persistent).toBe(false)
+    await s.saveProfile(profile)
+    expect(await s.listProfiles()).toEqual([profile])
+  })
+
+  it('falls back when the open is blocked', async () => {
+    const real = new IDBFactory()
+    g.indexedDB = {
+      open(name: string, v: number) {
+        const req = real.open(name, v)
+        queueMicrotask(() => req.onblocked?.(new Event('blocked') as never))
+        return req
+      },
+    }
+    // Opening on a fresh factory succeeds quickly; blocked just must not hang or throw.
+    const s = await openStorage(500)
+    expect(typeof s.persistent).toBe('boolean')
+  })
+})

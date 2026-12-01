@@ -4,7 +4,8 @@ import { openStorage } from '../lib/storage'
 import type { AvatarId, Profile, Progress, Storage } from '../lib/storage'
 
 const ACTIVE_KEY = 'chispa-active'
-let storage: Storage | null = null
+let opening: Promise<Storage> | null = null
+let loading: Promise<void> | null = null
 
 function readActive(): string | null {
   try { return sessionStorage.getItem(ACTIVE_KEY) } catch { return null }
@@ -25,11 +26,18 @@ export const useProfilesStore = defineStore('profiles', {
     active: (s) => s.profiles.find((p) => p.id === s.activeId) ?? null,
   },
   actions: {
-    async store(): Promise<Storage> {
-      if (!storage) storage = await openStorage()
-      return storage
+    store(): Promise<Storage> {
+      return (opening ??= openStorage())
     },
-    async load() {
+    /** Loads once; concurrent and later callers share the same promise. */
+    load(): Promise<void> {
+      return (loading ??= this.doLoad())
+    },
+    /** Re-reads everything from storage (used after the storage layer changed underneath). */
+    reload(): Promise<void> {
+      return (loading = this.doLoad())
+    },
+    async doLoad() {
       const st = await this.store()
       this.profiles = await st.listProfiles()
       this.storageOk = st.persistent
@@ -41,6 +49,7 @@ export const useProfilesStore = defineStore('profiles', {
     async create(name: string, age: number, avatar: AvatarId): Promise<Profile | null> {
       const clean = sanitizeName(name)
       if (!clean) return null
+      await this.load()
       const st = await this.store()
       const first = this.profiles.length === 0
       const p: Profile = { id: crypto.randomUUID(), name: clean, age, avatar, muted: false, createdAt: Date.now() }

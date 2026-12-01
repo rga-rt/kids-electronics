@@ -19,7 +19,7 @@ export const AVATARS: Record<AvatarId, AvatarInfo> = {
   volti: { id: 'volti', color: '#B6FF3B', name: { es: 'Volti', en: 'Volti' }, what: { es: 'una pila con mucha energía', en: 'a battery full of energy' } },
   robi: { id: 'robi', color: '#3EE6FF', name: { es: 'Robi', en: 'Robi' }, what: { es: 'un robot que todo lo prueba', en: 'a robot that tries everything' } },
   ajo: { id: 'ajo', color: '#B89CFF', name: { es: 'Ajo', en: 'Ajo' }, what: { es: 'un ajolote que brilla', en: 'a glowing axolotl' } },
-  zum: { id: 'zum', color: '#5CFFC0', name: { es: 'Zum', en: 'Zum' }, what: { es: 'un colibrí rápido como la corriente', en: 'a hummingbird as fast as current' } },
+  zum: { id: 'zum', color: '#5CFFC0', name: { es: 'Zum', en: 'Zum' }, what: { es: 'un colibrí rápido como la corriente', en: 'a hummingbird as quick as a current' } },
 }
 
 export const avatarName = (id: AvatarId, locale: string) => AVATARS[id].name[locale === 'en' ? 'en' : 'es']
