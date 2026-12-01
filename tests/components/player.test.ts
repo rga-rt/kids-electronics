@@ -41,7 +41,8 @@ async function render() {
   return w
 }
 const phase = (w: Awaited<ReturnType<typeof render>>) => w.find('[data-phase]').attributes('data-phase')
-const count = (html: string, s: string) => html.split(s).length - 1
+/** Visible avatar bubbles saying `s` (the live region repeats it for screen readers). */
+const bubbles = (w: Awaited<ReturnType<typeof render>>, s: string) => w.findAll('[data-peek]').filter((p) => p.text().includes(s)).length
 
 /** Start, then build the p1 guided circuit through the store (battery, lamp, two wires). */
 async function buildGuided(w: Awaited<ReturnType<typeof render>>) {
@@ -92,15 +93,15 @@ describe('project player', () => {
     const w = await render()
     expect(phase(w)).toBe('intro')
     const { store, bat, lamp } = await buildGuided(w)
-    expect(count(w.html(), '¡Lo lograste, Sofi!')).toBe(1)
+    expect(bubbles(w, '¡Lo lograste, Sofi!')).toBe(1)
     await advance(500)
     expect(phase(w)).toBe('challenge')
     expect(w.findAll('[data-tray-item]').length).toBe(p1.challenge.tray.length)
     await solveChallenge(store, bat, lamp)
-    expect(count(w.html(), '¡Lo lograste, Sofi!')).toBeLessThanOrEqual(1)
+    expect(bubbles(w, '¡Lo lograste, Sofi!')).toBeLessThanOrEqual(1)
     await advance(500)
     expect(phase(w)).toBe('done')
-    expect(count(w.html(), '¡Lo lograste, Sofi!')).toBe(0)
+    expect(bubbles(w, '¡Lo lograste, Sofi!')).toBe(0)
   })
 
   it('shows the guided step index and highlights the step part in the tray', async () => {

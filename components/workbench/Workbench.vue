@@ -74,18 +74,31 @@ const selectedPart = computed(() => store.doc.parts.find((p) => p.id === store.s
 // the floating buttons sit on the part's inner side so they stay on screen.
 const side = computed<'left' | 'right'>(() => {
   const p = selectedPart.value
-  return p && p.x * view.zoom.value + view.pan.value.x > 512 ? 'left' : 'right'
+  return p && p.x * view.zoom.value + view.pan.value.x > view.centre.value.x ? 'left' : 'right'
 })
 const selectedWire = computed(() => store.doc.wires.find((w) => w.id === store.selectedId))
 
+// Portrait screens get a portrait viewBox; keep whatever doc is loaded in view.
+const fitDoc = () => view.fitContent(store.doc.parts.map((p) => ({ x: p.x, y: p.y })))
+async function remeasure() {
+  await view.measure()
+  fitDoc()
+}
+let resizeObs: ResizeObserver | null = null
 onMounted(() => {
-  view.refreshScale()
-  window.addEventListener('resize', view.refreshScale)
+  void remeasure()
+  window.addEventListener('resize', remeasure)
+  if (typeof ResizeObserver === 'function' && svg.value) {
+    resizeObs = new ResizeObserver(() => { void remeasure() })
+    resizeObs.observe(svg.value)
+  }
 })
+watch(() => store.doc, fitDoc)
 function onWindowBlur() { keys.releaseAll() }
 onMounted(() => window.addEventListener('blur', onWindowBlur))
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', view.refreshScale)
+  window.removeEventListener('resize', remeasure)
+  resizeObs?.disconnect()
   window.removeEventListener('blur', onWindowBlur)
   stopActions()
   for (const h of timers) clearTimeout(h)
@@ -97,7 +110,8 @@ function place(item: TrayItem, x: number, y: number) {
 // Tap on a tray item: drop it near the middle of the visible canvas, nudged so repeats don't stack.
 function pick(item: TrayItem) {
   const n = store.doc.parts.length
-  place(item, (512 - view.pan.value.x) / view.zoom.value + (n % 5) * 30, (300 - view.pan.value.y) / view.zoom.value + (n % 5) * 30)
+  const c = view.centre.value
+  place(item, (c.x - view.pan.value.x) / view.zoom.value + (n % 5) * 30, (c.y - view.pan.value.y) / view.zoom.value + (n % 5) * 30)
 }
 function drop(item: TrayItem, cx: number, cy: number) {
   const c = view.toCanvas(cx, cy)
@@ -154,7 +168,7 @@ function wireCurrent(id: string) {
     <svg
       ref="svg"
       class="min-h-0 w-full flex-1 touch-none select-none"
-      viewBox="0 0 1024 600"
+      :viewBox="view.viewBox.value"
       preserveAspectRatio="xMidYMid meet"
       data-workbench
       @pointerdown="drag.onDown"

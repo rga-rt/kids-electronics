@@ -5,7 +5,6 @@ import { playSound } from '~/lib/sound'
 
 // Stars fill one by one, 250 ms apart, each with a ding and (unless reduced motion) a small bounce.
 const props = defineProps<{ stars: number; muted: boolean; reduced: boolean; skip?: boolean }>()
-const emit = defineEmits<{ finished: [] }>()
 const { t } = useI18n()
 
 const STEP_MS = 250
@@ -21,7 +20,6 @@ function fill(n: number) {
     bouncing.value = n
     later(400, () => { if (bouncing.value === n) bouncing.value = null })
   }
-  if (n === props.stars) emit('finished')
 }
 function stopAll() {
   for (const h of timers) clearTimeout(h)

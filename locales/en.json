@@ -93,8 +93,6 @@
     "showHint": "See hint",
     "close": "Close",
     "firstLight": "You did it, {name}!",
-    "stepDone": "Nice work!",
-    "challengeIntro": "Now a challenge, {name}!",
     "oops": "Oops!",
     "oopsHint": "Too much current reached it and it burned out. Tap it, then tap Fix it.",
     "popGoal": "Pop! That’s what happens when too much current gets through.",

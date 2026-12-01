@@ -6,7 +6,7 @@ export default defineConfig({
   testDir: 'tests/e2e',
   outputDir: 'test-results',
   projects: [
-    { name: 'dev', testMatch: ['workbench.spec.ts', 'onboarding.spec.ts', 'play-world-1.spec.ts'], use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3100' } },
+    { name: 'dev', testMatch: ['workbench.spec.ts', 'onboarding.spec.ts', 'play-world-1.spec.ts', 'phone.spec.ts'], use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3100' } },
     { name: 'offline', testMatch: 'offline.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3200' } },
     { name: 'perf', testMatch: 'perf.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3300' } },
   ],

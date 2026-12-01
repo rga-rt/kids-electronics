@@ -93,8 +93,6 @@
     "showHint": "Ver pista",
     "close": "Cerrar",
     "firstLight": "¡Lo lograste, {name}!",
-    "stepDone": "¡Muy bien!",
-    "challengeIntro": "¡Ahora un reto, {name}!",
     "oops": "¡Uy!",
     "oopsHint": "Le llegó demasiada corriente y se quemó. Tócala y luego toca Reparar.",
     "popGoal": "¡Pum! Eso pasa cuando le llega demasiada corriente.",

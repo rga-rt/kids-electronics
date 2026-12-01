@@ -12,6 +12,8 @@ const { t } = useI18n()
 </script>
 
 <template>
+  <!-- Always mounted, so screen readers announce each new message when only its text changes. -->
+  <p class="sr-only" role="status" aria-live="polite" data-peek-live>{{ peek ? (peek.label ? `${peek.label}: ${peek.text}` : peek.text) : '' }}</p>
   <Transition
     :enter-from-class="reduced ? 'opacity-0' : 'translate-x-[120%]'"
     :leave-to-class="reduced ? 'opacity-0' : 'translate-x-[120%]'"
@@ -23,8 +25,6 @@ const { t } = useI18n()
       :key="peek.kind + peek.text"
       :data-peek="peek.kind"
       class="pointer-events-none absolute bottom-24 right-0 z-30 flex max-w-[min(26rem,calc(100%-1rem))] items-end gap-1"
-      role="status"
-      aria-live="polite"
     >
       <div
         class="pointer-events-auto relative mb-8 rounded-3xl border-2 bg-panel px-4 py-3 pr-12 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)]"
@@ -32,10 +32,11 @@ const { t } = useI18n()
       >
         <p
           v-if="peek.label"
+          aria-hidden="true"
           class="text-sm font-extrabold uppercase tracking-wide"
           :class="peek.kind === 'oops' ? 'text-magenta' : 'text-yellow'"
         >{{ peek.label }}</p>
-        <p class="text-lg font-bold leading-snug text-white" :class="peek.kind === 'cheer' ? 'text-2xl font-extrabold text-lime' : ''">{{ peek.text }}</p>
+        <p aria-hidden="true" class="text-lg font-bold leading-snug text-white" :class="peek.kind === 'cheer' ? 'text-2xl font-extrabold text-lime' : ''">{{ peek.text }}</p>
         <button
           type="button"
           data-action="close-peek"
@@ -45,7 +46,7 @@ const { t } = useI18n()
         >×</button>
         <span class="absolute -right-2 bottom-5 size-4 rotate-45 border-r-2 border-t-2 bg-panel" :class="peek.kind === 'oops' ? 'border-magenta' : peek.kind === 'cheer' ? 'border-lime' : 'border-yellow'" />
       </div>
-      <div class="size-28 shrink-0 translate-x-3"><AvatarArt :id="avatar" :reaction="peek.reaction" /></div>
+      <div class="size-28 shrink-0 translate-x-3" :data-reaction="peek.reaction"><AvatarArt :id="avatar" :reaction="peek.reaction" /></div>
     </div>
   </Transition>
 </template>

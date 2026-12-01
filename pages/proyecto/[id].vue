@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useRoute, useRouter } from '#imports'
 import ProjectPlayer from '~/components/play/ProjectPlayer.vue'
@@ -15,12 +15,19 @@ const root = ref<HTMLElement | null>(null)
 const completed = ref(false)
 const project = computed(() => WORLD_1.find((p) => p.id === route.params.id) ?? null)
 
+/** No active profile → picker; unknown project → map. Re-run whenever the id changes. */
+async function guard(): Promise<boolean> {
+  if (!profiles.loaded) await profiles.load()
+  if (!profiles.active) return void router.replace('/'), false
+  if (!project.value) return void router.replace('/mapa'), false
+  return true
+}
+watch(() => route.params.id, () => { void guard() })
+
 onMounted(async () => {
   // Taken right away so a stale box never leaks into a later visit.
   const origin = takeZoomOrigin()
-  if (!profiles.loaded) await profiles.load()
-  if (!profiles.active) return void router.replace('/')
-  if (!project.value) return void router.replace('/mapa')
+  if (!(await guard())) return
   ready.value = true
   await nextTick()
   // Map → project: grow out of the tapped node (reduced motion or no node: a 150 ms fade).

@@ -5,6 +5,7 @@ import { flushPromises } from '@vue/test-utils'
 import WorldMap from '~/components/map/WorldMap.vue'
 import { WORLD_1 } from '~/content/world-1'
 import type { ProjectProgress } from '~/lib/storage'
+import { takeZoomOrigin } from '~/lib/flight'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
@@ -54,5 +55,15 @@ describe('world map', () => {
     expect(w.find('[data-path-pulse]').exists()).toBe(false)
     expect(w.find('[data-node="w1-p2"] [data-static-highlight]').exists()).toBe(true)
     expect(w.findAll('.spark, .bounce')).toHaveLength(0)
+  })
+
+  it('tapping a node hands its disc rect to the project page for the zoom', async () => {
+    const w = await render({})
+    const disc = w.find('[data-node="w1-p3"] [data-disc]').element as HTMLElement
+    disc.getBoundingClientRect = () => ({ left: 10, top: 20, width: 88, height: 88 }) as DOMRect
+    takeZoomOrigin()
+    w.find('[data-node="w1-p3"]').element.addEventListener('click', (e) => e.preventDefault(), { once: true })
+    await w.find('[data-node="w1-p3"]').trigger('click')
+    expect(takeZoomOrigin()).toMatchObject({ left: 10, top: 20, width: 88 })
   })
 })

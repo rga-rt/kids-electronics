@@ -31,23 +31,32 @@ const showUnits = computed(() => (profiles.active?.age ?? 0) >= 11)
 const L = (x: Localized) => x[locale.value === 'en' ? 'en' : 'es'].replaceAll('{name}', name.value)
 const next = computed(() => WORLD_1[WORLD_1.findIndex((p) => p.id === props.project.id) + 1] ?? null)
 
-// Speech from the avatar: hints, cheers and "¡Uy!". Cheers fade out on their own; hints wait for a tap.
-const peek = ref<Peek | null>(null)
+// Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated
+// on render, so a language switch updates an open bubble. Cheers fade out on their own; hints wait for a tap.
+type Msg = { key: string } | { hint: number }
+interface Said { kind: Peek['kind']; reaction: Peek['reaction']; label?: Msg; text: Msg }
+const said = ref<Said | null>(null)
 const celebrate = ref(0)
 let peekTimer: ReturnType<typeof setTimeout> | null = null
-function say(p: Peek | null, ms = 0) {
+function say(p: Said | null, ms = 0) {
   if (peekTimer) clearTimeout(peekTimer)
   peekTimer = null
-  peek.value = p
-  if (p && ms) peekTimer = setTimeout(() => { if (peek.value === p) peek.value = null }, ms)
+  said.value = p
+  if (p && ms) peekTimer = setTimeout(() => { if (said.value === p) said.value = null }, ms)
 }
-const hint = (n: number): Peek => ({ kind: 'hint', reaction: 'curious', label: t('play.hint'), text: L(props.project.challenge.hints[Math.max(0, n - 1)]!) })
+const hintText = (n: number) => L(props.project.challenge.hints[Math.max(0, n - 1)]!)
+const resolve = (m: Msg) => ('hint' in m ? hintText(m.hint) : t(m.key, { name: name.value }))
+const peek = computed<Peek | null>(() => {
+  const s = said.value
+  return s ? { kind: s.kind, reaction: s.reaction, label: s.label && resolve(s.label), text: resolve(s.text) } : null
+})
+const hint = (n: number): Said => ({ kind: 'hint', reaction: 'curious', label: { key: 'play.hint' }, text: { hint: Math.max(1, n) } })
 
 function onEvent(e: PlayerEvent) {
   if (e.type === 'firstLight') {
     celebrate.value++
     playSound('cheer', muted.value)
-    say({ kind: 'cheer', reaction: 'cheer', text: t('play.firstLight', { name: name.value }) }, 3500)
+    say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
   else if (e.type === 'step') playSound('ding', muted.value)
   else if (e.type === 'done') {
@@ -68,14 +77,23 @@ store.loadDoc({ parts: [], wires: [] })
 const hasPop = (c: Check | null): boolean => !!c && (c.type === 'popped' || (c.type === 'allOf' && c.checks.some(hasPop)))
 function onPopped() {
   if (hasPop(player.goal.value)) {
-    say({ kind: 'cheer', reaction: 'cheer', text: t('play.popGoal') }, 3500)
+    say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.popGoal' } }, 3500)
     return
   }
-  const text = player.phase.value === 'challenge' ? hint(Math.max(1, player.hintsShown.value)).text : t('play.oopsHint')
-  say({ kind: 'oops', reaction: 'oops', label: t('play.oops'), text })
+  const text: Msg = player.phase.value === 'challenge' ? { hint: Math.max(1, player.hintsShown.value) } : { key: 'play.oopsHint' }
+  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text })
 }
 
-const topReaction = computed(() => (player.phase.value === 'done' ? 'cheer' : peek.value?.reaction ?? 'idle'))
+// Screen readers hear each new step and the challenge goal (hints and cheers are announced by AvatarPeek).
+const announcement = computed(() => {
+  const ph = player.phase.value
+  if (ph === 'guided') return `${t('play.step', { n: player.step.value + 1, total: props.project.guided.length })}: ${L(props.project.guided[player.step.value]!.text)}`
+  if (ph === 'challenge') return `${t('play.challenge')}: ${L(props.project.challenge.goal)}`
+  if (ph === 'done') return t('play.doneTitle', { name: name.value })
+  return ''
+})
+
+const topReaction = computed(() => (player.phase.value === 'done' ? 'cheer' : said.value?.reaction ?? 'idle'))
 onBeforeUnmount(() => { if (peekTimer) clearTimeout(peekTimer) })
 </script>
 
@@ -85,6 +103,7 @@ onBeforeUnmount(() => { if (peekTimer) clearTimeout(peekTimer) })
     :data-phase="player.phase.value"
     :data-step="player.phase.value === 'guided' ? player.step.value : undefined"
   >
+    <p class="sr-only" aria-live="polite" data-live>{{ announcement }}</p>
     <TopBar :avatar="avatar" :name="name" :reaction="topReaction">
       <button
         type="button"
@@ -110,7 +129,7 @@ onBeforeUnmount(() => { if (peekTimer) clearTimeout(peekTimer) })
         @start="player.start()"
         @hint="say(hint(player.hintsShown.value))"
       />
-      <div class="relative min-h-0 flex-1 overflow-hidden rounded-tl-3xl border-l-2 border-t-2 border-night-2 bg-night/40">
+      <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40 min-[760px]:ml-0">
         <Workbench
           :tray="player.phase.value === 'intro' ? [] : player.tray.value"
           :show-units="showUnits"

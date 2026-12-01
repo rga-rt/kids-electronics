@@ -1,8 +1,26 @@
-import { computed, ref, type Ref } from 'vue'
+import { computed, nextTick, ref, type Ref } from 'vue'
 
 export const ZOOM_MIN = 0.5
 export const ZOOM_MAX = 2
 export type Pt = { x: number; y: number }
+export type Box = { x: number; y: number; w: number; h: number }
+
+/** The landscape design area every doc is laid out in. */
+export const BASE: Box = { x: 0, y: 0, w: 1024, h: 600 }
+/** On portrait screens parts render at least this many px per canvas unit. */
+export const PORTRAIT_MIN_SCALE = 0.65
+
+/**
+ * viewBox for an SVG box of bw × bh px. Landscape keeps the 1024×600 design area ("meet").
+ * Portrait gets a portrait viewBox centred on the design area, narrow enough that
+ * parts render at PORTRAIT_MIN_SCALE or more (a landscape viewBox would shrink them to ~0.35).
+ */
+export function fitViewBox(bw: number, bh: number): Box {
+  if (!(bw > 0 && bh > 0) || bw >= bh) return BASE
+  const w = Math.min(BASE.w, bw / PORTRAIT_MIN_SCALE)
+  const h = (w * bh) / bw
+  return { x: BASE.w / 2 - w / 2, y: BASE.h / 2 - h / 2, w, h }
+}
 
 // Pan/zoom of the canvas layer plus the single screen -> canvas mapping.
 export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
@@ -58,5 +76,32 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
 
   const transform = computed(() => `translate(${pan.value.x} ${pan.value.y}) scale(${zoom.value})`)
 
-  return { pan, zoom, scale, refreshScale, hitR, snapR, transform, clientToView, toCanvas, anchorTo, setZoomAt }
+  // The viewBox follows the SVG's own aspect ratio (see fitViewBox).
+  const box = ref<Box>(BASE)
+  const viewBox = computed(() => `${box.value.x} ${box.value.y} ${box.value.w} ${box.value.h}`)
+  /** Visible area centre in view units: where tapped tray items land. */
+  const centre = computed<Pt>(() => ({ x: box.value.x + box.value.w / 2, y: box.value.y + box.value.h / 2 }))
+  async function measure() {
+    const r = svg.value?.getBoundingClientRect()
+    const next = fitViewBox(r?.width ?? 0, r?.height ?? 0)
+    const b = box.value
+    if (next.x !== b.x || next.y !== b.y || next.w !== b.w || next.h !== b.h) box.value = next
+    await nextTick()
+    refreshScale()
+  }
+
+  /** If some of `pts` (± margin) fall outside the visible area, zoom out (never in) and recentre to show them all. */
+  function fitContent(pts: Pt[], margin = 70) {
+    if (!pts.length) return
+    const minX = Math.min(...pts.map((p) => p.x)) - margin, maxX = Math.max(...pts.map((p) => p.x)) + margin
+    const minY = Math.min(...pts.map((p) => p.y)) - margin, maxY = Math.max(...pts.map((p) => p.y)) + margin
+    const b = box.value, z = zoom.value, p = pan.value
+    const inside = p.x + z * minX >= b.x && p.x + z * maxX <= b.x + b.w && p.y + z * minY >= b.y && p.y + z * maxY <= b.y + b.h
+    if (inside) return
+    zoom.value = clamp(Math.min(1, b.w / (maxX - minX), b.h / (maxY - minY)))
+    const c = centre.value
+    pan.value = { x: c.x - zoom.value * (minX + maxX) / 2, y: c.y - zoom.value * (minY + maxY) / 2 }
+  }
+
+  return { pan, zoom, scale, refreshScale, hitR, snapR, transform, clientToView, toCanvas, anchorTo, setZoomAt, box, viewBox, centre, measure, fitContent }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Phase } from '~/composables/useProjectPlayer'
 
@@ -18,10 +18,19 @@ const props = defineProps<{
 const emit = defineEmits<{ start: []; hint: [] }>()
 const { t } = useI18n()
 const total = computed(() => props.steps.length)
+
+// When the step or phase changes, the old text/button is gone: move focus to the new text so it is
+// never dropped on <body>. (The done phase is handled by DonePanel.)
+const root = ref<HTMLElement | null>(null)
+watch(
+  () => [props.phase, props.step],
+  () => { root.value?.querySelector<HTMLElement>('[data-focus]')?.focus({ preventScroll: true }) },
+  { flush: 'post' },
+)
 </script>
 
 <template>
-  <aside class="flex shrink-0 flex-col gap-3 overflow-y-auto px-4 pb-3 min-[760px]:w-80 min-[760px]:pb-4 min-[760px]:pr-2" data-player-panel>
+  <aside ref="root" class="flex shrink-0 flex-col gap-3 overflow-y-auto px-4 pb-3 min-[760px]:w-80 min-[760px]:pb-4 min-[760px]:pr-2" data-player-panel>
     <template v-if="phase === 'intro'">
       <p class="text-sm font-extrabold uppercase tracking-widest text-cyan">{{ t('play.project', { n: order }) }}</p>
       <h3 class="text-3xl font-extrabold leading-tight text-yellow min-[760px]:text-4xl">{{ title }}</h3>
@@ -50,9 +59,11 @@ const total = computed(() => props.steps.length)
           v-for="(s, i) in steps" :key="i"
           class="rounded-2xl border-2 px-3 py-2 leading-snug"
           :class="[
-            i === step ? 'border-yellow bg-panel text-xl font-bold text-white' : i < step ? 'hidden border-transparent text-base text-mist/70 line-through decoration-lime/60 min-[760px]:block' : 'hidden border-transparent text-base text-mist/50 min-[760px]:block',
+            i === step ? 'border-yellow bg-panel text-xl font-bold text-white outline-none focus-visible:outline-3 focus-visible:outline-white' : i < step ? 'hidden border-transparent text-base text-mist/70 line-through decoration-lime/60 min-[760px]:block' : 'hidden border-transparent text-base text-mist/50 min-[760px]:block',
           ]"
           :aria-current="i === step ? 'step' : undefined"
+          :data-focus="i === step ? '' : undefined"
+          :tabindex="i === step ? -1 : undefined"
         >
           <span v-if="i < step" class="mr-1 text-lime no-underline" aria-hidden="true">✓</span>{{ s }}
         </li>
@@ -61,7 +72,7 @@ const total = computed(() => props.steps.length)
 
     <template v-else-if="phase === 'challenge' || phase === 'done'">
       <p class="text-sm font-extrabold uppercase tracking-widest text-magenta">{{ t('play.challenge') }}</p>
-      <p class="rounded-2xl border-2 border-magenta bg-panel px-3 py-2 text-xl font-bold leading-snug text-white shadow-[0_0_24px_-6px_rgba(255,79,216,0.6)]">{{ goal }}</p>
+      <p :data-focus="phase === 'challenge' ? '' : undefined" tabindex="-1" class="rounded-2xl border-2 border-magenta bg-panel outline-none px-3 py-2 text-xl font-bold leading-snug text-white shadow-[0_0_24px_-6px_rgba(255,79,216,0.6)]">{{ goal }}</p>
       <button
         v-if="hintsShown > 0 && phase === 'challenge'"
         type="button"
