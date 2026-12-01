@@ -1,0 +1,48 @@
+import type { LedColor, NetPart, Netlist } from '../../engine/types'
+
+// Single source of truth for the World 1 circuits. Used by reference.test.ts and scripts/ngspice-ref.mjs.
+// Ground node for ngspice is the battery's b ('−') node, i.e. 'n' in every fixture.
+type V = 1.5 | 3 | 9
+
+const bat = (voltage: V): NetPart => ({ id: 'B', kind: 'battery', a: 'p', b: 'n', params: { voltage } })
+const lamp = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', a, b, params: {} })
+const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', a, b, params: { ohms } })
+const led = (id: string, a: string, b: string, color: LedColor): NetPart => ({ id, kind: 'led', a, b, params: { color } })
+const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', a, b, params: {} })
+const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
+  id,
+  kind,
+  a,
+  b,
+  params: { closed },
+})
+
+// battery + -> wire -> R -> LED -> battery −
+const ledSeries = (v: V, color: LedColor, ohms: number, reversed = false): Netlist => ({
+  parts: [
+    bat(v),
+    wire('W1', 'p', 'x'),
+    res('R', 'x', 'y', ohms),
+    reversed ? led('D', 'z', 'y', color) : led('D', 'y', 'z', color),
+    wire('W2', 'z', 'n'),
+  ],
+})
+
+export const FIXTURES: { name: string; net: Netlist }[] = [
+  { name: 'lamp-3v', net: { parts: [bat(3), lamp('L', 'p', 'n')] } },
+  { name: 'lamps-series-3v', net: { parts: [bat(3), lamp('L1', 'p', 'm'), lamp('L2', 'm', 'n')] } },
+  {
+    name: 'switch-lamp-closed',
+    net: { parts: [bat(3), sw('S', 'switch', 'p', 'm', true), lamp('L', 'm', 'n')] },
+  },
+  {
+    name: 'button-lamp-pressed',
+    net: { parts: [bat(3), sw('S', 'button', 'p', 'm', true), lamp('L', 'm', 'n')] },
+  },
+  { name: 'led-red-9v-direct', net: { parts: [bat(9), led('D', 'p', 'n', 'red')] } },
+  { name: 'led-reversed-3v-330', net: ledSeries(3, 'red', 330, true) },
+  { name: 'led-red-9v-330', net: ledSeries(9, 'red', 330) },
+  { name: 'led-red-9v-1k', net: ledSeries(9, 'red', 1000) },
+  { name: 'led-green-9v-1k', net: ledSeries(9, 'green', 1000) },
+  { name: 'two-lamps-parallel-3v', net: { parts: [bat(3), lamp('L1', 'p', 'n'), lamp('L2', 'p', 'n')] } },
+]
