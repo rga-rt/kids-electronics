@@ -1,0 +1,50 @@
+import type { Netlist } from './types'
+
+export interface Topology {
+  index: Map<string, number>
+  size: number
+  refs: Set<string>
+}
+
+// Groups nodes into islands (connected components over every part's a/b edge,
+// open switches included) and picks the lexicographically smallest node of each
+// island as its reference. Every other node gets a matrix row 0..size-1, assigned
+// in sorted node-id order so the result does not depend on part order.
+export function buildTopology(net: Netlist): Topology {
+  const parent = new Map<string, string>()
+
+  const find = (x: string): string => {
+    let root = x
+    while (parent.get(root) !== root) root = parent.get(root)!
+    // Path compression.
+    let cur = x
+    while (cur !== root) {
+      const next = parent.get(cur)!
+      parent.set(cur, root)
+      cur = next
+    }
+    return root
+  }
+
+  for (const p of net.parts) {
+    for (const n of [p.a, p.b]) if (!parent.has(n)) parent.set(n, n)
+    const ra = find(p.a)
+    const rb = find(p.b)
+    if (ra !== rb) parent.set(ra, rb)
+  }
+
+  // Smallest node id per island root.
+  const minByRoot = new Map<string, string>()
+  for (const n of parent.keys()) {
+    const r = find(n)
+    const cur = minByRoot.get(r)
+    if (cur === undefined || n < cur) minByRoot.set(r, n)
+  }
+  const refs = new Set(minByRoot.values())
+
+  const rows = [...parent.keys()].filter((n) => !refs.has(n)).sort()
+  const index = new Map<string, number>()
+  rows.forEach((n, i) => index.set(n, i))
+
+  return { index, size: rows.length, refs }
+}
