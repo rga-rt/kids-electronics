@@ -11,6 +11,13 @@ export default defineNuxtConfig({
     '@fontsource/baloo-2/800.css',
     '~/assets/css/main.css',
   ],
+  hooks: {
+    // Dev-only pages (pages/dev/*) are not shipped unless CHISPA_DEV_ROUTES is set.
+    'pages:extend'(pages) {
+      if (process.env.CHISPA_DEV_ROUTES || process.env.NODE_ENV !== 'production') return
+      for (let i = pages.length - 1; i >= 0; i--) if (pages[i]!.path.startsWith('/dev')) pages.splice(i, 1)
+    },
+  },
   vite: {
     plugins: [tailwindcss()],
   },

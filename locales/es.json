@@ -1,1 +1,13 @@
-{ "app": { "title": "Chispa" } }
+{
+  "app": {
+    "title": "Chispa"
+  },
+  "parts": {
+    "battery": "Pila",
+    "lamp": "Foco",
+    "led": "LED",
+    "resistor": "Resistencia",
+    "switch": "Interruptor",
+    "button": "Botón"
+  }
+}
