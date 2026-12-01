@@ -1,0 +1,80 @@
+import type { Localized } from './schema'
+import type { PlaceableKind } from '../lib/circuit/doc'
+
+export interface ComponentCard {
+  name: Localized
+  what: Localized
+  does: Localized
+  try: Localized
+  unitsNote?: Localized
+}
+
+// Each section is at most 25 words per language. Spanish is written first, English separately.
+export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
+  battery: {
+    name: { es: 'Pila', en: 'Battery' },
+    what: { es: 'Una pila guarda energía y la empuja por el circuito.', en: 'A battery stores energy and pushes it around the circuit.' },
+    does: {
+      es: 'Empuja la corriente por el polo + y la recibe de vuelta por el polo −, si el camino está cerrado.',
+      en: 'It pushes current out of the + end and takes it back at the − end, as long as the path is a closed loop.',
+    },
+    try: { es: 'Prueba: cambia a una pila más fuerte. ¿Brilla más el foco?', en: 'Try: swap in a stronger battery. Does the lamp glow brighter?' },
+    unitsNote: {
+      es: 'El voltaje se mide en voltios (V). Una pila de 3 V empuja la corriente con menos fuerza que una de 9 V.',
+      en: 'Voltage is measured in volts (V). A 3 V battery pushes current less hard than a 9 V one.',
+    },
+  },
+  lamp: {
+    name: { es: 'Foco', en: 'Lamp' },
+    what: { es: 'Un foco es una luz que se enciende cuando la corriente lo atraviesa.', en: 'A lamp is a light that glows when current flows through it.' },
+    does: {
+      es: 'Mientras más corriente pasa, más brilla. Si falta un cable, se queda apagado.',
+      en: 'The more current flows, the brighter it glows. If a wire is missing, it stays dark.',
+    },
+    try: { es: 'Prueba: abre el interruptor. ¿Qué le pasa al foco?', en: 'Try: open the switch. What happens to the lamp?' },
+  },
+  led: {
+    name: { es: 'LED', en: 'LED' },
+    what: { es: 'Una lucecita que brilla cuando la corriente pasa por ella.', en: 'A tiny light that glows when current flows through it.' },
+    does: {
+      es: 'Solo deja pasar la corriente en un sentido: la pata + mira hacia la pila. Sin resistencia, se puede quemar.',
+      en: 'Current only goes through one way: the + leg faces the battery. With no resistor, it can burn out.',
+    },
+    try: { es: 'Prueba: quita la resistencia. ¿Qué le pasa al LED?', en: 'Try: take out the resistor. What happens to the LED?' },
+    unitsNote: {
+      es: 'La corriente del LED se mide en miliamperios (mA). A casi todos los LED les gustan unos 20 mA.',
+      en: 'LED current is measured in milliamps (mA). Most LEDs are happy at around 20 mA.',
+    },
+  },
+  resistor: {
+    name: { es: 'Resistencia', en: 'Resistor' },
+    what: { es: 'Una resistencia frena un poquito la corriente para cuidar a las demás piezas.', en: 'A resistor slows the current down a little to protect the other parts.' },
+    does: {
+      es: 'Mientras más grande es su número, menos corriente deja pasar.',
+      en: 'The bigger its number, the less current it lets through.',
+    },
+    try: { es: 'Prueba: pon una resistencia más grande junto al LED. ¿Brilla menos?', en: 'Try: use a bigger resistor next to the LED. Is it dimmer?' },
+    unitsNote: {
+      es: 'Se mide en ohmios (Ω). Una resistencia de 330 Ω deja pasar más corriente que una de 1000 Ω.',
+      en: 'It is measured in ohms (Ω). A 330 Ω resistor lets more current through than a 1000 Ω one.',
+    },
+  },
+  switch: {
+    name: { es: 'Interruptor', en: 'Switch' },
+    what: { es: 'Un interruptor abre o cierra el camino de la corriente.', en: 'A switch opens or closes the path for the current.' },
+    does: {
+      es: 'Cerrado, la corriente pasa. Abierto, el camino se corta y todo se apaga.',
+      en: 'Closed, current flows. Open, the path is cut and everything goes dark.',
+    },
+    try: { es: 'Prueba: toca el interruptor. ¿Se apaga el foco?', en: 'Try: tap the switch. Does the lamp go out?' },
+  },
+  button: {
+    name: { es: 'Botón', en: 'Button' },
+    what: { es: 'Un botón es un interruptor que solo funciona mientras lo aprietas.', en: 'A button is a switch that only works while you press it.' },
+    does: {
+      es: 'Mantenlo apretado y la corriente pasa. Suéltalo y se corta.',
+      en: 'Hold it down and current flows. Let go and it stops.',
+    },
+    try: { es: 'Prueba: aprieta el botón sin soltarlo. ¿Qué hace el foco?', en: 'Try: press and hold the button. What does the lamp do?' },
+  },
+}

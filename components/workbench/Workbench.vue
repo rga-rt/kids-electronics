@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
@@ -7,14 +7,53 @@ import { derive } from '~/engine/derive'
 import { terminalPosition } from '~/lib/circuit/geometry'
 import { partIdOf } from '~/lib/circuit/doc'
 import type { TrayItem, PlacedPart } from '~/lib/circuit/doc'
+import { useCanvasView } from '~/composables/useCanvasView'
+import { usePointerDrag } from '~/composables/usePointerDrag'
+import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
 import PartView from './PartView.vue'
 import WireView from './WireView.vue'
+import TerminalView from './TerminalView.vue'
+import Tray from './Tray.vue'
+import ComponentCard from './ComponentCard.vue'
 
-defineProps<{ tray?: TrayItem[] }>()
+const props = withDefaults(defineProps<{ tray?: TrayItem[]; showUnits?: boolean }>(), { tray: () => [], showUnits: false })
 
 const store = useWorkbenchStore()
 const sim = useSimulation()
 const { reduced } = useMotion()
+const svg = ref<SVGSVGElement | null>(null)
+const trayBox = ref<HTMLElement | null>(null)
+const view = useCanvasView(svg)
+const keys = useWorkbenchKeys(store)
+const drag = usePointerDrag({
+  store,
+  view,
+  svg,
+  overTray: (cx, cy) => {
+    const r = trayBox.value?.getBoundingClientRect()
+    return !!r && r.width > 0 && r.height > 0 && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom
+  },
+})
+
+const selectedPart = computed(() => store.doc.parts.find((p) => p.id === store.selectedId))
+const selectedWire = computed(() => store.doc.wires.find((w) => w.id === store.selectedId))
+
+function place(item: TrayItem, x: number, y: number) {
+  store.addPart(item.kind, x, y, item.params)
+}
+// Tap on a tray item: drop it near the middle of the visible canvas, nudged so repeats don't stack.
+function pick(item: TrayItem) {
+  const n = store.doc.parts.length
+  place(item, (512 - view.pan.value.x) / view.zoom.value + (n % 5) * 30, (300 - view.pan.value.y) / view.zoom.value + (n % 5) * 30)
+}
+function drop(item: TrayItem, cx: number, cy: number) {
+  const c = view.toCanvas(cx, cy)
+  place(item, c.x, c.y)
+}
+function removeSelectedWire() {
+  if (selectedWire.value) store.removeWire(selectedWire.value.id)
+  store.selectedId = null
+}
 
 watch(() => store.netlist, (n) => sim.request(n), { immediate: true })
 
@@ -47,22 +86,88 @@ function wireCurrent(id: string) {
 </script>
 
 <template>
-  <svg class="h-full w-full touch-none select-none" viewBox="0 0 1024 600" preserveAspectRatio="xMidYMid meet" data-workbench>
-    <defs>
-      <!-- userSpaceOnUse: percentage regions collapse for perfectly straight (zero-height) wires. -->
-      <filter id="soft" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000"><feGaussianBlur stdDeviation="14" /></filter>
-      <filter id="neon" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000">
-        <feGaussianBlur stdDeviation="2.5" result="b" />
-        <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-      </filter>
-      <pattern id="bench-dots" width="22" height="22" patternUnits="userSpaceOnUse">
-        <circle cx="2" cy="2" r="2" fill="#2C2B78" />
-      </pattern>
-    </defs>
-    <rect width="1024" height="600" fill="url(#bench-dots)" />
-    <template v-for="w in store.doc.wires" :key="w.id">
-      <WireView v-if="wireGeom(w)" :id="w.id" v-bind="wireGeom(w)!" :current="wireCurrent(w.id)" :reduced="reduced" />
-    </template>
-    <PartView v-for="p in store.doc.parts" :key="p.id" :part="p" v-bind="visual(p)" />
-  </svg>
+  <div class="relative flex h-full w-full flex-col overflow-hidden">
+    <svg
+      ref="svg"
+      class="min-h-0 w-full flex-1 touch-none select-none"
+      viewBox="0 0 1024 600"
+      preserveAspectRatio="xMidYMid meet"
+      data-workbench
+      @pointerdown="drag.onDown"
+      @pointermove="drag.onMove"
+      @pointerup="drag.onUp"
+      @pointercancel="drag.onCancel"
+      @wheel.prevent="drag.onWheel"
+      @keydown="keys.onKeydown"
+      @keyup="keys.onKeyup"
+    >
+      <defs>
+        <!-- userSpaceOnUse: percentage regions collapse for perfectly straight (zero-height) wires. -->
+        <filter id="soft" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000"><feGaussianBlur stdDeviation="14" /></filter>
+        <filter id="neon" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000">
+          <feGaussianBlur stdDeviation="2.5" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <pattern id="bench-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+          <circle cx="2" cy="2" r="2" fill="#2C2B78" />
+        </pattern>
+      </defs>
+      <g data-canvas-layer :transform="view.transform.value">
+        <rect x="-3000" y="-3000" width="7000" height="7000" fill="url(#bench-dots)" />
+        <template v-for="w in store.doc.wires" :key="w.id">
+          <WireView v-if="wireGeom(w)" :id="w.id" v-bind="wireGeom(w)!" :current="wireCurrent(w.id)" :reduced="reduced" :selected="store.selectedId === w.id" />
+        </template>
+        <PartView
+          v-for="p in store.doc.parts"
+          :key="p.id"
+          :part="p"
+          v-bind="visual(p)"
+          :lifted="drag.lifted.value === p.id"
+          :settling="drag.settling.value === p.id"
+          :selected="store.selectedId === p.id"
+          :reduced="reduced"
+        />
+        <path
+          v-if="drag.draft.value"
+          data-wire-preview
+          :d="`M${drag.draft.value.from.x} ${drag.draft.value.from.y} L${drag.draft.value.to.x} ${drag.draft.value.to.y}`"
+          fill="none" stroke="var(--cyan)" stroke-width="6" stroke-linecap="round" stroke-dasharray="2 12" opacity=".9"
+          class="pointer-events-none"
+        />
+        <!-- Terminals sit in their own layer after the parts so Tab visits parts first, then terminals. -->
+        <template v-for="p in store.doc.parts" :key="p.id">
+          <TerminalView
+            v-for="t in (['a', 'b'] as const)"
+            :key="t"
+            :part="p"
+            :t="t"
+            :near="drag.near.value.has(`${p.id}:${t}`)"
+            :pending="keys.pending.value === `${p.id}:${t}`"
+            :reduced="reduced"
+          />
+        </template>
+      </g>
+    </svg>
+    <div v-if="props.tray.length" ref="trayBox" data-tray-box>
+      <Tray :items="props.tray" @drop="drop" @pick="pick" />
+    </div>
+    <ComponentCard
+      v-if="selectedPart"
+      :kind="selectedPart.kind"
+      :show-units="props.showUnits"
+      @rotate="store.rotatePart(selectedPart.id)"
+      @delete="store.removePart(selectedPart.id)"
+      @close="store.selectedId = null"
+    />
+    <div v-else-if="selectedWire" class="absolute inset-x-0 bottom-20 z-20 flex justify-center">
+      <button
+        type="button"
+        data-action="delete-wire"
+        class="min-h-12 min-w-12 rounded-2xl border-2 border-magenta bg-panel px-5 text-base font-bold text-magenta focus-visible:outline-3 focus-visible:outline-white"
+        @click="removeSelectedWire"
+      >
+        {{ $t('actions.deleteWire') }}
+      </button>
+    </div>
+  </div>
 </template>

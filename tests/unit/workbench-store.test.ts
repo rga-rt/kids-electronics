@@ -168,3 +168,14 @@ describe('edits', () => {
     expect(s.netlist.parts).toHaveLength(0)
   })
 })
+
+describe('removePart during a drag', () => {
+  it('records the pre-drag snapshot and clears the drag', () => {
+    const id = s.addPart('lamp', 100, 100)
+    s.movePart(id, 300, 300, false)
+    s.removePart(id)
+    expect(s.dragStart).toBeNull()
+    s.undo()
+    expect(s.doc.parts[0]).toMatchObject({ x: 100, y: 100 })
+  })
+})

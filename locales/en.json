@@ -9,5 +9,29 @@
     "resistor": "Resistor",
     "switch": "Switch",
     "button": "Button"
+  },
+  "terminal": {
+    "label": "{part} terminal {pole}",
+    "plus": "+",
+    "minus": "−",
+    "a": "A",
+    "b": "B"
+  },
+  "actions": {
+    "rotate": "Rotate",
+    "delete": "Delete",
+    "close": "Close",
+    "deleteWire": "Delete wire"
+  },
+  "card": {
+    "what": "What it is",
+    "does": "What it does",
+    "units": "For the curious"
+  },
+  "tray": {
+    "label": "Parts"
+  },
+  "wire": {
+    "label": "Wire"
   }
 }

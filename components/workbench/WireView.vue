@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { dotSpeed } from '~/engine/derive'
 
 type Pt = { x: number; y: number }
-const props = defineProps<{ id: string; from: Pt; to: Pt; fromDir: Pt; toDir: Pt; current: number; reduced: boolean }>()
+const props = defineProps<{ id: string; from: Pt; to: Pt; fromDir: Pt; toDir: Pt; current: number; reduced: boolean; selected?: boolean }>()
 
 const DASH_PERIOD = 18
 const d = computed(() => {
@@ -22,7 +22,9 @@ const style = computed(() => ({
 
 <template>
   <g :data-wire-id="id">
+    <path v-if="selected" :d="d" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" opacity=".7" />
     <path :d="d" fill="none" stroke="var(--cyan)" stroke-width="7" stroke-linecap="round" filter="url(#neon)" />
+    <path :d="d" fill="none" stroke="transparent" stroke-width="30" stroke-linecap="round" pointer-events="stroke" />
     <path
       v-if="animating"
       :d="d"

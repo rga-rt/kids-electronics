@@ -60,7 +60,9 @@ export const useWorkbenchStore = defineStore('workbench', {
     },
     removePart(id: string) {
       if (!this.doc.parts.some((p) => p.id === id)) return
-      this.record()
+      // Removing mid-drag (dropped on the tray) records the pre-drag state so undo restores the original spot.
+      this.record(this.dragStart ?? undefined)
+      this.dragStart = null
       this.doc.parts = this.doc.parts.filter((p) => p.id !== id)
       this.doc.wires = this.doc.wires.filter((w) => partIdOf(w.from) !== id && partIdOf(w.to) !== id)
       delete this.health[id]
