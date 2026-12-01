@@ -1,19 +1,19 @@
 {
   "parts": {
     "B": {
-      "current": -0.0072372
+      "current": -0.007237
     },
     "W1": {
-      "current": 0.0072372
+      "current": 0.007237
     },
     "R": {
-      "current": 0.0072372
+      "current": 0.007237
     },
     "D": {
-      "current": 0.0072372
+      "current": 0.007237
     },
     "W2": {
-      "current": 0.0072372
+      "current": 0.007237
     }
   }
 }

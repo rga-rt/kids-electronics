@@ -1,13 +1,13 @@
 {
   "parts": {
     "B": {
-      "current": -0.14286
+      "current": -0.1429
     },
     "L1": {
-      "current": 0.14286
+      "current": 0.1429
     },
     "L2": {
-      "current": 0.14286
+      "current": 0.1429
     }
   }
 }

@@ -1,7 +1,7 @@
 // Dev/CI tool (never shipped): regenerate tests/engine/reference/*.json with ngspice.
 // Usage: node scripts/ngspice-ref.mjs   (Node >= 22.18 / 24 strips TS types natively)
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,7 +9,7 @@ import { FIXTURES } from '../tests/engine/fixtures.ts'
 import { BATTERY_R_INT, WIRE_R, LAMP_R, ledIs } from '../engine/models.ts'
 
 const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.url))
-const SIG = 5 // significant digits, keeps regeneration stable across ngspice builds
+const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
 const FLOOR = 1e-9 // currents below this are numerical noise; stored as 0
 
 const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
@@ -24,7 +24,7 @@ function deck(name, net) {
   const bat = net.parts.find((p) => p.kind === 'battery')
   const gnd = bat.b
   const nd = (n) => (n === gnd ? '0' : `n_${n}`)
-  const lines = [`* ${name}`, '.options TEMP=27', '.temp 27']
+  const lines = [`* ${name}`, '.options TEMP=27 reltol=1e-6 abstol=1e-15 vntol=1e-9']
   const models = new Set()
   const sensed = []
   for (const p of net.parts) {
@@ -88,6 +88,7 @@ try {
     const file = join(tmp, `${name}.cir`)
     writeFileSync(file, text)
     const r = spawnSync('ngspice', ['-b', file], { encoding: 'utf8' })
+    if (r.status !== 0) throw new Error(`${name}: ngspice exit ${r.status}\n${r.stdout}\n${r.stderr}`)
     const cur = parseCurrents(r.stdout + '\n' + r.stderr)
     const parts = {}
     for (const p of net.parts) {
