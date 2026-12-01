@@ -1,0 +1,172 @@
+// The project player state machine: intro → guided(i) → challenge → done.
+// Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
+import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
+import { evaluate as defaultEvaluate } from '../lib/checks'
+import { derive } from '../engine/derive'
+import type { Check, Project } from '../content/schema'
+import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
+import type { PartHealth } from '../engine/health'
+import type { Netlist, SolveResult } from '../engine/types'
+
+export type Phase = 'intro' | 'guided' | 'challenge' | 'done'
+export type Stars = 0 | 1 | 2 | 3
+export type PlayerEvent =
+  | { type: 'step'; step: number }
+  | { type: 'challenge' }
+  | { type: 'hint'; n: number }
+  | { type: 'done'; stars: Stars }
+  | { type: 'firstLight' }
+
+/** A goal counts as met once it has stayed true this long without a break. */
+export const HOLD_MS = 500
+/** Hint n unlocks after HINT_MS × n in the challenge without the goal met. */
+export const HINT_MS = 40_000
+const EMPTY: CircuitDoc = { parts: [], wires: [] }
+
+export interface PlayerStore {
+  doc: CircuitDoc
+  health: Record<string, PartHealth>
+  readonly netlist: Netlist
+  loadDoc(doc: CircuitDoc): void
+  repair(id: string): void
+}
+
+export interface PlayerOptions {
+  project: Project
+  store: PlayerStore
+  record: (stars: Stars, hintsUsed: number) => void
+  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>) => boolean
+  onEvent?: (e: PlayerEvent) => void
+}
+
+const sameItem = (a: TrayItem, b: TrayItem) => a.kind === b.kind && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {})
+
+/** The kind a check is "about" (lights for lit/popped/controls/reversed), for hint highlights. */
+function goalKind(c: Check): string {
+  return c.type === 'allOf' ? goalKind(c.checks[0]!) : c.kind
+}
+
+export function createProjectPlayer(opts: PlayerOptions) {
+  const { project, store, record, onEvent } = opts
+  const check$ = opts.evaluate ?? defaultEvaluate
+  const phase = ref<Phase>('intro')
+  const step = ref(0)
+  const hintsShown = ref(0)
+  const stars = ref<Stars>(0)
+  let hold: ReturnType<typeof setTimeout> | null = null
+  let hintTimers: Array<ReturnType<typeof setTimeout>> = []
+  let sawLight = false
+
+  const goal = computed<Check | null>(() => {
+    if (phase.value === 'guided') return project.guided[step.value]?.check ?? null
+    if (phase.value === 'challenge') return project.challenge.check
+    return null
+  })
+  const tray = computed(() => (phase.value === 'challenge' || phase.value === 'done' ? project.challenge.tray : project.tray))
+
+  /** Tray indices to ring: the guided step's part, or (after a hint) what the challenge is about. */
+  const highlight = computed<number[]>(() => {
+    if (phase.value === 'guided') {
+      const kind = project.guided[step.value]?.highlight
+      return kind ? project.tray.flatMap((it, i) => (it.kind === kind ? [i] : [])) : []
+    }
+    if (phase.value !== 'challenge' || hintsShown.value === 0) return []
+    const items = project.challenge.tray
+    const fresh = items.flatMap((it, i) => (project.tray.some((g) => sameItem(g, it)) ? [] : [i]))
+    if (fresh.length) return fresh
+    const kind = goalKind(project.challenge.check)
+    return items.flatMap((it, i) => (it.kind === kind ? [i] : []))
+  })
+
+  function clearHold() {
+    if (hold) clearTimeout(hold)
+    hold = null
+  }
+  function clearHints() {
+    for (const h of hintTimers) clearTimeout(h)
+    hintTimers = []
+  }
+
+  /** Re-evaluate the current goal; start (or keep) the hold timer while true, drop it when false. */
+  function check() {
+    const g = goal.value
+    if (!g) return clearHold()
+    if (!check$(g, store.doc, store.health)) return clearHold()
+    if (!hold) hold = setTimeout(met, HOLD_MS)
+  }
+
+  function enterChallenge() {
+    phase.value = 'challenge'
+    // Keep the circuit; every popped part gets a fresh start.
+    for (const [id, h] of Object.entries(store.health)) if (h.popped) store.repair(id)
+    stars.value = 1
+    record(1, 0)
+    for (let n = 1; n <= 3; n++) {
+      hintTimers.push(setTimeout(() => {
+        hintsShown.value = n
+        onEvent?.({ type: 'hint', n })
+      }, HINT_MS * n))
+    }
+    onEvent?.({ type: 'challenge' })
+  }
+
+  function met() {
+    hold = null
+    if (phase.value === 'guided') {
+      if (step.value + 1 < project.guided.length) {
+        step.value++
+        onEvent?.({ type: 'step', step: step.value })
+      } else enterChallenge()
+      check()
+    } else if (phase.value === 'challenge') {
+      clearHints()
+      stars.value = hintsShown.value <= 1 ? 3 : 2
+      phase.value = 'done'
+      record(stars.value, hintsShown.value)
+      onEvent?.({ type: 'done', stars: stars.value })
+    }
+  }
+
+  /** Feed every new simulation result: fires firstLight and re-checks the goal. */
+  function onResult(result: SolveResult | null) {
+    if (!sawLight && result?.ok && phase.value !== 'intro') {
+      const lit = store.netlist.parts.some((p) => {
+        const r = result.parts[p.id]
+        return (p.kind === 'lamp' || p.kind === 'led') && r !== undefined && derive(p, r).lit >= 0.05
+      })
+      if (lit) {
+        sawLight = true
+        onEvent?.({ type: 'firstLight' })
+      }
+    }
+    check()
+  }
+
+  function reset() {
+    clearHold()
+    clearHints()
+    store.loadDoc(EMPTY)
+    step.value = 0
+    hintsShown.value = 0
+    stars.value = 0
+    sawLight = false
+  }
+  function start() {
+    reset()
+    phase.value = 'guided'
+    check()
+  }
+  function dispose() {
+    clearHold()
+    clearHints()
+  }
+
+  // Popped goals change with health, not with the solve result.
+  const poppedKey = () => Object.entries(store.health).filter(([, h]) => h.popped).map(([id]) => id).sort().join(',')
+  watch(poppedKey, () => check())
+  if (getCurrentScope()) onScopeDispose(dispose)
+
+  return { phase, step, hintsShown, stars, goal, tray, highlight, check, onResult, start, replay: start, dispose }
+}
+
+export type ProjectPlayer = ReturnType<typeof createProjectPlayer>

@@ -179,3 +179,18 @@ describe('removePart during a drag', () => {
     expect(s.doc.parts[0]).toMatchObject({ x: 100, y: 100 })
   })
 })
+
+describe('history after removals', () => {
+  it('records snapshots after a wire was removed (filtered arrays hold proxies)', () => {
+    setActivePinia(createPinia())
+    const s = useWorkbenchStore()
+    const a = s.addPart('battery', 0, 0, { voltage: 3 })
+    const b = s.addPart('lamp', 300, 0)
+    const w = s.connect(`${a}:a`, `${b}:a`)!
+    s.connect(`${a}:b`, `${b}:b`)
+    s.removeWire(w)
+    expect(() => s.connect(`${a}:a`, `${b}:a`)).not.toThrow()
+    s.undo()
+    expect(s.doc.wires).toHaveLength(1)
+  })
+})

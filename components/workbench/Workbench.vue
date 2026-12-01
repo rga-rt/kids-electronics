@@ -9,6 +9,7 @@ import { partIdOf } from '~/lib/circuit/doc'
 import { playSound } from '~/lib/sound'
 import { useHealthTicker } from '~/composables/useHealthTicker'
 import type { TrayItem, PlacedPart } from '~/lib/circuit/doc'
+import type { SolveResult } from '~/engine/types'
 import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
 import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
@@ -19,8 +20,11 @@ import Tray from './Tray.vue'
 import ComponentCard from './ComponentCard.vue'
 import SelectionActions from './SelectionActions.vue'
 
-const props = withDefaults(defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean }>(), { tray: () => [], showUnits: false, muted: false })
-const emit = defineEmits<{ 'part-popped': [id: string] }>()
+const props = withDefaults(
+  defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number }>(),
+  { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0 },
+)
+const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null] }>()
 
 const store = useWorkbenchStore()
 const sim = useSimulation()
@@ -106,6 +110,15 @@ function removeSelectedWire() {
 
 // Keyed on content: health ticks replace store.health every frame but rarely change the netlist.
 watch(() => JSON.stringify(store.netlist), () => sim.request(store.netlist), { immediate: true })
+// The player checks goals against the same result the bench shows.
+watch(sim.result, (r) => emit('result', r))
+// First light: the current races once around the loop and lit parts flash (~1 s; reduced: flash fade only).
+const racing = ref(false)
+watch(() => props.celebrate, () => {
+  racing.value = true
+  const h = setTimeout(() => { timers.delete(h); racing.value = false }, 1000)
+  timers.add(h)
+})
 const batteryHot = computed(() => store.doc.parts.some((p) => visual(p).state === 'hot'))
 
 function visual(p: PlacedPart) {
@@ -167,7 +180,7 @@ function wireCurrent(id: string) {
       <g data-canvas-layer :transform="view.transform.value">
         <rect x="-3000" y="-3000" width="7000" height="7000" fill="url(#bench-dots)" />
         <template v-for="w in store.doc.wires" :key="w.id">
-          <WireView v-if="wireGeom(w)" :id="w.id" v-bind="wireGeom(w)!" :current="wireCurrent(w.id)" :reduced="reduced" :selected="store.selectedId === w.id" />
+          <WireView v-if="wireGeom(w)" :id="w.id" v-bind="wireGeom(w)!" :current="wireCurrent(w.id)" :reduced="reduced" :race="racing" :selected="store.selectedId === w.id" />
         </template>
         <PartView
           v-for="p in store.doc.parts"
@@ -178,6 +191,7 @@ function wireCurrent(id: string) {
           :settling="drag.settling.value === p.id"
           :selected="store.selectedId === p.id"
           :reduced="reduced"
+          :flash="racing"
         />
         <path
           v-if="drag.draft.value"
@@ -213,7 +227,7 @@ function wireCurrent(id: string) {
       </g>
     </svg>
     <div v-if="props.tray.length" ref="trayBox" data-tray-box>
-      <Tray :items="props.tray" @drop="drop" @pick="pick" />
+      <Tray :items="props.tray" :highlight="props.highlight" @drop="drop" @pick="pick" />
     </div>
     <div aria-live="polite" role="status" class="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-4">
       <div

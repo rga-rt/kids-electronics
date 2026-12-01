@@ -1,9 +1,26 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import type { TrayItem } from '~/lib/circuit/doc'
+import { useMotion } from '~/composables/useMotion'
 import { partArt } from './partArt'
 
-defineProps<{ items: TrayItem[] }>()
+const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
+const { t, locale } = useI18n()
+const { reduced } = useMotion()
+
+// Value tag so kids can tell items apart ("3 V", "330 Ω", "1 kΩ"); numbers follow the UI language.
+function value(item: TrayItem): string | null {
+  const fmt = (n: number) => new Intl.NumberFormat(locale.value === 'en' ? 'en' : 'es-419', { maximumFractionDigits: 1 }).format(n)
+  const p = item.params ?? {}
+  if (item.kind === 'battery' && p.voltage) return t('units.volts', { value: fmt(p.voltage) })
+  if (item.kind === 'resistor' && p.ohms) return p.ohms >= 1000 ? t('units.kohms', { value: fmt(p.ohms / 1000) }) : t('units.ohms', { value: fmt(p.ohms) })
+  return null
+}
+function label(item: TrayItem) {
+  const v = value(item)
+  return v ? `${t(`parts.${item.kind}`)}, ${v}` : t(`parts.${item.kind}`)
+}
 const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick: [item: TrayItem] }>()
 
 const THRESHOLD = 6
@@ -50,8 +67,9 @@ function onClick(item: TrayItem) {
       :key="i"
       type="button"
       :data-tray-item="item.kind"
-      :aria-label="$t(`parts.${item.kind}`)"
-      class="flex min-h-14 min-w-14 touch-none select-none flex-col items-center justify-center rounded-2xl border-2 bg-night px-2 py-1 text-xs font-bold focus-visible:outline-3 focus-visible:outline-white"
+      :data-highlight="props.highlight.includes(i) ? 'true' : undefined"
+      :aria-label="label(item)"
+      class="relative flex min-h-14 min-w-14 touch-none select-none flex-col items-center justify-center rounded-2xl border-2 bg-night px-2 py-1 text-xs font-bold focus-visible:outline-3 focus-visible:outline-white"
       :class="border[item.kind]"
       @pointerdown="onDown($event, item)"
       @pointermove="onMove"
@@ -63,6 +81,15 @@ function onClick(item: TrayItem) {
         <component :is="partArt[item.kind]" :lit="0" :closed="false" />
       </svg>
       <span>{{ $t(`parts.${item.kind}`) }}</span>
+      <span
+        v-if="value(item)" data-value
+        class="absolute -right-2 -top-2 rounded-full bg-yellow px-1.5 text-[11px] font-extrabold leading-4 text-night"
+      >{{ value(item) }}</span>
+      <span
+        v-if="props.highlight.includes(i)" aria-hidden="true"
+        class="pointer-events-none absolute -inset-1.5 rounded-[1.2rem] border-4 border-white shadow-[0_0_16px_4px_rgba(255,255,255,0.55)]"
+        :class="reduced ? '' : 'tray-ring'"
+      />
     </button>
     <div
       v-if="ghost"
@@ -75,3 +102,9 @@ function onClick(item: TrayItem) {
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Hint ring: a soft breathing glow (opacity only). Reduced motion: the ring stays static. */
+.tray-ring { animation: tray-ring 1.4s ease-in-out infinite; }
+@keyframes tray-ring { 50% { opacity: 0.35; } }
+</style>

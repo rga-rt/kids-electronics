@@ -1,0 +1,192 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { effectScope, nextTick, reactive } from 'vue'
+import { createProjectPlayer, HOLD_MS, HINT_MS, type PlayerStore } from '../../composables/useProjectPlayer'
+import { WORLD_1 } from '../../content/world-1'
+import { toNetlist } from '../../lib/circuit/doc'
+import { solve } from '../../engine/solve'
+import type { CircuitDoc } from '../../lib/circuit/doc'
+import type { Check } from '../../content/schema'
+
+const p1 = WORLD_1.find((p) => p.id === 'w1-p1')!
+const p4 = WORLD_1.find((p) => p.id === 'w1-p4')!
+
+function fakeStore(): PlayerStore {
+  const s = reactive({
+    doc: { parts: [], wires: [] } as CircuitDoc,
+    health: {} as PlayerStore['health'],
+    get netlist() { return toNetlist(s.doc, s.health) },
+    loadDoc(d: CircuitDoc) { s.doc = structuredClone(d); s.health = {} },
+    repair(id: string) { if (s.health[id]) s.health[id] = { overloadedMs: 0, popped: false } },
+  })
+  return s as PlayerStore
+}
+
+const litLoop: CircuitDoc = {
+  parts: [
+    { id: 'bat', kind: 'battery', x: 200, y: 300, rotation: 0, params: { voltage: 3 } },
+    { id: 'lamp', kind: 'lamp', x: 600, y: 300, rotation: 0, params: {} },
+  ],
+  wires: [{ id: 'w1', from: 'bat:a', to: 'lamp:a' }, { id: 'w2', from: 'lamp:b', to: 'bat:b' }],
+}
+
+function setup(project = p1, evaluate?: (c: Check, d: CircuitDoc, h: PlayerStore['health']) => boolean) {
+  const store = fakeStore()
+  const record = vi.fn()
+  const events: string[] = []
+  const scope = effectScope()
+  const player = scope.run(() => createProjectPlayer({ project, store, record, evaluate, onEvent: (e) => events.push(e.type) }))!
+  return { store, record, events, player, scope }
+}
+
+describe('useProjectPlayer', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('starts in intro, and start() loads an empty doc and enters guided step 0', () => {
+    const { store, player } = setup()
+    store.loadDoc(litLoop)
+    expect(player.phase.value).toBe('intro')
+    player.start()
+    expect(player.phase.value).toBe('guided')
+    expect(player.step.value).toBe(0)
+    expect(store.doc.parts).toHaveLength(0)
+  })
+
+  it('counts a goal as met only after it holds for 500 ms continuously', async () => {
+    let ok = false
+    const { player } = setup(p1, () => ok)
+    player.start()
+    ok = true
+    player.check()
+    await vi.advanceTimersByTimeAsync(400)
+    ok = false
+    player.check()
+    await vi.advanceTimersByTimeAsync(400)
+    expect(player.step.value).toBe(0)
+    ok = true
+    player.check()
+    await vi.advanceTimersByTimeAsync(HOLD_MS - 1)
+    expect(player.step.value).toBe(0)
+    player.check() // still true: the timer keeps running, it does not restart
+    await vi.advanceTimersByTimeAsync(1)
+    expect(player.step.value).toBe(1)
+  })
+
+  it('re-evaluates when part health changes (popped goals) without a new result', async () => {
+    const { store, player } = setup(p4)
+    player.start()
+    store.doc = structuredClone({
+      parts: [
+        { id: 'bat', kind: 'battery', x: 0, y: 0, rotation: 0, params: { voltage: 9 } },
+        { id: 'led', kind: 'led', x: 300, y: 0, rotation: 0, params: { color: 'red' } },
+      ],
+      wires: [],
+    } as CircuitDoc)
+    player.check()
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 3)
+    expect(player.step.value).toBe(2)
+    store.health = { led: { overloadedMs: 0, popped: true } }
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(player.phase.value).toBe('challenge')
+  })
+
+  it('entering the challenge keeps the circuit, repairs popped parts and records 1 star', async () => {
+    let ok = true
+    const { store, player, record } = setup(p1, () => ok)
+    player.start()
+    store.doc = structuredClone(litLoop)
+    store.health = { lamp: { overloadedMs: 0, popped: true } }
+    for (let i = 0; i < p1.guided.length; i++) {
+      player.check()
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+    }
+    ok = false
+    expect(player.phase.value).toBe('challenge')
+    expect(store.doc.parts).toHaveLength(2)
+    expect(store.health.lamp?.popped).toBe(false)
+    expect(record).toHaveBeenCalledWith(1, 0)
+  })
+
+  it('unlocks hint n after 40 s × n in the challenge, and stops once the goal is met', async () => {
+    let ok = true
+    const { player, record } = setup(p1, () => ok)
+    player.start()
+    for (let i = 0; i < p1.guided.length; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
+    ok = false
+    player.check()
+    await vi.advanceTimersByTimeAsync(HINT_MS - 1)
+    expect(player.hintsShown.value).toBe(0)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(player.hintsShown.value).toBe(1)
+    await vi.advanceTimersByTimeAsync(HINT_MS)
+    expect(player.hintsShown.value).toBe(2)
+    ok = true
+    player.check()
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(player.phase.value).toBe('done')
+    expect(player.stars.value).toBe(2)
+    expect(record).toHaveBeenLastCalledWith(2, 2)
+    await vi.advanceTimersByTimeAsync(HINT_MS * 3)
+    expect(player.hintsShown.value).toBe(2)
+  })
+
+  it('gives 3 stars with at most one hint', async () => {
+    let ok = true
+    const { player, record } = setup(p1, () => ok)
+    player.start()
+    for (let i = 0; i < p1.guided.length; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
+    ok = false
+    player.check()
+    await vi.advanceTimersByTimeAsync(HINT_MS)
+    ok = true
+    player.check()
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(player.stars.value).toBe(3)
+    expect(record).toHaveBeenLastCalledWith(3, 1)
+  })
+
+  it('fires firstLight once per run when a light first glows', () => {
+    const { store, player, events } = setup()
+    player.start()
+    store.doc = structuredClone(litLoop)
+    const res = solve(store.netlist)
+    player.onResult(res)
+    player.onResult(res)
+    expect(events.filter((e) => e === 'firstLight')).toHaveLength(1)
+    player.replay()
+    store.doc = structuredClone(litLoop)
+    player.onResult(solve(store.netlist))
+    expect(events.filter((e) => e === 'firstLight')).toHaveLength(2)
+  })
+
+  it('replay loads an empty doc and restarts guided', async () => {
+    const { store, player } = setup(p1, () => true)
+    player.start()
+    for (let i = 0; i < p1.guided.length + 1; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
+    expect(player.phase.value).toBe('done')
+    store.doc = structuredClone(litLoop)
+    player.replay()
+    expect(player.phase.value).toBe('guided')
+    expect(player.step.value).toBe(0)
+    expect(player.hintsShown.value).toBe(0)
+    expect(store.doc.parts).toHaveLength(0)
+  })
+
+  it('highlights the guided step part, and in the challenge the new or goal part once a hint shows', async () => {
+    const p5 = WORLD_1.find((p) => p.id === 'w1-p5')!
+    let ok = true
+    const { player } = setup(p5, () => ok)
+    player.start()
+    expect(player.highlight.value).toEqual([]) // p5 step 1 has no highlight
+    player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(player.highlight.value).toEqual([2]) // the resistor
+    for (let i = 1; i < p5.guided.length; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
+    ok = false
+    player.check()
+    expect(player.phase.value).toBe('challenge')
+    expect(player.highlight.value).toEqual([])
+    await vi.advanceTimersByTimeAsync(HINT_MS)
+    expect(player.highlight.value).toEqual([3]) // the 1 kΩ resistor, new in the challenge tray
+  })
+})

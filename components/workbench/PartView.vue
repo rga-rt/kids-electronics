@@ -13,6 +13,7 @@ const props = defineProps<{
   settling?: boolean
   selected?: boolean
   reduced?: boolean
+  flash?: boolean
 }>()
 
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
@@ -69,6 +70,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
       d="M-6 -34 L4 -14 L-8 -2 L6 14 L-4 34 M4 -14 L22 -20 M-8 -2 L-26 4"
       fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"
     />
+    <circle v-if="flash && lit > 0.05 && !popped" data-light-flash r="70" fill="#fff" filter="url(#soft)" class="part-flash pointer-events-none" />
     <PopPuff v-if="puff" :reduced="!!reduced" @done="puff = false" />
     <rect
       :x="-size.w / 2 - 8" :y="-size.h / 2 - 8" :width="size.w + 16" :height="size.h + 16" rx="22"
@@ -86,6 +88,8 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
 @keyframes fx-flicker { 0% { opacity: 1; } 30% { opacity: 0.55; } 55% { opacity: 0.9; } 75% { opacity: 0.4; } 100% { opacity: 1; } }
 @keyframes fx-flicker-tint { 0% { opacity: 0.15; } 30% { opacity: 0.5; } 55% { opacity: 0.25; } 75% { opacity: 0.55; } 100% { opacity: 0.15; } }
 @keyframes fx-hot { 0%, 100% { opacity: 0.12; } 50% { opacity: 0.5; } }
+.part-flash { animation: part-flash 700ms ease-out both; }
+@keyframes part-flash { 0% { opacity: 0; } 20% { opacity: 0.9; } 100% { opacity: 0; } }
 .part-settle {
   animation: part-settle 300ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }

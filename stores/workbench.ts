@@ -8,8 +8,9 @@ import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
 const MAX_HISTORY = 50
 const newId = () => crypto.randomUUID().slice(0, 8)
 // Buttons are momentary: snapshots never carry a press.
+// JSON, not structuredClone: filtered reactive arrays hold nested proxies, which structuredClone rejects.
 const clone = (d: CircuitDoc): CircuitDoc => {
-  const c = structuredClone(toRaw(d))
+  const c = JSON.parse(JSON.stringify(toRaw(d))) as CircuitDoc
   for (const p of c.parts) if (p.kind === 'button' && p.params.closed) p.params.closed = false
   return c
 }

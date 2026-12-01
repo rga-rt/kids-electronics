@@ -62,12 +62,48 @@
     "play": "Play as {name}"
   },
   "map": {
-    "hello": "Hi, {name}!"
+    "hello": "Hi, {name}!",
+    "title": "World 1: The circuit",
+    "node": "Project {n}: {title}",
+    "starsOf": "{n} of 3 stars",
+    "next": "Keep going here!"
   },
   "storage": {
     "notSaved": "Your progress will not be saved on this device."
   },
   "topbar": {
-    "player": "Player: {name}"
+    "player": "Player: {name}",
+    "mute": "Mute sounds",
+    "unmute": "Turn sounds on",
+    "language": "Switch to Spanish",
+    "languageCode": "ES",
+    "back": "Back to the map"
+  },
+  "units": {
+    "volts": "{value} V",
+    "ohms": "{value} Ω",
+    "kohms": "{value} kΩ"
+  },
+  "play": {
+    "project": "Project {n}",
+    "start": "Let’s go!",
+    "step": "Step {n} of {total}",
+    "challenge": "Challenge",
+    "hint": "Hint",
+    "showHint": "See hint",
+    "close": "Close",
+    "firstLight": "You did it, {name}!",
+    "stepDone": "Nice work!",
+    "challengeIntro": "Now a challenge, {name}!",
+    "oops": "Oops!",
+    "oopsHint": "Too much current reached it and it burned out. Tap it, then tap Fix it.",
+    "popGoal": "Pop! That’s what happens when too much current gets through.",
+    "doneTitle": "Project complete, {name}!",
+    "learned": "What you learned",
+    "stars": "{n} of 3 stars",
+    "next": "Next project",
+    "map": "Back to the map",
+    "again": "Play again",
+    "skip": "Tap to continue"
   }
 }

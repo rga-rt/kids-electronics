@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { dotSpeed } from '~/engine/derive'
 
 type Pt = { x: number; y: number }
-const props = defineProps<{ id: string; from: Pt; to: Pt; fromDir: Pt; toDir: Pt; current: number; reduced: boolean; selected?: boolean }>()
+const props = defineProps<{ id: string; from: Pt; to: Pt; fromDir: Pt; toDir: Pt; current: number; reduced: boolean; selected?: boolean; race?: boolean }>()
 
 const DASH_PERIOD = 18
 const d = computed(() => {
@@ -36,6 +36,21 @@ const style = computed(() => ({
       class="flow-animating"
       :style="style"
     />
+    <!-- First light: one bright pulse races along the wire, once, in the current's direction. -->
+    <path
+      v-if="race && animating"
+      :d="d"
+      data-race
+      pathLength="100"
+      fill="none"
+      stroke="#fff"
+      stroke-width="8"
+      stroke-linecap="round"
+      stroke-dasharray="14 200"
+      filter="url(#neon)"
+      class="wire-race"
+      :style="{ animationDirection: props.current >= 0 ? 'normal' : 'reverse' }"
+    />
   </g>
 </template>
 
@@ -43,6 +58,11 @@ const style = computed(() => ({
 .flow-animating {
   animation: flow-dash var(--flow-dur) linear infinite;
   animation-direction: var(--flow-dir);
+}
+.wire-race { animation: wire-race 900ms ease-in-out 1 both; }
+@keyframes wire-race {
+  from { stroke-dashoffset: 14; }
+  to { stroke-dashoffset: -100; }
 }
 @keyframes flow-dash {
   to { stroke-dashoffset: -18; }
