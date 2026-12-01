@@ -33,6 +33,11 @@ describe('connect', () => {
     expect(s.connect(`${r}:a`, `${l}:b`)).toBeNull()
     expect(s.connect(`${l}:b`, `${r}:a`)).toBeNull()
     expect(s.doc.wires).toHaveLength(1)
+    expect(s.connect(`${r}:a`, 'nope:b')).toBeNull()
+    expect(s.undoStack).toHaveLength(3) // two addPart + one wire
+    s.undo()
+    expect(s.doc.wires).toHaveLength(0)
+    expect(s.doc.parts).toHaveLength(2)
   })
   it('rejects missing parts', () => {
     const { r } = twoParts()
@@ -110,15 +115,36 @@ describe('edits', () => {
   it('toggleSwitch is recorded, setPressed is not', () => {
     const sw = s.addPart('switch', 0, 0, { closed: false })
     const bt = s.addPart('button', 50, 0, { closed: false })
+    expect(s.undoStack).toHaveLength(2)
+    s.setPressed(bt, true)
+    expect(s.doc.parts[1]!.params.closed).toBe(true)
+    expect(s.undoStack).toHaveLength(2)
     s.toggleSwitch(sw)
+    expect(s.undoStack).toHaveLength(3)
     expect(s.doc.parts[0]!.params.closed).toBe(true)
     s.undo()
     expect(s.doc.parts[0]!.params.closed).toBe(false)
-    s.redo()
+  })
+  it('undo and redo restore buttons as released', () => {
+    const bt = s.addPart('button', 0, 0, { closed: false })
+    s.addPart('lamp', 10, 10)
     s.setPressed(bt, true)
-    expect(s.doc.parts[1]!.params.closed).toBe(true)
-    s.undo() // undoes toggleSwitch, not the press
+    s.undo()
     expect(s.doc.parts[0]!.params.closed).toBe(false)
+    s.setPressed(bt, true)
+    s.redo()
+    expect(s.doc.parts[0]!.params.closed).toBe(false)
+    // a press held during a recorded edit is not captured in the snapshot
+    s.setPressed(bt, true)
+    s.rotatePart(bt)
+    s.undo()
+    expect(s.doc.parts[0]!.params.closed).toBe(false)
+  })
+  it('undo during an uncommitted drag clears the drag state', () => {
+    const r = s.addPart('resistor', 100, 100)
+    s.movePart(r, 120, 120, false)
+    s.undo()
+    expect(s.dragStart).toBeNull()
   })
   it('setParam merges and is recorded', () => {
     const r = s.addPart('resistor', 0, 0, { ohms: 100 })
@@ -130,8 +156,11 @@ describe('edits', () => {
   it('repair clears popped without history', () => {
     const r = s.addPart('led', 0, 0)
     s.health = { [r]: { overloadedMs: 700, popped: true } }
+    const depth = s.undoStack.length
     s.repair(r)
     expect(s.health[r]).toEqual({ overloadedMs: 0, popped: false })
+    expect(s.undoStack).toHaveLength(depth)
+    expect(s.canRedo).toBe(false)
   })
   it('netlist getter omits popped', () => {
     const r = s.addPart('led', 0, 0)

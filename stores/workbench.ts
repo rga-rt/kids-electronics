@@ -7,7 +7,12 @@ import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
 
 const MAX_HISTORY = 50
 const newId = () => crypto.randomUUID().slice(0, 8)
-const clone = (d: CircuitDoc): CircuitDoc => structuredClone(toRaw(d))
+// Buttons are momentary: snapshots never carry a press.
+const clone = (d: CircuitDoc): CircuitDoc => {
+  const c = structuredClone(toRaw(d))
+  for (const p of c.parts) if (p.kind === 'button' && p.params.closed) p.params.closed = false
+  return c
+}
 
 export const useWorkbenchStore = defineStore('workbench', {
   state: () => ({
@@ -99,13 +104,15 @@ export const useWorkbenchStore = defineStore('workbench', {
       const prev = this.undoStack.pop()
       if (!prev) return
       this.redoStack.push(clone(this.doc))
-      this.doc = prev
+      this.doc = clone(prev)
+      this.dragStart = null
     },
     redo() {
       const next = this.redoStack.pop()
       if (!next) return
       this.undoStack.push(clone(this.doc))
-      this.doc = next
+      this.doc = clone(next)
+      this.dragStart = null
     },
     loadDoc(doc: CircuitDoc) {
       this.doc = clone(doc)
