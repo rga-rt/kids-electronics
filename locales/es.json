@@ -37,5 +37,37 @@
   },
   "wire": {
     "label": "Cable"
+  },
+  "onboarding": {
+    "greet": "¡Hola! Soy Chispa. Vamos a construir cosas que brillan.",
+    "nameLabel": "¿Cómo te llamas?",
+    "namePlaceholder": "Escribe tu nombre",
+    "ageLabel": "¿Cuántos años tienes?",
+    "avatarLabel": "Elige tu compañero",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "go": "¡Vamos al taller, {name}!",
+    "ageUnder": "Menos de 8",
+    "ageOver": "Más de 14",
+    "step": "Paso {n} de 3"
+  },
+  "picker": {
+    "title": "¿Quién va a jugar?",
+    "add": "Nuevo jugador",
+    "remove": "Quitar a {name}",
+    "removeTitle": "¿Quitar a {name}?",
+    "removeBody": "Se borrarán su compañero y todo su progreso de este dispositivo.",
+    "removeConfirm": "Sí, quitar",
+    "cancel": "Cancelar",
+    "play": "Jugar como {name}"
+  },
+  "map": {
+    "hello": "¡Hola, {name}!"
+  },
+  "storage": {
+    "notSaved": "Tu progreso no se guardará en este dispositivo."
+  },
+  "topbar": {
+    "player": "Jugador: {name}"
   }
 }

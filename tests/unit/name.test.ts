@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { sanitizeName } from '../../lib/name'
+
+describe('sanitizeName', () => {
+  it('trims and collapses spaces, keeping accents', () => {
+    expect(sanitizeName('  José   Ñúñez ')).toBe('José Ñúñez')
+  })
+  it('returns empty for blank input', () => {
+    expect(sanitizeName('   ')).toBe('')
+    expect(sanitizeName('')).toBe('')
+  })
+  it('cuts a 40-character name to 20', () => {
+    expect(sanitizeName('a'.repeat(40))).toHaveLength(20)
+  })
+  it('keeps emoji', () => {
+    expect(sanitizeName('Sofi 🚀')).toBe('Sofi 🚀')
+  })
+  it('cuts by grapheme, not code unit', () => {
+    const out = sanitizeName('🚀'.repeat(25))
+    expect(Array.from(out)).toHaveLength(20)
+  })
+  it('strips control characters and normalizes to NFC', () => {
+    expect(sanitizeName('Ana\u0000\u0007')).toBe('Ana')
+    expect(sanitizeName('José')).toBe('José')
+  })
+})

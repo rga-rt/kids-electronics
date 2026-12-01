@@ -4,7 +4,7 @@ import { NuxtPage } from '#components'
 
 <template>
   <div class="min-h-screen font-sans text-white">
-    <h1 class="text-lime">{{ $t('app.title') }}</h1>
+    <h1 class="sr-only">{{ $t('app.title') }}</h1>
     <NuxtPage />
   </div>
 </template>

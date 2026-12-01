@@ -37,5 +37,37 @@
   },
   "wire": {
     "label": "Wire"
+  },
+  "onboarding": {
+    "greet": "Hi! I am Chispa. Let us build things that glow.",
+    "nameLabel": "What is your name?",
+    "namePlaceholder": "Type your name",
+    "ageLabel": "How old are you?",
+    "avatarLabel": "Pick your buddy",
+    "next": "Next",
+    "back": "Back",
+    "go": "Let us go to the workshop, {name}!",
+    "ageUnder": "Under 8",
+    "ageOver": "Over 14",
+    "step": "Step {n} of 3"
+  },
+  "picker": {
+    "title": "Who is playing?",
+    "add": "New player",
+    "remove": "Remove {name}",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "Their buddy and all their progress will be deleted from this device.",
+    "removeConfirm": "Yes, remove",
+    "cancel": "Cancel",
+    "play": "Play as {name}"
+  },
+  "map": {
+    "hello": "Hi, {name}!"
+  },
+  "storage": {
+    "notSaved": "Your progress will not be saved on this device."
+  },
+  "topbar": {
+    "player": "Player: {name}"
   }
 }
