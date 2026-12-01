@@ -1,0 +1,62 @@
+// Writes the Spanish World 1 text to docs/content-review/world-1-es.md for review.
+// Run with: npx tsx scripts/export-content.ts
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { WORLD_1 } from '../content/world-1'
+import { COMPONENT_CARDS } from '../content/components'
+import type { TrayItem } from '../lib/circuit/doc'
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const out = resolve(root, 'docs/content-review/world-1-es.md')
+
+function trayLine(tray: TrayItem[]): string {
+  return tray
+    .map((i) => {
+      const name = COMPONENT_CARDS[i.kind].name.es
+      if (i.params?.voltage !== undefined) return `${name} (${i.params.voltage} V)`
+      if (i.params?.ohms !== undefined) return `${name} (${i.params.ohms} Ω)`
+      return name
+    })
+    .join(', ')
+}
+
+const lines: string[] = [
+  '# Mundo 1: El circuito (texto en español para revisión)',
+  '',
+  '`{name}` se reemplaza por el nombre del niño o la niña.',
+  '',
+]
+
+for (const p of WORLD_1) {
+  lines.push(
+    `## ${p.order}. ${p.title.es}`,
+    '',
+    p.intro.es,
+    '',
+    `**Piezas:** ${trayLine(p.tray)}`,
+    '',
+    '### Paso a paso',
+    '',
+    ...p.guided.map((s, i) => `${i + 1}. ${s.text.es}`),
+    '',
+    '### Reto',
+    '',
+    `**${p.challenge.goal.es}**`,
+    '',
+    `**Piezas:** ${trayLine(p.challenge.tray)}`,
+    '',
+    '### Pistas',
+    '',
+    ...p.challenge.hints.map((h, i) => `${i + 1}. ${h.es}`),
+    '',
+    '### Lo que aprendiste',
+    '',
+    p.learned.es,
+    '',
+  )
+}
+
+mkdirSync(dirname(out), { recursive: true })
+writeFileSync(out, lines.join('\n'))
+console.log(`Wrote ${out}`)
