@@ -4,6 +4,9 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
   ssr: false,
   devtools: { enabled: false },
+  // No Nuxt auto-imports: every file imports what it uses (see tests/unit/no-auto-imports.test.ts).
+  imports: { autoImport: false },
+  components: { dirs: [] },
   modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
   css: [
     '@fontsource/baloo-2/500.css',

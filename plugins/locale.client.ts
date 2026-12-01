@@ -1,3 +1,4 @@
+import { defineNuxtPlugin } from '#imports'
 import { LOCALE_STORAGE_KEY, pickLocale } from '~/lib/locale'
 
 export default defineNuxtPlugin(async (nuxtApp) => {
