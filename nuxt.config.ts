@@ -4,10 +4,44 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
   ssr: false,
   devtools: { enabled: false },
+  // e2e builds (scripts/build-e2e.mjs) use separate build/output dirs so they never clash with `nuxt dev` or each other.
+  ...(process.env.CHISPA_BUILD_DIR ? { buildDir: process.env.CHISPA_BUILD_DIR } : {}),
+  ...(process.env.CHISPA_OUT_DIR ? { nitro: { output: { dir: process.env.CHISPA_OUT_DIR } } } : {}),
   // No Nuxt auto-imports: every file imports what it uses (see tests/unit/no-auto-imports.test.ts).
   imports: { autoImport: false },
   components: { dirs: [] },
-  modules: ['@pinia/nuxt', '@nuxtjs/i18n'],
+  modules: ['@pinia/nuxt', '@nuxtjs/i18n', '@vite-pwa/nuxt'],
+  // Offline-first: every built asset (js, css, html, fonts, icons, worker + i18n chunks) is precached; SPA routes fall back to index.html.
+  pwa: {
+    registerType: 'autoUpdate',
+    strategies: 'generateSW',
+    manifest: {
+      name: 'Chispa',
+      short_name: 'Chispa',
+      description: 'Aprende electrónica jugando.',
+      lang: 'es',
+      display: 'standalone',
+      start_url: '/',
+      scope: '/',
+      background_color: '#17164A',
+      theme_color: '#17164A',
+      icons: [
+        { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      ],
+    },
+    generateSW: {
+      globPatterns: ['**/*.{js,css,html,woff,woff2,svg,png,ico,json,webmanifest}'],
+      navigateFallback: '/',
+      globIgnores: ['manifest.webmanifest'],
+      cleanupOutdatedCaches: true,
+      maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+    },
+    client: { installPrompt: false },
+    devOptions: { enabled: false },
+  },
+  app: { head: { link: [{ rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' }], meta: [{ name: 'theme-color', content: '#17164A' }] } },
   css: [
     '@fontsource/baloo-2/500.css',
     '@fontsource/baloo-2/700.css',

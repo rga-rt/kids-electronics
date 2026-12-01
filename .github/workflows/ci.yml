@@ -28,3 +28,16 @@ jobs:
       - run: npm run ref:ngspice
       - run: git diff --exit-code tests/engine/reference
       - run: test -z "$(git status --porcelain tests/engine/reference)"
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - run: npm run generate && npm run check:precache

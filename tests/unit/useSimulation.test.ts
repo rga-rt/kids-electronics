@@ -61,4 +61,31 @@ describe('useSimulation bridge', () => {
     expect(sent[0].netlist).not.toBe(net)
     expect(sent[0].netlist).toEqual(mk('R'))
   })
+
+  it('ignores a result for a seq that was never sent', () => {
+    const sent: ToWorker[] = []
+    const sim = createSimulation(m => sent.push(m))
+    sim.request(netA)
+    sim.receive({ type: 'result', seq: 50, result: rC })
+    expect(sim.result.value).toBeNull()
+    sim.receive({ type: 'result', seq: sent[0].seq, result: rA })
+    expect(sim.result.value).toEqual(rA)
+  })
+
+  it('fail() reports a not-ok result and un-wedges the in-flight state', () => {
+    const sent: ToWorker[] = []
+    const sim = createSimulation(m => sent.push(m))
+    sim.request(netA)
+    sim.request(netB)
+    sim.fail()
+    expect(sim.result.value).toEqual({ ok: false, reason: 'no-converge' })
+    sim.request(netC)
+    expect(sent).toHaveLength(2)
+    expect(sent[1].netlist).toEqual(netC)
+    // the dead request's late reply must not overwrite the failure
+    sim.receive({ type: 'result', seq: sent[0].seq, result: rA })
+    expect(sim.result.value).toEqual({ ok: false, reason: 'no-converge' })
+    sim.receive({ type: 'result', seq: sent[1].seq, result: rC })
+    expect(sim.result.value).toEqual(rC)
+  })
 })

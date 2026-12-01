@@ -1,0 +1,28 @@
+import type { CDPSession, Page } from '@playwright/test'
+
+export type Pt = { x: number; y: number }
+
+export async function centre(page: Page, selector: string): Promise<Pt> {
+  const b = await page.locator(selector).first().boundingBox()
+  if (!b) throw new Error(`no box for ${selector}`)
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+
+// Real touch input via CDP: Chromium turns these into pointer events with pointerType 'touch'.
+export async function touchDrag(cdp: CDPSession, from: Pt, to: Pt) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+  for (let i = 1; i <= 10; i++) {
+    const t = i / 10
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }] })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
+export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx: number, fy: number) {
+  const svg = (await page.locator('[data-workbench]').boundingBox())!
+  await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
+}
+
+export const terminal = (page: Page, id: string, p: 'a' | 'b') => centre(page, `[data-terminal="${id}:${p}"]`)
+export const partId = async (page: Page, kind: string, n = 0) =>
+  (await page.locator(`[data-part-id][data-kind="${kind}"]`).nth(n).getAttribute('data-part-id'))!

@@ -1,33 +1,7 @@
-import { test, expect, type CDPSession, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
+import { touchDrag, dropFromTray, terminal, partId } from './helpers'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
-
-type Pt = { x: number; y: number }
-
-async function centre(page: Page, selector: string): Promise<Pt> {
-  const b = await page.locator(selector).first().boundingBox()
-  if (!b) throw new Error(`no box for ${selector}`)
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
-}
-
-// Real touch input via CDP: Chromium turns these into pointer events with pointerType 'touch'.
-async function touchDrag(cdp: CDPSession, from: Pt, to: Pt) {
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
-  for (let i = 1; i <= 10; i++) {
-    const t = i / 10
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }] })
-  }
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-}
-
-async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx: number, fy: number) {
-  const svg = (await page.locator('[data-workbench]').boundingBox())!
-  await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
-}
-
-const terminal = (page: Page, id: string, p: 'a' | 'b') => centre(page, `[data-terminal="${id}:${p}"]`)
-const partId = async (page: Page, kind: string, n = 0) =>
-  (await page.locator(`[data-part-id][data-kind="${kind}"]`).nth(n).getAttribute('data-part-id'))!
 
 test('onboard as Sofi, play w1-p1 to the end by touch, and see the stars on the map', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
@@ -59,7 +33,7 @@ test('onboard as Sofi, play w1-p1 to the end by touch, and see the stars on the 
   const lamp = await partId(page, 'lamp')
   await touchDrag(cdp, await terminal(page, bat, 'a'), await terminal(page, lamp, 'a'))
   await touchDrag(cdp, await terminal(page, lamp, 'b'), await terminal(page, bat, 'b'))
-  await expect(page.getByText('¡Lo lograste, Sofi!')).toBeVisible()
+  await expect(page.getByText('¡Lo lograste, Sofi!').first()).toBeVisible()
   await expect(player).toHaveAttribute('data-phase', 'challenge')
 
   // Challenge: two lamps in series. Delete the wire back to −, add a lamp, rewire.
