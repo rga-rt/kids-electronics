@@ -56,6 +56,10 @@ describe('linear solve', () => {
     const p = ok(solve({ parts: [bat('B', 'p', 'n', 9), wire('w', 'p', 'n')] }))
     expect(p.w.current).toBeCloseTo(9 / 2.001, 3)
     expect(Number.isFinite(p.B.current)).toBe(true)
+    expect(p.B.current).toBeLessThan(0)
+    expect(Math.abs(p.B.current)).toBeCloseTo(4.4978, 3)
+    expect(p.B.power).toBeCloseTo(p.B.current ** 2 * 2, 3)
+    expect(p.B.power).toBeGreaterThan(9)
   })
 
   it('invalid resistor is treated as open', () => {
@@ -91,7 +95,6 @@ describe('linear solve', () => {
     }
     times.sort((a, b) => a - b)
     const median = (times[9] + times[10]) / 2
-    console.log('median solve ms', median)
     expect(median).toBeLessThan(4)
   })
 })
