@@ -1,0 +1,43 @@
+import { describe, it, expect } from 'vitest'
+import { terminalPosition, PART_SIZE } from '../../lib/circuit/geometry'
+import { toNetlist } from '../../lib/circuit/doc'
+import type { CircuitDoc, PlacedPart } from '../../lib/circuit/doc'
+
+const res = (rotation: PlacedPart['rotation']): PlacedPart => ({ id: 'r1', kind: 'resistor', x: 100, y: 100, rotation, params: { ohms: 100 } })
+
+describe('geometry', () => {
+  it('rotates terminals clockwise', () => {
+    expect(terminalPosition(res(0), 'a')).toEqual({ x: 56, y: 100 })
+    expect(terminalPosition(res(90), 'a')).toEqual({ x: 100, y: 56 })
+    expect(terminalPosition(res(90), 'b')).toEqual({ x: 100, y: 144 })
+  })
+  it('battery terminals are top and bottom', () => {
+    const b: PlacedPart = { id: 'b1', kind: 'battery', x: 10, y: 10, rotation: 0, params: { voltage: 3 } }
+    expect(terminalPosition(b, 'a')).toEqual({ x: 10, y: -40 })
+    expect(terminalPosition(b, 'b')).toEqual({ x: 10, y: 60 })
+    expect(PART_SIZE.battery).toEqual({ w: 60, h: 100 })
+    expect(PART_SIZE.led).toEqual({ w: 88, h: 44 })
+  })
+})
+
+describe('toNetlist', () => {
+  const doc: CircuitDoc = {
+    parts: [
+      res(0),
+      { id: 'l1', kind: 'led', x: 0, y: 0, rotation: 0, params: { color: 'red' } },
+    ],
+    wires: [{ id: 'w1', from: 'r1:b', to: 'l1:a' }],
+  }
+  it('maps parts and wires with terminal ids as nodes', () => {
+    const n = toNetlist(doc, {})
+    expect(n.parts).toContainEqual({ id: 'r1', kind: 'resistor', a: 'r1:a', b: 'r1:b', params: { ohms: 100 } })
+    expect(n.parts).toContainEqual({ id: 'w1', kind: 'wire', a: 'r1:b', b: 'l1:a', params: {} })
+  })
+  it('omits popped parts and their wires', () => {
+    const n = toNetlist(doc, { l1: { overloadedMs: 999, popped: true } })
+    expect(n.parts.map((p) => p.id)).toEqual(['r1'])
+  })
+  it('keeps unpopped parts with stale health', () => {
+    expect(toNetlist(doc, { l1: { overloadedMs: 500, popped: false } }).parts).toHaveLength(3)
+  })
+})
