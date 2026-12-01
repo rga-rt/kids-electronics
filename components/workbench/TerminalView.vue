@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { terminalPosition } from '~/lib/circuit/geometry'
 
-const props = defineProps<{ part: PlacedPart; t: 'a' | 'b'; near: boolean; pending: boolean; reduced: boolean; hitR: number }>()
+const props = defineProps<{ part: PlacedPart; t: 'a' | 'b'; near: boolean; pending: boolean; reduced: boolean; hitR: number; flash?: boolean }>()
 const { t: tr } = useI18n()
 
 const pos = computed(() => terminalPosition(props.part, props.t))
@@ -21,6 +21,10 @@ const grown = computed(() => props.near || props.pending)
       tabindex="0" role="button" :aria-label="label" :data-terminal="`${part.id}:${t}`"
     />
     <circle r="22" fill="none" stroke="#fff" stroke-width="3" class="pointer-events-none opacity-0 peer-focus-visible:opacity-100" />
+    <circle
+      r="26" fill="none" stroke="var(--lime)" stroke-width="5" :data-flash="flash ? `${part.id}:${t}` : undefined"
+      class="pointer-events-none transition-opacity duration-150" :class="flash ? 'opacity-100' : 'opacity-0'"
+    />
     <circle v-if="near && !reduced" r="12" fill="none" stroke="var(--cyan)" stroke-width="3" class="term-pulse pointer-events-none" />
     <circle
       r="10" fill="var(--cyan)" stroke="#fff" filter="url(#neon)"

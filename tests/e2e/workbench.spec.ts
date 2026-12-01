@@ -62,3 +62,12 @@ test('build battery -> lamp with two wires on a touch device and light the lamp'
   const types = await page.evaluate(() => [...(window as unknown as { __ptrTypes: Set<string> }).__ptrTypes])
   expect(types).toEqual(['touch'])
 })
+
+test('an LED on 9 V with no resistor flickers, then pops and can be repaired', async ({ page }) => {
+  await page.goto('/dev/workbench?demo=pop')
+  const led = page.locator('[data-part-id="led"]')
+  await expect(led).toHaveAttribute('data-state', 'popped', { timeout: 5000 })
+  await led.click()
+  await page.locator('[data-action="repair"]').click()
+  await expect(led).not.toHaveAttribute('data-state', 'popped')
+})

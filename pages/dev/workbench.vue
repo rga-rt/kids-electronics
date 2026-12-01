@@ -11,7 +11,15 @@ const tray: TrayItem[] = empty
   ? [{ kind: 'battery', params: { voltage: 3 } }, { kind: 'lamp' }]
   : [{ kind: 'battery', params: { voltage: 9 } }, { kind: 'switch' }, { kind: 'button' }, { kind: 'resistor', params: { ohms: 330 } }, { kind: 'led', params: { color: 'red' } }, { kind: 'lamp' }]
 // ?select=<part id> opens that part's card (used for screenshots).
-store.loadDoc(empty ? { parts: [], wires: [] } : {
+const pop = route.query.demo === 'pop'
+// ?demo=pop: 9 V straight into a red LED with no resistor, so the LED overloads and pops.
+store.loadDoc(pop ? {
+  parts: [
+    { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 9 } },
+    { id: 'led', kind: 'led', x: 700, y: 300, rotation: 0, params: { color: 'red' } },
+  ],
+  wires: [{ id: 'w1', from: 'bat:a', to: 'led:a' }, { id: 'w2', from: 'led:b', to: 'bat:b' }],
+} : empty ? { parts: [], wires: [] } : {
   parts: [
     { id: 'bat', kind: 'battery', x: 120, y: 300, rotation: 0, params: { voltage: 9 } },
     { id: 'sw', kind: 'switch', x: 330, y: 130, rotation: 0, params: { closed: true } },

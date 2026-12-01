@@ -17,6 +17,10 @@
     "a": "A",
     "b": "B"
   },
+  "workbench": {
+    "repair": "Fix it",
+    "batteryHot": "The battery is getting hot! Something is missing in the circuit."
+  },
   "actions": {
     "rotate": "Rotate",
     "delete": "Delete",

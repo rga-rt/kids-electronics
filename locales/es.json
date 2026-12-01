@@ -17,6 +17,10 @@
     "a": "A",
     "b": "B"
   },
+  "workbench": {
+    "repair": "Reparar",
+    "batteryHot": "¡La pila se está calentando! Falta algo en el circuito."
+  },
   "actions": {
     "rotate": "Girar",
     "delete": "Borrar",

@@ -6,6 +6,8 @@ import { useMotion } from '~/composables/useMotion'
 import { derive } from '~/engine/derive'
 import { terminalPosition } from '~/lib/circuit/geometry'
 import { partIdOf } from '~/lib/circuit/doc'
+import { playSound } from '~/lib/sound'
+import { useHealthTicker } from '~/composables/useHealthTicker'
 import type { TrayItem, PlacedPart } from '~/lib/circuit/doc'
 import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
@@ -17,7 +19,8 @@ import Tray from './Tray.vue'
 import ComponentCard from './ComponentCard.vue'
 import SelectionActions from './SelectionActions.vue'
 
-const props = withDefaults(defineProps<{ tray?: TrayItem[]; showUnits?: boolean }>(), { tray: () => [], showUnits: false })
+const props = withDefaults(defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean }>(), { tray: () => [], showUnits: false, muted: false })
+const emit = defineEmits<{ 'part-popped': [id: string] }>()
 
 const store = useWorkbenchStore()
 const sim = useSimulation()
@@ -26,6 +29,32 @@ const svg = ref<SVGSVGElement | null>(null)
 const trayBox = ref<HTMLElement | null>(null)
 const view = useCanvasView(svg)
 const keys = useWorkbenchKeys(store)
+useHealthTicker({
+  store,
+  result: sim.result,
+  onPop: (id) => { playSound('pop', props.muted); emit('part-popped', id) },
+})
+
+// Wire-connect flash (150 ms) and sounds hang off store actions so touch, mouse and keyboard all get them.
+const flash = ref<Set<string>>(new Set())
+const timers = new Set<ReturnType<typeof setTimeout>>()
+const stopActions = store.$onAction(({ name, args, after }) => {
+  if (name === 'connect') {
+    after((id) => {
+      if (!id) return
+      playSound('zap', props.muted)
+      const ts = [args[0] as string, args[1] as string]
+      flash.value = new Set([...flash.value, ...ts])
+      const h = setTimeout(() => {
+        timers.delete(h)
+        const n = new Set(flash.value)
+        for (const t of ts) n.delete(t)
+        flash.value = n
+      }, 150)
+      timers.add(h)
+    })
+  } else if (name === 'toggleSwitch') playSound('click', props.muted)
+})
 const drag = usePointerDrag({
   store,
   view,
@@ -49,7 +78,14 @@ onMounted(() => {
   view.refreshScale()
   window.addEventListener('resize', view.refreshScale)
 })
-onBeforeUnmount(() => window.removeEventListener('resize', view.refreshScale))
+function onWindowBlur() { keys.releaseAll() }
+onMounted(() => window.addEventListener('blur', onWindowBlur))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', view.refreshScale)
+  window.removeEventListener('blur', onWindowBlur)
+  stopActions()
+  for (const h of timers) clearTimeout(h)
+})
 
 function place(item: TrayItem, x: number, y: number) {
   store.addPart(item.kind, x, y, item.params)
@@ -68,7 +104,9 @@ function removeSelectedWire() {
   store.selectedId = null
 }
 
-watch(() => store.netlist, (n) => sim.request(n), { immediate: true })
+// Keyed on content: health ticks replace store.health every frame but rarely change the netlist.
+watch(() => JSON.stringify(store.netlist), () => sim.request(store.netlist), { immediate: true })
+const batteryHot = computed(() => store.doc.parts.some((p) => visual(p).state === 'hot'))
 
 function visual(p: PlacedPart) {
   const net = store.netlist.parts.find((q) => q.id === p.id)
@@ -113,6 +151,7 @@ function wireCurrent(id: string) {
       @wheel.prevent="drag.onWheel"
       @keydown="keys.onKeydown"
       @keyup="keys.onKeyup"
+      @focusout="keys.releaseAll"
     >
       <defs>
         <!-- userSpaceOnUse: percentage regions collapse for perfectly straight (zero-height) wires. -->
@@ -156,6 +195,7 @@ function wireCurrent(id: string) {
             :t="t"
             :near="drag.near.value.has(`${p.id}:${t}`)"
             :pending="keys.pending.value === `${p.id}:${t}`"
+            :flash="flash.has(`${p.id}:${t}`)"
             :reduced="reduced"
             :hit-r="view.hitR.value"
           />
@@ -165,6 +205,8 @@ function wireCurrent(id: string) {
           :part="selectedPart"
           :r="view.hitR.value"
           :side="side"
+          :popped="store.health[selectedPart.id]?.popped === true"
+          @repair="store.repair(selectedPart.id)"
           @rotate="store.rotatePart(selectedPart.id)"
           @delete="store.removePart(selectedPart.id)"
         />
@@ -172,6 +214,14 @@ function wireCurrent(id: string) {
     </svg>
     <div v-if="props.tray.length" ref="trayBox" data-tray-box>
       <Tray :items="props.tray" @drop="drop" @pick="pick" />
+    </div>
+    <div aria-live="polite" role="status" class="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-4">
+      <div
+        v-if="batteryHot" data-toast="battery-hot"
+        class="rounded-2xl border-2 border-magenta bg-panel px-5 py-3 text-center text-base font-bold text-white"
+      >
+        {{ $t('workbench.batteryHot') }}
+      </div>
     </div>
     <ComponentCard
       v-if="selectedPart"

@@ -7,6 +7,8 @@ const STEP = 8
 // Keyboard handling for the workbench (focus lives on part and terminal elements).
 export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
   const pending = ref<TerminalId | null>(null)
+  // Buttons held down with Space; released on keyup or when focus leaves (the keyup would never arrive).
+  const held = new Set<string>()
 
   function onKeydown(e: KeyboardEvent) {
     const key = e.key
@@ -40,7 +42,7 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
       else if (key === 'Enter') { e.preventDefault(); store.selectedId = part.id }
       else if (key === ' ') {
         e.preventDefault()
-        if (part.kind === 'button') store.setPressed(part.id, true)
+        if (part.kind === 'button') { held.add(part.id); store.setPressed(part.id, true) }
         else if (part.kind === 'switch') store.toggleSwitch(part.id)
       }
     } else if ((key === 'Delete' || key === 'Backspace') && store.selectedId) {
@@ -53,8 +55,13 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
   function onKeyup(e: KeyboardEvent) {
     if (e.key !== ' ') return
     const id = (e.target as Element | null)?.closest?.('[data-part-id]')?.getAttribute('data-part-id')
-    if (id) store.setPressed(id, false)
+    if (id) { held.delete(id); store.setPressed(id, false) }
   }
 
-  return { pending, onKeydown, onKeyup }
+  function releaseAll() {
+    for (const id of held) store.setPressed(id, false)
+    held.clear()
+  }
+
+  return { pending, onKeydown, onKeyup, releaseAll }
 }

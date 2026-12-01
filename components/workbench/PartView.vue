@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import PopPuff from './PopPuff.vue'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { PART_SIZE } from '~/lib/circuit/geometry'
 import { partArt as art } from './partArt'
@@ -24,7 +25,15 @@ const bodyClass = computed(() => {
   if (props.settling) return 'part-settle'
   return 'transition-transform duration-150'
 })
-const baseOpacity = computed(() => (props.state === 'popped' ? 0.3 : 1))
+const popped = computed(() => props.state === 'popped')
+const baseOpacity = computed(() => (popped.value ? 0.55 : 1))
+// Overloaded: body flickers (opacity keyframes) under a red tint; reduced motion keeps the tint static.
+const flicker = computed(() => props.state === 'overloaded' && !props.reduced)
+const hotPulse = computed(() => props.state === 'hot' && !props.reduced)
+const tint = computed(() => (props.state === 'overloaded' || props.state === 'hot') && props.reduced)
+// The puff plays once, on the transition into popped (not for parts that load already popped).
+const puff = ref(false)
+watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped') puff.value = true })
 </script>
 
 <template>
@@ -42,9 +51,25 @@ const baseOpacity = computed(() => (props.state === 'popped' ? 0.3 : 1))
   >
     <ellipse cx="4" cy="16" rx="52" ry="26" fill="#000" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted && !reduced ? 0.4 : 0" />
     <circle r="60" fill="#fff" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted ? 0.22 : 0" />
-    <g :class="bodyClass">
+    <g :class="[bodyClass, flicker ? 'fx-flicker' : '', popped ? 'grayscale' : '']">
       <component :is="art[part.kind]" :lit="lit" :closed="part.params.closed === true" />
     </g>
+    <rect
+      v-if="state === 'overloaded'" data-fx="overload"
+      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="#FF3B3B"
+      class="pointer-events-none" :class="flicker ? 'fx-flicker-tint' : ''" :opacity="tint ? 0.35 : undefined"
+    />
+    <rect
+      v-if="state === 'hot'" data-fx="hot"
+      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="#FF3B3B"
+      class="pointer-events-none" :class="hotPulse ? 'fx-hot' : ''" :opacity="tint ? 0.35 : undefined"
+    />
+    <path
+      v-if="popped" data-pop-crack
+      d="M-6 -34 L4 -14 L-8 -2 L6 14 L-4 34 M4 -14 L22 -20 M-8 -2 L-26 4"
+      fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"
+    />
+    <PopPuff v-if="puff" :reduced="!!reduced" @done="puff = false" />
     <rect
       :x="-size.w / 2 - 8" :y="-size.h / 2 - 8" :width="size.w + 16" :height="size.h + 16" rx="22"
       fill="none" stroke="#fff" stroke-width="3" :stroke-dasharray="selected ? '8 6' : undefined"
@@ -55,6 +80,12 @@ const baseOpacity = computed(() => (props.state === 'popped' ? 0.3 : 1))
 </template>
 
 <style scoped>
+.fx-flicker { animation: fx-flicker 360ms steps(1, end) infinite; }
+.fx-flicker-tint { animation: fx-flicker-tint 360ms steps(1, end) infinite; }
+.fx-hot { animation: fx-hot 800ms ease-in-out infinite; }
+@keyframes fx-flicker { 0% { opacity: 1; } 30% { opacity: 0.55; } 55% { opacity: 0.9; } 75% { opacity: 0.4; } 100% { opacity: 1; } }
+@keyframes fx-flicker-tint { 0% { opacity: 0.15; } 30% { opacity: 0.5; } 55% { opacity: 0.25; } 75% { opacity: 0.55; } 100% { opacity: 0.15; } }
+@keyframes fx-hot { 0%, 100% { opacity: 0.12; } 50% { opacity: 0.5; } }
 .part-settle {
   animation: part-settle 300ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
 }
