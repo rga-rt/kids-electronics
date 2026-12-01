@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
-function install() {
-  const made = { ctx: 0, osc: 0, stops: [] as number[], starts: [] as number[] }
+function install(state = 'running') {
+  const made = { resumed: 0, ctx: 0, osc: 0, stops: [] as number[], starts: [] as number[] }
   const param = () => ({
     value: 0,
     setValueAtTime: vi.fn(),
@@ -11,10 +11,10 @@ function install() {
   })
   class Ctx {
     currentTime = 0
-    state = 'running'
+    state = state
     destination = {}
     constructor() { made.ctx++ }
-    resume() { return Promise.resolve() }
+    resume() { made.resumed++; return Promise.resolve() }
     createOscillator() {
       made.osc++
       return {
@@ -29,6 +29,19 @@ function install() {
 }
 
 describe('playSound', () => {
+  it('resumes a suspended context on the first pointerdown', async () => {
+    const made = install('suspended')
+    const listeners: Record<string, () => void> = {}
+    ;(globalThis as Record<string, unknown>).addEventListener = (n: string, fn: () => void) => { listeners[n] = fn }
+    const { playSound } = await import('../../lib/sound')
+    playSound('click', false)
+    const afterPlay = made.resumed
+    expect(listeners.pointerdown).toBeTypeOf('function')
+    listeners.pointerdown!()
+    expect(made.resumed).toBe(afterPlay + 1)
+    delete (globalThis as Record<string, unknown>).addEventListener
+  })
+
   beforeEach(() => { vi.resetModules() })
   afterEach(() => {
     delete (globalThis as Record<string, unknown>).AudioContext

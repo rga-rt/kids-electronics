@@ -8,6 +8,7 @@
   --color-lime: #b6ff3b;
   --color-cyan: #3ee6ff;
   --color-magenta: #ff4fd8;
+  --color-danger: #ff3b3b;
   --color-yellow: #ffe14d;
   --color-lilac: #b89cff;
   --color-mint: #5cffc0;
@@ -23,6 +24,7 @@
   --lime: var(--color-lime);
   --cyan: var(--color-cyan);
   --magenta: var(--color-magenta);
+  --danger: var(--color-danger);
   --yellow: var(--color-yellow);
   --lilac: var(--color-lilac);
   --mint: var(--color-mint);

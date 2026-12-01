@@ -29,6 +29,9 @@ function context(): AudioContext | null {
   const Ctor = g.AudioContext ?? g.webkitAudioContext
   if (!Ctor) return null
   ctx = new Ctor()
+  // Autoplay policy: a context made outside a gesture starts suspended; wake it on the first tap.
+  const wake = () => { if (ctx && ctx.state === 'suspended') void ctx.resume?.()?.catch?.(() => {}) }
+  globalThis.addEventListener?.('pointerdown', wake, { once: true, capture: true })
   return ctx
 }
 

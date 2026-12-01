@@ -96,10 +96,13 @@ describe('overload, pop, repair', () => {
 
   it('clamps a long frame so a backgrounded tab does not pop instantly', async () => {
     const { w } = await render(noResistor)
-    // One huge jump with a single frame: dt is clamped to 100 ms, so no pop yet.
-    vi.setSystemTime(Date.now() + 60_000)
+    // The fake performance clock jumps 60 s before the next frame; dt is clamped to 100 ms, so no pop yet.
+    const real = performance.now.bind(performance)
+    const spy = vi.spyOn(performance, 'now').mockImplementation(() => real() + 60_000)
     await advance(17)
+    spy.mockRestore()
     expect(state(w, 'led')).toBe('overloaded')
+    expect(w.emitted('part-popped')).toBeUndefined()
   })
 
   it('shows a puff once on pop and fades it out', async () => {
@@ -147,6 +150,14 @@ describe('overload, pop, repair', () => {
     store.health.led = { overloadedMs: 0, popped: true }
     await flushPromises()
     expect(state(w, 'led')).toBe('popped')
+  })
+
+  it('data-state precedence: popped beats hot, hot beats ok', async () => {
+    const { w, store } = await render(shorted)
+    expect(state(w, 'bat')).toBe('hot')
+    store.health.bat = { overloadedMs: 0, popped: true }
+    await flushPromises()
+    expect(state(w, 'bat')).toBe('popped')
   })
 
   it('a shorted battery is hot and shows a polite toast that goes away', async () => {

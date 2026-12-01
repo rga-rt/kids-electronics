@@ -33,8 +33,18 @@ export function useHealthTicker(opts: {
   }
   function step(dt: number) {
     const r = okResult()
-    if (!r) return
     const prev = store.health
+    if (!r) {
+      // A failed solve says nothing about load: drop accumulated overload time so stale time can't pop a part.
+      let dirty = false
+      const cleared: typeof prev = {}
+      for (const [id, h] of Object.entries(prev)) {
+        if (!h.popped && h.overloadedMs > 0) { cleared[id] = { overloadedMs: 0, popped: false }; dirty = true }
+        else cleared[id] = h
+      }
+      if (dirty) store.health = cleared
+      return
+    }
     const next = stepHealth(prev, store.netlist, r, dt)
     store.health = next
     for (const [id, h] of Object.entries(next)) if (h.popped && !prev[id]?.popped) onPop(id)
@@ -63,6 +73,7 @@ export function useHealthTicker(opts: {
     () => {
       if (anyOverloaded()) start()
       else if (handle !== null) { stop(); step(0) }
+      else if (!okResult()) step(0)
     },
     { immediate: true },
   )

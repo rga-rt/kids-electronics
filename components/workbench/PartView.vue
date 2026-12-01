@@ -56,12 +56,12 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     </g>
     <rect
       v-if="state === 'overloaded'" data-fx="overload"
-      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="#FF3B3B"
+      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="var(--danger)"
       class="pointer-events-none" :class="flicker ? 'fx-flicker-tint' : ''" :opacity="tint ? 0.35 : undefined"
     />
     <rect
       v-if="state === 'hot'" data-fx="hot"
-      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="#FF3B3B"
+      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="var(--danger)"
       class="pointer-events-none" :class="hotPulse ? 'fx-hot' : ''" :opacity="tint ? 0.35 : undefined"
     />
     <path
