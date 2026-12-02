@@ -16,6 +16,8 @@ export interface AnalyticsDeps {
   origin: string
   loadScript: (src: string) => void
   gtag: Gtag
+  /** Wait this long for the route to settle before counting it, so redirect chains count once. 0 = immediately. */
+  settleMs?: number
 }
 
 const MEASUREMENT_ID = /^G-[A-Z0-9]{4,16}$/
@@ -24,10 +26,11 @@ export function isValidMeasurementId(id: string | undefined): id is string {
   return typeof id === 'string' && MEASUREMENT_ID.test(id)
 }
 
-/** Strips query string and hash so typed text can never reach GA. */
+/** Strips query string and hash (so typed text can never reach GA) and any trailing slash (/mapa/ = /mapa). */
 function cleanPath(fullPath: string): string {
-  const path = fullPath.split(/[?#]/, 1)[0] || '/'
-  return path.startsWith('/') ? path : `/${path}`
+  let path = fullPath.split(/[?#]/, 1)[0] || '/'
+  if (!path.startsWith('/')) path = `/${path}`
+  return path.length > 1 ? path.replace(/\/+$/, '') || '/' : path
 }
 
 export function createAnalytics(deps: AnalyticsDeps) {
@@ -53,9 +56,9 @@ export function createAnalytics(deps: AnalyticsDeps) {
     deps.loadScript(`https://www.googletagmanager.com/gtag/js?id=${deps.id}`)
   }
 
-  function pageView(fullPath: string) {
-    if (!started) return
-    const path = cleanPath(fullPath)
+  let pending: ReturnType<typeof setTimeout> | null = null
+
+  function send(path: string) {
     if (path === lastPath) return
     lastPath = path
     deps.gtag('event', 'page_view', {
@@ -63,6 +66,15 @@ export function createAnalytics(deps: AnalyticsDeps) {
       page_title: 'Chispa',
       page_location: `${deps.origin}${path}`,
     })
+  }
+
+  function pageView(fullPath: string) {
+    if (!started) return
+    const path = cleanPath(fullPath)
+    const settleMs = deps.settleMs ?? 0
+    if (settleMs <= 0) return send(path)
+    if (pending) clearTimeout(pending)
+    pending = setTimeout(() => { pending = null; send(path) }, settleMs)
   }
 
   return {

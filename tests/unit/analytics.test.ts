@@ -85,6 +85,37 @@ describe('createAnalytics', () => {
     expect(calls.filter(c => c[1] === 'page_view').length).toBe(2)
   })
 
+  it('drops a trailing slash so /mapa/ and /mapa count as one screen', () => {
+    const { a, calls } = setup()
+    a.start()
+    a.pageView('/mapa/')
+    a.pageView('/mapa')
+    const views = calls.filter(c => c[1] === 'page_view')
+    expect(views.length).toBe(1)
+    expect(views[0]![2]).toMatchObject({ page_path: '/mapa', page_location: 'https://chispa.example/mapa' })
+  })
+
+  it('counts only the screen a redirect chain settles on', () => {
+    vi.useFakeTimers()
+    try {
+      const { a, calls } = setup({ settleMs: 1000 })
+      a.start()
+      a.pageView('/mapa')
+      vi.advanceTimersByTime(300)
+      a.pageView('/')
+      vi.advanceTimersByTime(300)
+      a.pageView('/bienvenida')
+      vi.advanceTimersByTime(999)
+      expect(calls.filter(c => c[1] === 'page_view')).toEqual([])
+      vi.advanceTimersByTime(1)
+      const views = calls.filter(c => c[1] === 'page_view')
+      expect(views.length).toBe(1)
+      expect(views[0]![2]).toMatchObject({ page_path: '/bienvenida' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('starts only once', () => {
     const { a, loadScript } = setup()
     a.start()
