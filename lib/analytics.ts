@@ -1,8 +1,10 @@
 // Visit counting with Google Analytics 4 (owner's decision; see README "Analytics").
 //
 // Locked down for a kids' app:
-// - Consent Mode is set to "denied" for every storage type before GA is configured and is never
-//   updated, so GA sets no cookies and keeps no persistent client id (cookieless pings only).
+// - Consent Mode, set before GA is configured and never updated: analytics_storage is granted (GA's
+//   first-party _ga cookie, so visits actually appear in reports); ad_storage, ad_user_data and
+//   ad_personalization stay denied and Google signals is off — site analytics only, no ads or profiling.
+//   (Owner's decision 2026-12-02: consent-denied pings never show in GA4 reports.)
 // - Only page views are sent: the route path (no query string or hash) and a fixed title.
 //   No names, ages, avatars, profile ids, progress, custom events or user ids — ever.
 // - Nothing loads without a measurement id, in dev, or while offline. The app never depends on it.
@@ -42,7 +44,7 @@ export function createAnalytics(deps: AnalyticsDeps) {
     if (!enabled || started || !deps.online()) return
     started = true
     deps.gtag('consent', 'default', {
-      analytics_storage: 'denied',
+      analytics_storage: 'granted',
       ad_storage: 'denied',
       ad_user_data: 'denied',
       ad_personalization: 'denied',
