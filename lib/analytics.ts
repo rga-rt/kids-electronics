@@ -49,6 +49,9 @@ export function createAnalytics(deps: AnalyticsDeps) {
       ad_user_data: 'denied',
       ad_personalization: 'denied',
     })
+    // The Google tag ignores send_page_view in `config` alone and still fires an automatic page_view on load;
+    // a global `set` is what turns it off. The app sends its own page views (settled routes only).
+    deps.gtag('set', { send_page_view: false })
     deps.gtag('js', new Date())
     deps.gtag('config', deps.id, {
       send_page_view: false,
