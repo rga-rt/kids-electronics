@@ -35,43 +35,48 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
       return { part: p, a: row(p.a), b: row(p.b), is, vcrit: ledVcrit(is), vOld: 0 }
     })
 
-  let x: Float64Array = new Float64Array(size)
+  const x = new Float64Array(size)
   let iterations = 0
   let converged = false
   const A = new Float64Array(size * size)
   const z = new Float64Array(size)
+  const scratch = { a: new Float64Array(size * size), x: new Float64Array(size) }
+
+  const stampG = (M: Float64Array, a: number, b: number, g: number) => {
+    if (a >= 0) M[a * size + a] += g
+    if (b >= 0) M[b * size + b] += g
+    if (a >= 0 && b >= 0) {
+      M[a * size + b] -= g
+      M[b * size + a] -= g
+    }
+  }
+
+  // The linear part of the system (GMIN, batteries, resistors, lamps, wires, closed switches) is the
+  // same every iteration: stamp it once into A0/z0, then start each iteration from a copy of it.
+  const A0 = new Float64Array(size * size)
+  const z0 = new Float64Array(size)
+  for (let i = 0; i < size; i++) A0[i * size + i] += GMIN
+  for (const p of net.parts) {
+    if (p.kind === 'led') continue
+    const a = row(p.a)
+    const b = row(p.b)
+    if (p.kind === 'battery') {
+      const nb = batteryNorton(p)
+      if (!nb) continue
+      stampG(A0, a, b, 1 / nb.r)
+      const i0 = nb.v / nb.r // flows b -> a
+      if (a >= 0) z0[a] += i0
+      if (b >= 0) z0[b] -= i0
+      continue
+    }
+    const g = linearConductance(p)
+    if (g > 0) stampG(A0, a, b, g)
+  }
 
   while (iterations < maxIter) {
     iterations++
-    A.fill(0)
-    z.fill(0)
-
-    const stampG = (a: number, b: number, g: number) => {
-      if (a >= 0) A[a * size + a] += g
-      if (b >= 0) A[b * size + b] += g
-      if (a >= 0 && b >= 0) {
-        A[a * size + b] -= g
-        A[b * size + a] -= g
-      }
-    }
-    for (let i = 0; i < size; i++) A[i * size + i] += GMIN
-
-    for (const p of net.parts) {
-      if (p.kind === 'led') continue
-      const a = row(p.a)
-      const b = row(p.b)
-      if (p.kind === 'battery') {
-        const nb = batteryNorton(p)
-        if (!nb) continue
-        stampG(a, b, 1 / nb.r)
-        const i0 = nb.v / nb.r // flows b -> a
-        if (a >= 0) z[a] += i0
-        if (b >= 0) z[b] -= i0
-        continue
-      }
-      const g = linearConductance(p)
-      if (g > 0) stampG(a, b, g)
-    }
+    A.set(A0)
+    z.set(z0)
 
     let limited = false
     for (const d of leds) {
@@ -81,20 +86,20 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
       d.vOld = v
       const { i, g } = diodeEval(v, d.is)
       const ieq = i - g * v // diode current = g*V + ieq, a -> b
-      stampG(d.a, d.b, g)
+      stampG(A, d.a, d.b, g)
       if (d.a >= 0) z[d.a] -= ieq
       if (d.b >= 0) z[d.b] += ieq
     }
 
     if (size > 0) {
-      const next = luSolve(A, z, size)
+      const next = luSolve(A, z, size, scratch)
       if (!next) return { ok: false, reason: 'singular' }
       let maxDv = 0
       for (let i = 0; i < size; i++) {
         if (!Number.isFinite(next[i])) return { ok: false, reason: 'no-converge' }
         maxDv = Math.max(maxDv, Math.abs(next[i] - x[i]))
       }
-      x = next
+      x.set(next)
       if (leds.length === 0 || (!limited && maxDv < V_TOL)) {
         converged = true
         break

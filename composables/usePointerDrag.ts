@@ -49,7 +49,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     settleTimer = setTimeout(() => { if (settling.value === id) settling.value = null }, SETTLE_MS)
   }
 
-  const terminalPos = (tid: TerminalId): Pt => terminalOf(store.doc, tid)?.pos ?? { x: 0, y: 0 }
+  const terminalPos = (tid: TerminalId): Pt => terminalOf(store.partsById, tid)?.pos ?? { x: 0, y: 0 }
 
   function updateDraft(from: TerminalId, cx: number, cy: number) {
     const c = view.toCanvas(cx, cy)
@@ -115,7 +115,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
       mode = { t: 'wire', from: term as TerminalId, sx: e.clientX, sy: e.clientY, moved: false }
     } else if (partEl) {
       const id = partEl.getAttribute('data-part-id')!
-      const part = store.doc.parts.find((p) => p.id === id)
+      const part = store.partsById.get(id)
       if (!part) return
       const c = view.toCanvas(e.clientX, e.clientY)
       const pressed = part.kind === 'button'

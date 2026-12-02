@@ -51,8 +51,13 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     :transform="transform"
     :opacity="baseOpacity"
   >
-    <ellipse cx="4" cy="16" rx="52" ry="26" fill="#000" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted && !reduced ? 0.4 : 0" />
-    <circle r="60" fill="#fff" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted ? 0.22 : 0" />
+    <!-- Lift shadow and glow: mounted only while lifted (blurs are costly), fading in and out over 150 ms. -->
+    <Transition enter-from-class="opacity-0" leave-to-class="opacity-0" enter-active-class="transition-opacity duration-150" leave-active-class="transition-opacity duration-150">
+      <g v-if="lifted" class="pointer-events-none">
+        <ellipse v-if="!reduced" cx="4" cy="16" rx="52" ry="26" fill="#000" filter="url(#soft)" opacity="0.4" />
+        <circle r="60" fill="#fff" filter="url(#soft)" opacity="0.22" />
+      </g>
+    </Transition>
     <g :class="[bodyClass, flicker ? 'fx-flicker' : '', popped ? 'grayscale' : '']">
       <component :is="art[part.kind]" :lit="lit" :closed="part.params.closed === true" v-bind="artExtras(part.kind, part.params)" />
     </g>

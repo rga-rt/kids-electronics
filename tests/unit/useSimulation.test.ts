@@ -137,3 +137,24 @@ describe('main-thread fallback after a worker failure', () => {
     expect(sim.confused.value).toBe(false)
   })
 })
+
+describe('useSimulation: solvedNet', () => {
+  it('names the netlist the current result answers', () => {
+    const sent: ToWorker[] = []
+    const sim = createSimulation(m => sent.push(m))
+    expect(sim.solvedNet()).toBeNull()
+    sim.request(netA); sim.request(netB)
+    sim.receive({ type: 'result', seq: sent[0].seq, result: rA })
+    expect(sim.solvedNet()).toBe(netA)
+    sim.receive({ type: 'result', seq: sent[1].seq, result: rC })
+    expect(sim.solvedNet()).toBe(netB)
+  })
+
+  it('after a worker failure, the fallback answers the newest netlist', () => {
+    const sim = createSimulation(() => {}, () => rA)
+    sim.request(netA)
+    sim.fail()
+    expect(sim.solvedNet()).toBe(netA)
+    expect(createSimulation(() => {}).solvedNet()).toBeNull()
+  })
+})

@@ -14,12 +14,16 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   receive(m: FromWorker): void
   fail(): void
   result: Ref<SolveResult | null>
+  /** The netlist (as requested) that `result` answers, or null when that isn't known. */
+  solvedNet(): Netlist | null
   confused: Ref<boolean>
 } {
   const result = ref<SolveResult | null>(null) as Ref<SolveResult | null>
   const confused = ref(false)
   let nextSeq = 1
   let inFlight: number | null = null
+  let inFlightNet: Netlist | null = null
+  let resultNet: Netlist | null = null
   let pending: Netlist | null = null
   let newestApplied = 0
   let latest: Netlist | null = null
@@ -32,6 +36,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     } catch {
       r = { ok: false, reason: 'no-converge' }
     }
+    resultNet = net
     result.value = r
     if (!r.ok) confused.value = true
   }
@@ -39,11 +44,13 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   function send(net: Netlist) {
     const seq = nextSeq++
     inFlight = seq
+    inFlightNet = net
     post({ type: 'solve', seq, netlist: net })
   }
 
   return {
     result,
+    solvedNet: () => resultNet,
     confused,
     request(net) {
       // The netlist is built fresh per change (toNetlist) and never mutated; reading it through a reactive
@@ -59,6 +66,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
       if (m.seq >= nextSeq) return
       if (m.seq >= newestApplied) {
         newestApplied = m.seq
+        resultNet = m.seq === inFlight ? inFlightNet : null
         result.value = m.result
       }
       if (m.seq === inFlight) {
@@ -78,7 +86,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
       newestApplied = nextSeq
       failed = true
       if (local && latest) solveHere(latest)
-      else result.value = { ok: false, reason: 'no-converge' }
+      else { resultNet = null; result.value = { ok: false, reason: 'no-converge' } }
     },
   }
 }

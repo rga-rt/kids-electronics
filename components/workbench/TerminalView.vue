@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { terminalPosition } from '~/lib/circuit/geometry'
 
-const props = defineProps<{ part: PlacedPart; t: 'a' | 'b'; near: boolean; pending: boolean; reduced: boolean; hitR: number; flash?: boolean }>()
-const { t: tr } = useI18n()
+// `label` is the translated screen-reader name, built by the parent (one i18n lookup site for every terminal).
+const props = defineProps<{ part: PlacedPart; t: 'a' | 'b'; label: string; near: boolean; pending: boolean; reduced: boolean; hitR: number; flash?: boolean }>()
 
 const pos = computed(() => terminalPosition(props.part, props.t))
-const polar = computed(() => props.part.kind === 'battery' || props.part.kind === 'led')
-const pole = computed(() => tr(polar.value ? (props.t === 'a' ? 'terminal.plus' : 'terminal.minus') : `terminal.${props.t}`))
-const label = computed(() => tr('terminal.label', { pole: pole.value, part: tr(`parts.${props.part.kind}`) }))
 const grown = computed(() => props.near || props.pending)
 </script>
 
@@ -27,7 +23,7 @@ const grown = computed(() => props.near || props.pending)
     />
     <circle v-if="near && !reduced" r="12" fill="none" stroke="var(--cyan)" stroke-width="3" class="term-pulse pointer-events-none" />
     <circle
-      r="10" fill="var(--cyan)" stroke="#fff" filter="url(#neon)"
+      r="10" fill="var(--cyan)" stroke="#fff" filter="url(#neon-dot)"
       class="pointer-events-none origin-center transition-transform duration-150 [transform-box:fill-box]"
       :class="[grown && !reduced ? 'scale-150' : '']"
       :stroke-width="grown && reduced ? 6 : 3"

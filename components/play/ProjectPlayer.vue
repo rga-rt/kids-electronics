@@ -31,6 +31,7 @@ const muted = computed(() => profiles.active?.muted === true)
 const showUnits = computed(() => (profiles.active?.age ?? 0) >= 11)
 /** Localized content in the UI language, with `{name}` filled in. */
 const L = (x: Localized) => localized(x, locale.value).replaceAll('{name}', name.value)
+const steps = computed(() => props.project.guided.map((s) => L(s.text)))
 const next = computed(() => WORLD_1[WORLD_1.findIndex((p) => p.id === props.project.id) + 1] ?? null)
 
 // Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated
@@ -164,7 +165,7 @@ onBeforeUnmount(() => {
         :order="project.order"
         :title="L(project.title)"
         :intro="L(project.intro)"
-        :steps="project.guided.map((s) => L(s.text))"
+        :steps="steps"
         :goal="L(project.challenge.goal)"
         :hints-shown="player.hintsShown.value"
         :learned="L(project.learned)"

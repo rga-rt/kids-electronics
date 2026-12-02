@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { evaluate, findChecks, walkChecks } from '../../lib/checks'
 import type { Check } from '../../content/schema'
 import type { CircuitDoc } from '../../lib/circuit/doc'
+import type { SolveResult } from '../../engine/types'
 import { solve } from '../../engine/solve'
 import { derive } from '../../engine/derive'
 import { toNetlist } from '../../lib/circuit/doc'
@@ -184,5 +185,39 @@ describe('walkChecks / findChecks', () => {
     expect(findChecks(tree, 'reversed')).toEqual([])
     expect(findChecks({ type: 'lit', kind: 'lamp' }, 'lit')).toEqual([{ type: 'lit', kind: 'lamp' }])
     expect(findChecks(undefined, 'lit')).toEqual([])
+  })
+})
+
+describe('evaluate with a known result', () => {
+  it('gives the same answer as solving, for every check and circuit', () => {
+    const flipped: CircuitDoc = { parts: [bat(9), led()], wires: [wire('bat:a', 'led:b'), wire('led:a', 'bat:b')] }
+    const closedSw = loop(bat(3), { ...sw(), params: { closed: true } }, lamp('l1'))
+    const docs = [loop(bat(3), sw(), lamp('l1')), closedSw, controlParallel(btn()), loop(bat(9), led()), loop(bat(9), res(330), led()), flipped]
+    const checks: Check[] = [
+      { type: 'lit', kind: 'lamp' },
+      { type: 'lit', kind: 'led', min: 0.5 },
+      { type: 'controls', control: 'switch', kind: 'lamp' },
+      { type: 'controls', control: 'button', kind: 'lamp', count: 2 },
+      { type: 'reversed', kind: 'led' },
+      { type: 'allOf', checks: [{ type: 'lit', kind: 'led' }, { type: 'hasPart', kind: 'resistor' }] },
+    ]
+    for (const doc of docs) {
+      for (const health of [healthy, poppedHealth('led')]) {
+        const result = solve(toNetlist(doc, health))
+        for (const check of checks) expect(evaluate(check, doc, health, result)).toBe(evaluate(check, doc, health))
+      }
+    }
+  })
+
+  it('uses the known result instead of solving again', () => {
+    const doc = loop(bat(3), lamp('l1'))
+    const dark: SolveResult = { ok: true, iterations: 1, parts: Object.fromEntries(toNetlist(doc, healthy).parts.map((p) => [p.id, { current: 0, voltage: 0, power: 0 }])) }
+    expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy)).toBe(true)
+    expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy, dark)).toBe(false)
+  })
+
+  it('ignores a result that is not ok', () => {
+    const doc = loop(bat(3), lamp('l1'))
+    expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy, { ok: false, reason: 'no-converge' })).toBe(true)
   })
 })

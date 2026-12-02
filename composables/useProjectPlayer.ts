@@ -1,7 +1,7 @@
 // The project player state machine: intro → guided(i) → challenge → done.
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
-import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
+import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 import { evaluate as defaultEvaluate, findChecks, walkChecks } from '../lib/checks'
 import { UNTESTED, controlsIn, litCount, observe, tested } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
@@ -34,6 +34,8 @@ export interface PlayerStore {
   doc: CircuitDoc
   health: Record<string, PartHealth>
   readonly netlist: Netlist
+  /** The popped part ids as one string (see poppedKeyOf). */
+  readonly poppedKey: string
   loadDoc(doc: CircuitDoc): void
   repair(id: string): void
   /** Remove a part's wires and its health: a fresh, unwired part. */
@@ -44,7 +46,7 @@ export interface PlayerOptions {
   project: Project
   store: PlayerStore
   record: (stars: Stars, hintsUsed: number) => void
-  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>) => boolean
+  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null) => boolean
   onEvent?: (e: PlayerEvent) => void
 }
 
@@ -73,6 +75,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
   let sawLight = false
   // Switch/button goals: what the kid has seen on the real circuit, and the once-per-goal nudge.
   let lastResult: SolveResult | null = null
+  /** The netlist object `lastResult` answers, when known. */
+  let lastNet: Netlist | null = null
   let seen = UNTESTED
   let nudged = false
   let nudge: ReturnType<typeof setTimeout> | null = null
@@ -125,7 +129,9 @@ export function createProjectPlayer(opts: PlayerOptions) {
   function check() {
     const g = goal.value
     if (!g) return clearHold()
-    const ok = check$(g, store.doc, store.health)
+    // The latest result spares a re-solve only when it answers the very netlist the store holds now.
+    const fresh = lastNet !== null && lastNet === toRaw(store.netlist) ? lastResult : undefined
+    const ok = check$(g, store.doc, store.health, fresh)
     const ctl = controlsIn(g)
     if (ctl) {
       seen = observe(seen, ok, litCount(store.netlist, lastResult, ctl.kind), ctl.count ?? 1)
@@ -185,9 +191,10 @@ export function createProjectPlayer(opts: PlayerOptions) {
     }
   }
 
-  /** Feed every new simulation result: fires firstLight and re-checks the goal. */
-  function onResult(result: SolveResult | null) {
+  /** Feed every new simulation result (and, when known, the netlist it answers): fires firstLight and re-checks the goal. */
+  function onResult(result: SolveResult | null, net: Netlist | null = null) {
     lastResult = result
+    lastNet = net
     if (!sawLight && result?.ok && phase.value !== 'intro') {
       if (store.netlist.parts.some((p) => isLit(p, result))) {
         sawLight = true
@@ -202,6 +209,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     clearHints()
     newGoal()
     lastResult = null
+    lastNet = null
     store.loadDoc(EMPTY)
     step.value = 0
     hintsShown.value = 0
@@ -220,8 +228,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
   }
 
   // Popped goals change with health, not with the solve result.
-  const poppedKey = () => Object.entries(store.health).filter(([, h]) => h.popped).map(([id]) => id).sort().join(',')
-  watch(poppedKey, () => check())
+  watch(() => store.poppedKey, () => check())
   if (getCurrentScope()) onScopeDispose(dispose)
 
   return { phase, step, hintsShown, stars, goal, tray, highlight, check, onResult, start, replay: start, dispose }

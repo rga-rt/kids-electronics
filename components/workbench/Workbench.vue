@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
@@ -9,7 +10,7 @@ import { playSound } from '~/lib/sound'
 import { pointInEl } from '~/lib/dom'
 import { useHealthTicker } from '~/composables/useHealthTicker'
 import type { TrayItem, PlacedPart } from '~/lib/circuit/doc'
-import type { SolveResult } from '~/engine/types'
+import type { Netlist, SolveResult } from '~/engine/types'
 import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
 import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
@@ -24,7 +25,7 @@ const props = withDefaults(
   defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number }>(),
   { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0 },
 )
-const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null] }>()
+const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null] }>()
 
 const store = useWorkbenchStore()
 const sim = useSimulation()
@@ -66,7 +67,7 @@ const drag = usePointerDrag({
   overTray: (cx, cy) => pointInEl(trayBox.value, cx, cy),
 })
 
-const selectedPart = computed(() => store.doc.parts.find((p) => p.id === store.selectedId))
+const selectedPart = computed(() => (store.selectedId ? store.partsById.get(store.selectedId) : undefined))
 // The card docks on the side opposite the selected part (part in the right half -> card on the left);
 // the floating buttons sit on the part's inner side so they stay on screen.
 const side = computed<'left' | 'right'>(() => {
@@ -82,17 +83,23 @@ const dockInset = () => {
   const h = dockSlot.value?.offsetHeight ?? 0
   return h > 0 ? (h + 16) / (view.scale.value || 1) : 0
 }
-const fitDoc = () => view.fitContent(store.doc.parts.map((p) => ({ x: p.x, y: p.y })), 70, dockInset())
+const fitDoc = () => view.fitContent(store.doc.parts, 70, dockInset())
 async function remeasure() {
   await view.measure()
   fitDoc()
 }
+// Window resizes and every observed box report the same change: measure once per frame.
+let remeasureFrame: number | null = null
+function scheduleRemeasure() {
+  if (remeasureFrame !== null) return
+  remeasureFrame = requestAnimationFrame(() => { remeasureFrame = null; void remeasure() })
+}
 let resizeObs: ResizeObserver | null = null
 onMounted(() => {
   void remeasure()
-  window.addEventListener('resize', remeasure)
+  window.addEventListener('resize', scheduleRemeasure)
   if (typeof ResizeObserver === 'function' && svg.value) {
-    resizeObs = new ResizeObserver(() => { void remeasure() })
+    resizeObs = new ResizeObserver(scheduleRemeasure)
     resizeObs.observe(svg.value)
     if (dockSlot.value) resizeObs.observe(dockSlot.value)
   }
@@ -101,7 +108,8 @@ watch(() => store.doc, fitDoc)
 function onWindowBlur() { keys.releaseAll() }
 onMounted(() => window.addEventListener('blur', onWindowBlur))
 onBeforeUnmount(() => {
-  window.removeEventListener('resize', remeasure)
+  window.removeEventListener('resize', scheduleRemeasure)
+  if (remeasureFrame !== null) cancelAnimationFrame(remeasureFrame)
   resizeObs?.disconnect()
   window.removeEventListener('blur', onWindowBlur)
   stopActions()
@@ -126,10 +134,10 @@ function removeSelectedWire() {
   store.selectedId = null
 }
 
-// Keyed on content: health ticks replace store.health every frame but rarely change the netlist.
-watch(() => JSON.stringify(store.netlist), () => sim.request(store.netlist), { immediate: true })
-// The player checks goals against the same result the bench shows.
-watch(sim.result, (r) => emit('result', r))
+// Keyed on content: re-solve only when the circuit really changed.
+watch(() => store.netlistKey, () => sim.request(store.netlist), { immediate: true })
+// The player checks goals against the same result the bench shows (and the netlist it answers).
+watch(sim.result, (r) => emit('result', r, sim.solvedNet()))
 // First light: the current races once around the loop and lit parts flash (~1 s; reduced: flash fade only).
 const racing = ref(false)
 watch(() => props.celebrate, () => {
@@ -147,8 +155,9 @@ watch(sim.confused, (c) => {
   timers.add(h)
 })
 
+const netPartsById = computed(() => new Map(store.netlist.parts.map((q) => [q.id, q])))
 function visual(p: PlacedPart) {
-  const net = store.netlist.parts.find((q) => q.id === p.id)
+  const net = netPartsById.value.get(p.id)
   const r = sim.result.value
   const res = r && r.ok ? r.parts[p.id] : undefined
   const v = net && res ? derive(net, res) : UNLIT
@@ -158,7 +167,7 @@ function visual(p: PlacedPart) {
 
 function wireGeom(wire: { from: string; to: string }) {
   const end = (tid: string) => {
-    const t = terminalOf(store.doc, tid)
+    const t = terminalOf(store.partsById, tid)
     if (!t) return null
     const { part: p, pos } = t
     const dx = pos.x - p.x, dy = pos.y - p.y
@@ -167,6 +176,19 @@ function wireGeom(wire: { from: string; to: string }) {
   }
   const a = end(wire.from), b = end(wire.to)
   return a && b ? { from: a.pos, to: b.pos, fromDir: a.dir, toDir: b.dir } : null
+}
+// Each wire's geometry, computed once per change (wires whose part is gone are skipped).
+const wires = computed(() => store.doc.wires.flatMap((w) => {
+  const geom = wireGeom(w)
+  return geom ? [{ id: w.id, geom }] : []
+}))
+
+// Terminal labels for screen readers ("plus of the battery"), built here once instead of per terminal.
+const { t: tr } = useI18n()
+function terminalLabel(p: PlacedPart, side: 'a' | 'b') {
+  const polar = p.kind === 'battery' || p.kind === 'led'
+  const pole = tr(polar ? (side === 'a' ? 'terminal.plus' : 'terminal.minus') : `terminal.${side}`)
+  return tr('terminal.label', { pole, part: tr(`parts.${p.kind}`) })
 }
 
 function wireCurrent(id: string) {
@@ -193,9 +215,15 @@ function wireCurrent(id: string) {
       @focusout="keys.releaseAll"
     >
       <defs>
-        <!-- userSpaceOnUse: percentage regions collapse for perfectly straight (zero-height) wires. -->
-        <filter id="soft" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000"><feGaussianBlur stdDeviation="14" /></filter>
+        <!-- Wires and part bodies: userSpaceOnUse, since percentage regions collapse for perfectly straight (zero-height) wires. -->
         <filter id="neon" filterUnits="userSpaceOnUse" x="-200" y="-200" width="1600" height="1000">
+          <feGaussianBlur stdDeviation="2.5" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <!-- Round shapes (glows, shadows, terminal dots) get a region around their own box, past 3σ of the blur:
+             far fewer pixels to filter than the canvas-sized region above. -->
+        <filter id="soft" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="14" /></filter>
+        <filter id="neon-dot" x="-100%" y="-100%" width="300%" height="300%">
           <feGaussianBlur stdDeviation="2.5" result="b" />
           <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
@@ -205,9 +233,10 @@ function wireCurrent(id: string) {
       </defs>
       <g data-canvas-layer :transform="view.transform.value">
         <rect x="-3000" y="-3000" width="7000" height="7000" fill="url(#bench-dots)" />
-        <template v-for="w in store.doc.wires" :key="w.id">
-          <WireView v-if="wireGeom(w)" :id="w.id" v-bind="wireGeom(w)!" :current="wireCurrent(w.id)" :reduced="reduced" :race="racing" :selected="store.selectedId === w.id" />
-        </template>
+        <WireView
+          v-for="w in wires" :key="w.id"
+          :id="w.id" v-bind="w.geom" :current="wireCurrent(w.id)" :reduced="reduced" :race="racing" :selected="store.selectedId === w.id"
+        />
         <PartView
           v-for="p in store.doc.parts"
           :key="p.id"
@@ -233,6 +262,7 @@ function wireCurrent(id: string) {
             :key="t"
             :part="p"
             :t="t"
+            :label="terminalLabel(p, t)"
             :near="drag.near.value.has(`${p.id}:${t}`)"
             :pending="keys.pending.value === `${p.id}:${t}`"
             :flash="flash.has(`${p.id}:${t}`)"
