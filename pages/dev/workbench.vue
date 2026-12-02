@@ -12,6 +12,7 @@ const tray: TrayItem[] = empty
   : [{ kind: 'battery', params: { voltage: 9 } }, { kind: 'switch' }, { kind: 'button' }, { kind: 'resistor', params: { ohms: 330 } }, { kind: 'led', params: { color: 'red' } }, { kind: 'lamp' }]
 // ?select=<part id> opens that part's card (used for screenshots).
 const pop = route.query.demo === 'pop'
+const lampDemo = route.query.demo === 'lamp'
 // ?fixture=perf50: 50 parts (battery, switch + lamp, 23 resistor+LED branches, 1 spare resistor) for the perf gate.
 const perf50 = route.query.fixture === 'perf50'
 function perf50Doc(): CircuitDoc {
@@ -37,7 +38,14 @@ function perf50Doc(): CircuitDoc {
   return { parts, wires }
 }
 // ?demo=pop: 9 V straight into a red LED with no resistor, so the LED overloads and pops.
-store.loadDoc(perf50 ? perf50Doc() : pop ? {
+// ?demo=lamp: a 3 V battery lighting a lamp (to switch the battery's voltage by hand).
+store.loadDoc(perf50 ? perf50Doc() : lampDemo ? {
+  parts: [
+    { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
+    { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },
+  ],
+  wires: [{ id: 'w1', from: 'bat:a', to: 'lamp:a' }, { id: 'w2', from: 'lamp:b', to: 'bat:b' }],
+} : pop ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 9 } },
     { id: 'led', kind: 'led', x: 700, y: 300, rotation: 0, params: { color: 'red' } },

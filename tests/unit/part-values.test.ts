@@ -1,0 +1,26 @@
+import { describe, it, expect } from 'vitest'
+import { nextValue, hasValue } from '../../lib/circuit/values'
+
+describe('part values', () => {
+  it('only batteries and resistors have a switchable value', () => {
+    expect(hasValue('battery')).toBe(true)
+    expect(hasValue('resistor')).toBe(true)
+    for (const k of ['lamp', 'led', 'switch', 'button'] as const) expect(hasValue(k)).toBe(false)
+  })
+  it('cycles the battery 1.5 -> 3 -> 9 -> 1.5', () => {
+    expect(nextValue('battery', { voltage: 1.5 })).toEqual({ voltage: 3 })
+    expect(nextValue('battery', { voltage: 3 })).toEqual({ voltage: 9 })
+    expect(nextValue('battery', { voltage: 9 })).toEqual({ voltage: 1.5 })
+    expect(nextValue('battery', {})).toEqual({ voltage: 1.5 })
+  })
+  it('cycles the resistor 330 <-> 1k, going up to the nearest higher value from anything else', () => {
+    expect(nextValue('resistor', { ohms: 330 })).toEqual({ ohms: 1000 })
+    expect(nextValue('resistor', { ohms: 1000 })).toEqual({ ohms: 330 })
+    expect(nextValue('resistor', { ohms: 680 })).toEqual({ ohms: 1000 })
+    expect(nextValue('resistor', { ohms: 4700 })).toEqual({ ohms: 330 })
+    expect(nextValue('resistor', {})).toEqual({ ohms: 330 })
+  })
+  it('returns null for other parts', () => {
+    expect(nextValue('lamp', {})).toBeNull()
+  })
+})

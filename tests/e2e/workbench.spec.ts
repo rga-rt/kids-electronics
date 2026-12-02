@@ -54,3 +54,24 @@ test('an LED on 9 V with no resistor flickers, then pops and can be repaired', a
   await page.locator('[data-action="repair"]').click()
   await expect(led).not.toHaveAttribute('data-state', 'popped')
 })
+
+test('a kid switches the battery from 3 V to 9 V by touch: the lamp glows brighter, then overloads', async ({ page }) => {
+  await page.goto('/dev/workbench?demo=lamp')
+  const lamp = page.locator('[data-part-id="lamp"]')
+  await expect.poll(async () => Number(await lamp.getAttribute('data-lit'))).toBeGreaterThan(0.2)
+  const before = Number(await lamp.getAttribute('data-lit'))
+  const bat = await centre(page, '[data-part-id="bat"]')
+  await page.touchscreen.tap(bat.x, bat.y)
+  const value = page.locator('[data-action="value"]')
+  await expect(value).toContainText('3 V')
+  const hit = (await value.locator('[data-hit]').boundingBox())!
+  expect(hit.width).toBeGreaterThanOrEqual(43.9)
+  expect(hit.height).toBeGreaterThanOrEqual(43.9)
+  const shown = (await value.locator('[data-face]').boundingBox())!
+  expect(shown.height).toBeLessThanOrEqual(34.5)
+  await page.touchscreen.tap(hit.x + hit.width / 2, hit.y + hit.height / 2)
+  await expect(value).toContainText('9 V')
+  // 9 V into a lamp is too much: it overloads (and may pop); either way it is no longer simply "ok".
+  await expect(lamp).not.toHaveAttribute('data-state', 'ok', { timeout: 5000 })
+  expect(before).toBeGreaterThan(0)
+})

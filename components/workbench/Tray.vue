@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TrayItem } from '~/lib/circuit/doc'
 import { useMotion } from '~/composables/useMotion'
+import { valueLabel } from '~/lib/circuit/values'
 import { artExtras, partArt } from './partArt'
 
 const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
@@ -10,13 +11,7 @@ const { t, locale } = useI18n()
 const { reduced } = useMotion()
 
 // Value tag so kids can tell items apart ("3 V", "330 Ω", "1 kΩ"); numbers follow the UI language.
-function value(item: TrayItem): string | null {
-  const fmt = (n: number) => new Intl.NumberFormat(locale.value === 'en' ? 'en' : 'es-419', { maximumFractionDigits: 1 }).format(n)
-  const p = item.params ?? {}
-  if (item.kind === 'battery' && p.voltage) return t('units.volts', { value: fmt(p.voltage) })
-  if (item.kind === 'resistor' && p.ohms) return p.ohms >= 1000 ? t('units.kohms', { value: fmt(p.ohms / 1000) }) : t('units.ohms', { value: fmt(p.ohms) })
-  return null
-}
+const value = (item: TrayItem) => valueLabel(t, locale.value, item.kind, item.params ?? {})
 function label(item: TrayItem) {
   const v = value(item) ?? (item.kind === 'led' && item.params?.color ? t(`colors.${item.params.color}`) : null)
   return v ? `${t(`parts.${item.kind}`)}, ${v}` : t(`parts.${item.kind}`)

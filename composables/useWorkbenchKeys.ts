@@ -39,6 +39,7 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
       const mv = arrows[key]
       if (mv) { e.preventDefault(); store.movePart(part.id, part.x + mv[0], part.y + mv[1], true) }
       else if (key.toLowerCase() === 'r' && !e.ctrlKey && !e.metaKey && !e.altKey) store.rotatePart(part.id)
+      else if (key.toLowerCase() === 'v' && !e.ctrlKey && !e.metaKey && !e.altKey) store.cycleValue(part.id)
       else if (key === 'Delete' || key === 'Backspace') { e.preventDefault(); store.removePart(part.id) }
       else if (key === 'Enter') { e.preventDefault(); store.selectedId = part.id }
       else if (key === ' ') {

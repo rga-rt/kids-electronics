@@ -247,10 +247,12 @@ function wireCurrent(id: string) {
           v-if="selectedPart"
           :part="selectedPart"
           :r="view.hitR.value"
+          :vr="view.visR.value"
           :side="side"
           :popped="store.health[selectedPart.id]?.popped === true"
           @repair="store.repair(selectedPart.id)"
           @rotate="store.rotatePart(selectedPart.id)"
+          @cycle="store.cycleValue(selectedPart.id)"
           @delete="store.removePart(selectedPart.id)"
         />
       </g>

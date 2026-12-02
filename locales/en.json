@@ -26,6 +26,8 @@
     "rotate": "Rotate",
     "delete": "Delete",
     "close": "Close",
+    "voltage": "Change voltage: now {value}",
+    "resistance": "Change resistance: now {value}",
     "deleteWire": "Delete wire"
   },
   "card": {

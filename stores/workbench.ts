@@ -4,6 +4,7 @@ import type { PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
 import { toNetlist, partIdOf } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
+import { nextValue } from '../lib/circuit/values'
 import { shortId as newId } from '../lib/id'
 
 const MAX_HISTORY = 50
@@ -90,6 +91,12 @@ export const useWorkbenchStore = defineStore('workbench', {
       if (!p) return
       this.record()
       p.params = { ...p.params, ...params }
+    },
+    /** One tap on the value button: battery 1.5/3/9 V, resistor 330 Ω / 1 kΩ. An ordinary undoable edit. */
+    cycleValue(id: string) {
+      const p = this.doc.parts.find((q) => q.id === id)
+      const next = p && nextValue(p.kind, p.params)
+      if (next) this.setParam(id, next)
     },
     toggleSwitch(id: string) {
       const p = this.doc.parts.find((q) => q.id === id && q.kind === 'switch')

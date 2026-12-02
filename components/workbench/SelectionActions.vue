@@ -3,27 +3,46 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { PART_SIZE } from '~/lib/circuit/geometry'
+import { hasValue, valueLabel } from '~/lib/circuit/values'
 
-// Rotate / delete buttons floating beside the selected part, on the canvas (so they follow pan and zoom).
-// `r` is in canvas units and already scaled so the buttons stay at least 44 px across.
-const props = defineProps<{ part: PlacedPart; r: number; side: 'left' | 'right'; popped?: boolean }>()
-const emit = defineEmits<{ rotate: []; delete: []; repair: [] }>()
-const { t } = useI18n()
+// Rotate / value / delete buttons floating beside the selected part, on the canvas (so they follow pan and zoom).
+// `r` (canvas units) is the invisible hit radius, at least 44 px across on screen; `vr` is the drawn radius
+// (32 px across). Each button is drawn in screen-px units (a 16 px radius) and scaled by vr / 16.
+const props = defineProps<{ part: PlacedPart; r: number; vr: number; side: 'left' | 'right'; popped?: boolean }>()
+const emit = defineEmits<{ rotate: []; delete: []; repair: []; cycle: [] }>()
+const { t, locale } = useI18n()
 
-const reach = computed(() => Math.max(PART_SIZE[props.part.kind].w, PART_SIZE[props.part.kind].h) / 2 + 2 * props.r + 4)
-const cx = computed(() => props.part.x + (props.side === 'right' ? reach.value : -reach.value))
-const items = computed(() => [
-  { action: 'rotate' as const, glyph: '↻', cy: props.part.y - props.r - 4, color: 'var(--cyan)' },
-  { action: 'delete' as const, glyph: '✕', cy: props.part.y + props.r + 4, color: 'var(--magenta)' },
-])
-function fire(a: 'rotate' | 'delete') {
+const label = computed(() => valueLabel(t, locale.value, props.part.kind, props.part.params))
+const withValue = computed(() => hasValue(props.part.kind) && label.value !== null)
+const k = computed(() => props.vr / 16)
+
+// Value pill: drawn 52 px wide, hit target at least that wide and 44 px tall.
+const pillHitHalf = computed(() => Math.max(props.r, 26 * k.value))
+const half = computed(() => Math.max(PART_SIZE[props.part.kind].w, PART_SIZE[props.part.kind].h) / 2)
+// Hit areas never overlap the part's terminal hit circles (they reach `half + r` from the centre).
+const cx = computed(() => props.part.x + (props.side === 'right' ? 1 : -1) * (half.value + props.r + pillHitHalf.value + 4))
+const pitch = computed(() => 2 * props.r + 2)
+const rows = computed(() => {
+  const y = props.part.y
+  const p = pitch.value
+  const list = withValue.value
+    ? [{ action: 'rotate' as const, cy: y - p }, { action: 'value' as const, cy: y }, { action: 'delete' as const, cy: y + p }]
+    : [{ action: 'rotate' as const, cy: y - p / 2 }, { action: 'delete' as const, cy: y + p / 2 }]
+  return list.map((it) => ({ ...it, color: it.action === 'rotate' ? 'var(--cyan)' : it.action === 'delete' ? 'var(--magenta)' : 'var(--yellow)' }))
+})
+const ariaFor = (a: 'rotate' | 'delete' | 'value') =>
+  a === 'value' ? t(props.part.kind === 'battery' ? 'actions.voltage' : 'actions.resistance', { value: label.value }) : t(`actions.${a}`)
+function fire(a: 'rotate' | 'delete' | 'value') {
   if (a === 'rotate') emit('rotate')
-  else emit('delete')
+  else if (a === 'delete') emit('delete')
+  else emit('cycle')
 }
-// Repair pill (popped parts only): below the circles, anchored on the circles' inner edge and growing outward.
-const pillW = computed(() => props.r * 5)
-const pillX = computed(() => (props.side === 'right' ? cx.value - props.r : cx.value + props.r - pillW.value))
-const pillCy = computed(() => props.part.y + 3 * props.r + 12)
+// Repair pill (popped parts only): the next row down, anchored on the buttons' inner edge and growing outward.
+const REPAIR_W = 70
+const repairHit = computed(() => Math.max(props.r, (REPAIR_W / 2) * k.value))
+const repairCy = computed(() => rows.value[rows.value.length - 1]!.cy + pitch.value)
+const repairCx = computed(() => cx.value + (props.side === 'right' ? 1 : -1) * (repairHit.value - pillHitHalf.value))
+const tx = (x: number, y: number) => `translate(${x} ${y}) scale(${k.value})`
 </script>
 
 <template>
@@ -40,26 +59,44 @@ const pillCy = computed(() => props.part.y + 3 * props.r + 12)
       @keydown.enter.stop.prevent="emit('repair')"
       @keydown.space.stop.prevent="emit('repair')"
     >
-      <rect data-repair-hit :x="pillX" :y="pillCy - r" :width="pillW" :height="2 * r" :rx="r" fill="var(--panel)" stroke="var(--lime)" stroke-width="3" />
-      <rect :x="pillX - 4" :y="pillCy - r - 4" :width="pillW + 8" :height="2 * r + 8" :rx="r + 4" fill="none" stroke="#fff" stroke-width="3" class="opacity-0 group-focus-visible:opacity-100" />
-      <text :x="pillX + pillW / 2" :y="pillCy" text-anchor="middle" dominant-baseline="central" :font-size="r * 0.75" fill="var(--lime)" class="pointer-events-none font-sans font-bold">{{ t('workbench.repair') }}</text>
+      <rect data-hit data-repair-hit :data-hit-r="r" :x="repairCx - repairHit" :y="repairCy - r" :width="2 * repairHit" :height="2 * r" fill="transparent" />
+      <g :transform="tx(repairCx, repairCy)" class="pointer-events-none" data-visible :data-visible-r="vr">
+        <rect :x="-REPAIR_W / 2 - 3" y="-19" :width="REPAIR_W + 6" height="38" rx="19" fill="none" stroke="#fff" stroke-width="2" class="opacity-0 group-focus-visible:opacity-100" />
+        <rect :x="-REPAIR_W / 2" y="-16" :width="REPAIR_W" height="32" rx="16" fill="var(--panel)" stroke="var(--lime)" stroke-width="2" />
+        <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="13" fill="var(--lime)" class="font-sans font-semibold">{{ t('workbench.repair') }}</text>
+      </g>
     </g>
     <g
-      v-for="it in items"
+      v-for="it in rows"
       :key="it.action"
       :data-action="it.action"
       data-sel-action
       role="button"
       tabindex="0"
       class="group cursor-pointer outline-none"
-      :aria-label="t(`actions.${it.action}`)"
+      :aria-label="ariaFor(it.action)"
       @click="fire(it.action)"
       @keydown.enter.stop.prevent="fire(it.action)"
       @keydown.space.stop.prevent="fire(it.action)"
     >
-      <circle :cx="cx" :cy="it.cy" :r="r" fill="var(--panel)" :stroke="it.color" stroke-width="3" />
-      <circle :cx="cx" :cy="it.cy" :r="r + 4" fill="none" stroke="#fff" stroke-width="3" class="opacity-0 group-focus-visible:opacity-100" />
-      <text :x="cx" :y="it.cy" text-anchor="middle" dominant-baseline="central" :font-size="r * 1.1" :fill="it.color" class="pointer-events-none font-sans font-bold">{{ it.glyph }}</text>
+      <circle v-if="it.action !== 'value'" data-hit :data-hit-r="r" :cx="cx" :cy="it.cy" :r="r" fill="transparent" />
+      <rect v-else data-hit :data-hit-r="r" :x="cx - pillHitHalf" :y="it.cy - r" :width="2 * pillHitHalf" :height="2 * r" fill="transparent" />
+      <g :transform="tx(cx, it.cy)" class="pointer-events-none" data-visible :data-visible-r="vr" :stroke="it.color" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <template v-if="it.action === 'value'">
+          <rect x="-29" y="-19" width="58" height="38" rx="19" stroke="#fff" class="opacity-0 group-focus-visible:opacity-100" />
+          <rect data-face x="-26" y="-16" width="52" height="32" rx="16" fill="var(--panel)" />
+          <text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="13" :fill="it.color" stroke="none" class="font-sans font-semibold">{{ label }}</text>
+        </template>
+        <template v-else>
+          <circle r="19" stroke="#fff" class="opacity-0 group-focus-visible:opacity-100" />
+          <circle data-face r="16" fill="var(--panel)" />
+          <template v-if="it.action === 'rotate'">
+            <path d="M5.5 -3.2 A6.4 6.4 0 1 0 6.4 1" stroke-width="1.75" />
+            <path d="M5.66 -7.2 L5.5 -3.2 L1.84 -5" stroke-width="1.75" />
+          </template>
+          <path v-else d="M-5 -5 L5 5 M5 -5 L-5 5" stroke-width="1.75" />
+        </template>
+      </g>
     </g>
   </g>
 </template>

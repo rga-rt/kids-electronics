@@ -375,3 +375,81 @@ describe('Workbench interaction', () => {
     })
   })
 })
+
+describe('value button', () => {
+  const doc: CircuitDoc = {
+    parts: [
+      { id: 'b1', kind: 'battery', x: 200, y: 200, rotation: 0, params: { voltage: 3 } },
+      { id: 'r1', kind: 'resistor', x: 500, y: 200, rotation: 0, params: { ohms: 330 } },
+      { id: 'l1', kind: 'lamp', x: 700, y: 400, rotation: 0, params: {} },
+    ],
+    wires: [],
+  }
+  it('shows on a selected battery or resistor, with the current value, and not on a lamp', async () => {
+    const { w, store } = await render(doc)
+    store.selectedId = 'b1'
+    await flushPromises()
+    expect(w.find('[data-action="value"]').text()).toContain('3 V')
+    expect(w.find('[data-action="value"]').attributes('aria-label')).toBeTruthy()
+    store.selectedId = 'r1'
+    await flushPromises()
+    expect(w.find('[data-action="value"]').text()).toContain('330 Ω')
+    store.selectedId = 'l1'
+    await flushPromises()
+    expect(w.find('[data-action="value"]').exists()).toBe(false)
+  })
+  it('tapping cycles the battery with one undo entry each', async () => {
+    const { w, store } = await render(doc)
+    store.selectedId = 'b1'
+    await flushPromises()
+    const v = () => store.doc.parts[0]!.params.voltage
+    const n0 = store.undoStack.length
+    await w.find('[data-action="value"]').trigger('click')
+    expect(v()).toBe(9)
+    await w.find('[data-action="value"]').trigger('click')
+    expect(v()).toBe(1.5)
+    expect(store.undoStack.length).toBe(n0 + 2)
+    store.undo()
+    expect(v()).toBe(9)
+  })
+  it('tapping toggles the resistor 330 <-> 1 kΩ', async () => {
+    const { w, store } = await render(doc)
+    store.selectedId = 'r1'
+    await flushPromises()
+    await w.find('[data-action="value"]').trigger('click')
+    expect(store.doc.parts[1]!.params.ohms).toBe(1000)
+    await flushPromises()
+    expect(w.find('[data-action="value"]').text()).toContain('1 kΩ')
+    await w.find('[data-action="value"]').trigger('click')
+    expect(store.doc.parts[1]!.params.ohms).toBe(330)
+  })
+  it('V cycles the focused battery, but not with Ctrl/Cmd/Alt', async () => {
+    const { w, store } = await render(doc)
+    const part = w.find('[data-part-id="b1"]')
+    await part.trigger('keydown', { key: 'v', ctrlKey: true })
+    await part.trigger('keydown', { key: 'v', metaKey: true })
+    await part.trigger('keydown', { key: 'v', altKey: true })
+    expect(store.doc.parts[0]!.params.voltage).toBe(3)
+    await part.trigger('keydown', { key: 'v' })
+    expect(store.doc.parts[0]!.params.voltage).toBe(9)
+    await w.find('[data-part-id="l1"]').trigger('keydown', { key: 'v' })
+    expect(store.undoStack.length).toBe(1)
+  })
+  it('visible circles are smaller than the hit circles, hit stays >= 44 px across', async () => {
+    const proto = (window as unknown as { SVGSVGElement: { prototype: Record<string, unknown> } }).SVGSVGElement.prototype
+    const orig = proto.getScreenCTM
+    proto.getScreenCTM = () => ({ a: 0.5, b: 0, c: 0, d: 0.5, e: 0, f: 0, inverse: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) })
+    try {
+      const { w, store } = await render(doc)
+      store.selectedId = 'b1'
+      await flushPromises()
+      for (const a of ['rotate', 'delete', 'value']) {
+        const hit = Number(w.find(`[data-action="${a}"] [data-hit]`).attributes('data-hit-r'))
+        const vis = Number(w.find(`[data-action="${a}"] [data-visible]`).attributes('data-visible-r'))
+        expect(hit * 2 * 0.5).toBeGreaterThanOrEqual(44)
+        expect(vis * 2 * 0.5).toBeLessThanOrEqual(34)
+        expect(vis).toBeLessThan(hit)
+      }
+    } finally { proto.getScreenCTM = orig }
+  })
+})
