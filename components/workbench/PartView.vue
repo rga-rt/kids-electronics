@@ -41,7 +41,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
   <g
     role="button"
     tabindex="0"
-    class="group cursor-grab outline-none"
+    class="group cursor-grab outline-none active:cursor-grabbing"
     :aria-label="$t(`parts.${part.kind}`)"
     :data-part-id="part.id"
     :data-kind="part.kind"
