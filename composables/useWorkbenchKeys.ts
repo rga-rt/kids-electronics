@@ -24,6 +24,7 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
     if (term) {
       if (key !== 'Enter' && key !== ' ') return
       e.preventDefault()
+      if (e.repeat) return
       if (!pending.value) pending.value = term
       else {
         if (pending.value !== term) store.connect(pending.value, term)
@@ -42,6 +43,8 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
       else if (key === 'Enter') { e.preventDefault(); store.selectedId = part.id }
       else if (key === ' ') {
         e.preventDefault()
+        // A held Space auto-repeats: toggle / press once per real press.
+        if (e.repeat) return
         if (part.kind === 'button') { held.add(part.id); store.setPressed(part.id, true) }
         else if (part.kind === 'switch') store.toggleSwitch(part.id)
       }

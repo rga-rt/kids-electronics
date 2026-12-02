@@ -19,7 +19,8 @@
   },
   "workbench": {
     "repair": "Fix it",
-    "batteryHot": "The battery is getting hot! Something is missing in the circuit."
+    "batteryHot": "The battery is getting hot! Something is missing in the circuit.",
+    "simConfused": "This circuit confused me. Try moving a wire."
   },
   "actions": {
     "rotate": "Rotate",

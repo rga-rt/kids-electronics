@@ -5,6 +5,7 @@ import { useRouter } from '#imports'
 import AvatarArt from '~/components/avatars/AvatarArt.vue'
 import { AVATARS, avatarName } from '~/components/avatars/avatars'
 import ConfirmDialog from '~/components/ConfirmDialog.vue'
+import LanguageSwitch from '~/components/LanguageSwitch.vue'
 import { prefersReducedMotion, setFlightOrigin } from '~/lib/flight'
 import type { Profile } from '~/lib/storage'
 import { useProfilesStore } from '~/stores/profiles'
@@ -47,7 +48,8 @@ async function confirmRemove() {
 </script>
 
 <template>
-  <main v-if="ready" class="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 py-6">
+  <main v-if="ready" class="relative mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 py-6">
+    <div class="absolute right-3 top-3"><LanguageSwitch /></div>
     <h2 class="text-center text-3xl font-extrabold md:text-4xl">{{ t('picker.title') }}</h2>
 
     <ul class="mt-5 grid w-full grid-cols-2 gap-4 sm:grid-cols-3">

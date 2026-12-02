@@ -89,3 +89,51 @@ describe('useSimulation bridge', () => {
     expect(sim.result.value).toEqual(rC)
   })
 })
+
+describe('main-thread fallback after a worker failure', () => {
+  const bad: SolveResult = { ok: false, reason: 'no-converge' }
+
+  it('solves the newest circuit at once, and every later request, without the worker', () => {
+    const sent: ToWorker[] = []
+    const solved: Netlist[] = []
+    const sim = createSimulation(m => sent.push(m), (n) => { solved.push(n); return n.parts[0]!.id === 'A' ? rA : rC })
+    sim.request(netA)
+    sim.request(netB)
+    sim.fail()
+    expect(solved).toEqual([netB])
+    sim.request(netA)
+    expect(sim.result.value).toEqual(rA)
+    sim.request(netC)
+    expect(sim.result.value).toEqual(rC)
+    expect(sent).toHaveLength(1)
+    // a late reply from the dead worker never overwrites the main-thread answer
+    sim.receive({ type: 'result', seq: sent[0].seq, result: bad })
+    expect(sim.result.value).toEqual(rC)
+    expect(sim.confused.value).toBe(false)
+  })
+
+  it('flags "confused" once when even the fallback has no answer (not-ok or a throw)', () => {
+    let mode: 'ok' | 'bad' | 'throw' = 'ok'
+    const sim = createSimulation(() => {}, () => {
+      if (mode === 'throw') throw new Error('boom')
+      return mode === 'ok' ? rA : bad
+    })
+    sim.fail()
+    expect(sim.result.value).toEqual({ ok: false, reason: 'no-converge' })
+    expect(sim.confused.value).toBe(false)
+    sim.request(netA)
+    expect(sim.confused.value).toBe(false)
+    mode = 'throw'
+    sim.request(netB)
+    expect(sim.result.value).toEqual(bad)
+    expect(sim.confused.value).toBe(true)
+  })
+
+  it('a worker-side not-ok result does not count as confused', () => {
+    const sent: ToWorker[] = []
+    const sim = createSimulation(m => sent.push(m), () => rA)
+    sim.request(netA)
+    sim.receive({ type: 'result', seq: sent[0].seq, result: bad })
+    expect(sim.confused.value).toBe(false)
+  })
+})

@@ -103,6 +103,19 @@ describe('Workbench interaction', () => {
     expect(store.doc.parts[1]).toMatchObject({ x: 508, y: 208 })
   })
 
+  it('a held Space toggles a switch once: auto-repeat keydowns are ignored', async () => {
+    const doc: CircuitDoc = { parts: [{ id: 's1', kind: 'switch', x: 300, y: 200, rotation: 0, params: { closed: false } }], wires: [] }
+    const { w, store } = await render(doc)
+    const sw = w.find('[data-part-id="s1"]')
+    await sw.trigger('keydown', { key: ' ' })
+    for (let i = 0; i < 5; i++) await sw.trigger('keydown', { key: ' ', repeat: true })
+    await sw.trigger('keyup', { key: ' ' })
+    expect(store.doc.parts[0]!.params.closed).toBe(true)
+    await sw.trigger('keydown', { key: ' ' })
+    await sw.trigger('keydown', { key: ' ', repeat: true })
+    expect(store.doc.parts[0]!.params.closed).toBe(false)
+  })
+
   it('deletes a focused part with Delete', async () => {
     const { w, store } = await render(two)
     await w.find('[data-part-id="l1"]').trigger('keydown', { key: 'Delete' })

@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { uuid } from '../lib/id'
 import { sanitizeName } from '../lib/name'
 import { openStorage } from '../lib/storage'
 import type { AvatarId, Profile, Progress, Storage } from '../lib/storage'
@@ -52,7 +53,7 @@ export const useProfilesStore = defineStore('profiles', {
       await this.load()
       const st = await this.store()
       const first = this.profiles.length === 0
-      const p: Profile = { id: crypto.randomUUID(), name: clean, age, avatar, muted: false, createdAt: Date.now() }
+      const p: Profile = { id: uuid(), name: clean, age, avatar, muted: false, createdAt: Date.now() }
       await st.saveProfile(p)
       this.profiles.push(p)
       this.storageOk = st.persistent

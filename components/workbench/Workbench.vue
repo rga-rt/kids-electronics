@@ -134,6 +134,14 @@ watch(() => props.celebrate, () => {
   timers.add(h)
 })
 const batteryHot = computed(() => store.doc.parts.some((p) => visual(p).state === 'hot'))
+// The solver could not answer even on the main thread: say so kindly, once, for a few seconds.
+const confusedToast = ref(false)
+watch(sim.confused, (c) => {
+  if (!c) return
+  confusedToast.value = true
+  const h = setTimeout(() => { timers.delete(h); confusedToast.value = false }, 5000)
+  timers.add(h)
+})
 
 function visual(p: PlacedPart) {
   const net = store.netlist.parts.find((q) => q.id === p.id)
@@ -249,6 +257,12 @@ function wireCurrent(id: string) {
         class="rounded-2xl border-2 border-magenta bg-panel px-5 py-3 text-center text-base font-bold text-white"
       >
         {{ $t('workbench.batteryHot') }}
+      </div>
+      <div
+        v-else-if="confusedToast" data-toast="sim-confused"
+        class="rounded-2xl border-2 border-yellow bg-panel px-5 py-3 text-center text-base font-bold text-white"
+      >
+        {{ $t('workbench.simConfused') }}
       </div>
     </div>
     <ComponentCard

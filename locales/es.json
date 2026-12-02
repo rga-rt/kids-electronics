@@ -19,7 +19,8 @@
   },
   "workbench": {
     "repair": "Reparar",
-    "batteryHot": "¡La pila se está calentando! Falta algo en el circuito."
+    "batteryHot": "¡La pila se está calentando! Falta algo en el circuito.",
+    "simConfused": "Este circuito me confundió. Prueba moviendo un cable."
   },
   "actions": {
     "rotate": "Girar",

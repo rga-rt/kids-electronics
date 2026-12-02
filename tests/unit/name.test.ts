@@ -28,3 +28,16 @@ describe('sanitizeName', () => {
 describe('control characters', () => {
   it('removes them without leaving a gap', () => expect(sanitizeName('A\u0000B')).toBe('AB'))
 })
+
+describe('invisible characters', () => {
+  it('a name made only of zero-width / invisible characters is blank', () => {
+    expect(sanitizeName('​‌‍⁠﻿')).toBe('')
+    expect(sanitizeName(' ​ ‍ ')).toBe('')
+  })
+  it('zero-width space, word joiner and BOM are removed from a real name', () => {
+    expect(sanitizeName('﻿So​fi⁠')).toBe('Sofi')
+  })
+  it('keeps the joiner inside an emoji sequence', () => {
+    expect(sanitizeName('Ana 👩‍🚀')).toBe('Ana 👩‍🚀')
+  })
+})

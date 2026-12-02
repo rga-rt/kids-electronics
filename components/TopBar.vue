@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useNuxtApp } from '#imports'
 import AvatarArt from '~/components/avatars/AvatarArt.vue'
+import LanguageSwitch from '~/components/LanguageSwitch.vue'
 import type { AvatarId, Reaction } from '~/components/avatars/avatars'
 import { flip, takeFlightOrigin } from '~/lib/flight'
-import { LOCALE_STORAGE_KEY } from '~/lib/locale'
 import { useProfilesStore } from '~/stores/profiles'
 
 withDefaults(defineProps<{ avatar: AvatarId; name: string; reaction?: Reaction }>(), { reaction: 'idle' })
-const { t, locale } = useI18n()
-const nuxtApp = useNuxtApp()
+const { t } = useI18n()
 const profiles = useProfilesStore()
 const target = ref<HTMLElement | null>(null)
 const muted = computed(() => profiles.active?.muted === true)
@@ -22,11 +20,6 @@ onMounted(() => {
 
 function toggleMute() {
   void profiles.setMuted(!muted.value)
-}
-async function switchLanguage() {
-  const next = locale.value === 'en' ? 'es' : 'en'
-  await (nuxtApp.$i18n as unknown as { setLocale(l: string): Promise<void> }).setLocale(next)
-  try { localStorage.setItem(LOCALE_STORAGE_KEY, next) } catch { /* storage unavailable: the switch still works this session */ }
 }
 
 const control = 'grid size-12 shrink-0 place-items-center rounded-full border-2 border-edge bg-panel text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white'
@@ -50,16 +43,7 @@ const control = 'grid size-12 shrink-0 place-items-center rounded-full border-2 
         <template v-else><path d="M15.5 9a4 4 0 0 1 0 6" /><path d="M18 6.5a7.5 7.5 0 0 1 0 11" /></template>
       </svg>
     </button>
-    <button
-      type="button"
-      data-action="language"
-      :class="control"
-      class="text-base font-extrabold"
-      :aria-label="t('topbar.language')"
-      @click="switchLanguage"
-    >
-      {{ t('topbar.languageCode') }}
-    </button>
+    <LanguageSwitch />
     <div
       ref="target"
       data-topbar-avatar

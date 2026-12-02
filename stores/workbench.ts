@@ -4,9 +4,9 @@ import type { PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
 import { toNetlist, partIdOf } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
+import { shortId as newId } from '../lib/id'
 
 const MAX_HISTORY = 50
-const newId = () => crypto.randomUUID().slice(0, 8)
 // Buttons are momentary: snapshots never carry a press.
 // JSON, not structuredClone: filtered reactive arrays hold nested proxies, which structuredClone rejects.
 const clone = (d: CircuitDoc): CircuitDoc => {
