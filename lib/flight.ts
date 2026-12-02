@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from './motion'
+
 /** One-shot hand-off of the picked avatar's on-screen box, so the top bar can FLIP it into place. */
 let origin: DOMRect | null = null
 
@@ -7,9 +9,6 @@ export function takeFlightOrigin(): DOMRect | null {
   origin = null
   return r
 }
-
-export const prefersReducedMotion = () =>
-  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /** FLIP: animate `el` from `from` to where it now sits. Transform only; 150 ms fade when reduced. */
 export function flip(el: HTMLElement, from: DOMRect, ms = 380): Animation | null {

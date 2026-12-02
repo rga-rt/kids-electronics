@@ -4,6 +4,8 @@ import { useI18n } from 'vue-i18n'
 import type { TrayItem } from '~/lib/circuit/doc'
 import { useMotion } from '~/composables/useMotion'
 import { valueLabel } from '~/lib/circuit/values'
+import { TAP_THRESHOLD } from '~/composables/usePointerDrag'
+import { pointInEl } from '~/lib/dom'
 import { artExtras, partArt } from './partArt'
 
 const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
@@ -22,7 +24,8 @@ const COMPACT_OVER = 6
 const compact = computed(() => props.items.length > COMPACT_OVER)
 const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick: [item: TrayItem] }>()
 
-const THRESHOLD = 6
+// Part art is drawn around (0, 0); this box fits every kind.
+const ART_VIEWBOX = '-60 -66 120 132'
 // Static class names so Tailwind can see them.
 const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow' }
 
@@ -31,18 +34,13 @@ const ghost = ref<{ item: TrayItem; x: number; y: number } | null>(null)
 let drag: { item: TrayItem; sx: number; sy: number; moved: boolean } | null = null
 let suppressClick = false
 
-function inside(cx: number, cy: number) {
-  const r = root.value?.getBoundingClientRect()
-  return !!r && r.width > 0 && r.height > 0 && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom
-}
-
 function onDown(e: PointerEvent, item: TrayItem) {
   drag = { item, sx: e.clientX, sy: e.clientY, moved: false }
   try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId) } catch { /* synthetic pointer */ }
 }
 function onMove(e: PointerEvent) {
   if (!drag) return
-  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > THRESHOLD) drag.moved = true
+  if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > TAP_THRESHOLD) drag.moved = true
   if (drag.moved) ghost.value = { item: drag.item, x: e.clientX, y: e.clientY }
 }
 function end(e: PointerEvent, cancelled: boolean) {
@@ -52,7 +50,7 @@ function end(e: PointerEvent, cancelled: boolean) {
   if (!d?.moved) return
   suppressClick = true
   setTimeout(() => { suppressClick = false }, 0)
-  if (!cancelled && !inside(e.clientX, e.clientY)) emit('drop', d.item, e.clientX, e.clientY)
+  if (!cancelled && !pointInEl(root.value, e.clientX, e.clientY)) emit('drop', d.item, e.clientX, e.clientY)
 }
 function onClick(item: TrayItem) {
   if (!suppressClick) emit('pick', item)
@@ -78,7 +76,7 @@ function onClick(item: TrayItem) {
       @pointercancel="end($event, true)"
       @click="onClick(item)"
     >
-      <svg viewBox="-60 -66 120 132" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
+      <svg :viewBox="ART_VIEWBOX" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
         <component :is="partArt[item.kind]" :lit="0" :closed="false" v-bind="artExtras(item.kind, item.params)" />
       </svg>
       <span v-if="!compact">{{ $t(`parts.${item.kind}`) }}</span>
@@ -97,7 +95,7 @@ function onClick(item: TrayItem) {
       class="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 scale-110 opacity-90"
       :style="{ left: `${ghost.x}px`, top: `${ghost.y}px` }"
     >
-      <svg viewBox="-60 -66 120 132" class="h-16 w-20" aria-hidden="true">
+      <svg :viewBox="ART_VIEWBOX" class="h-16 w-20" aria-hidden="true">
         <component :is="partArt[ghost.item.kind]" :lit="0" :closed="false" v-bind="artExtras(ghost.item.kind, ghost.item.params)" />
       </svg>
     </div>

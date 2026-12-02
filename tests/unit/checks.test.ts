@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { evaluate } from '../../lib/checks'
+import { evaluate, findChecks, walkChecks } from '../../lib/checks'
 import type { Check } from '../../content/schema'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
@@ -162,5 +162,27 @@ describe('fixtures sanity', () => {
 
   it('part() builds placed parts', () => {
     expect(part('x', 'lamp').params).toEqual({})
+  })
+})
+
+describe('walkChecks / findChecks', () => {
+  const tree: Check = {
+    type: 'allOf',
+    checks: [
+      { type: 'lit', kind: 'led' },
+      { type: 'allOf', checks: [{ type: 'popped', kind: 'lamp' }, { type: 'controls', control: 'switch', kind: 'led' }] },
+      { type: 'popped', kind: 'led' },
+    ],
+  }
+  it('walks depth-first, root first', () => {
+    expect(walkChecks(tree).map((c) => c.type)).toEqual(['allOf', 'lit', 'allOf', 'popped', 'controls', 'popped'])
+    expect(walkChecks(null)).toEqual([])
+  })
+  it('finds every check of a type, in order', () => {
+    expect(findChecks(tree, 'popped').map((c) => c.kind)).toEqual(['lamp', 'led'])
+    expect(findChecks(tree, 'controls')).toHaveLength(1)
+    expect(findChecks(tree, 'reversed')).toEqual([])
+    expect(findChecks({ type: 'lit', kind: 'lamp' }, 'lit')).toEqual([{ type: 'lit', kind: 'lamp' }])
+    expect(findChecks(undefined, 'lit')).toEqual([])
   })
 })

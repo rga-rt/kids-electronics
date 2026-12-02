@@ -6,6 +6,7 @@ import type { Project } from '~/content/schema'
 import type { ProjectProgress } from '~/lib/storage'
 import { useMotion } from '~/composables/useMotion'
 import { setZoomOrigin } from '~/lib/flight'
+import { localized } from '~/lib/locale'
 import { mapLayout, segmentPath, segmentPoints } from './layout'
 
 const props = defineProps<{ projects: Project[]; progress: Record<string, ProjectProgress>; justCompleted?: string | null }>()
@@ -28,7 +29,7 @@ const layout = computed(() => mapLayout(narrow.value))
 const stars = (id: string) => props.progress[id]?.stars ?? 0
 const completed = (id: string) => stars(id) >= 2
 const recommended = computed(() => props.projects.find((p) => stars(p.id) < 2)?.id ?? null)
-const title = (p: Project) => p.title[locale.value === 'en' ? 'en' : 'es']
+const title = (p: Project) => localized(p.title, locale.value)
 const segments = computed(() =>
   props.projects.slice(0, -1).map((p, i) => ({ d: segmentPath(layout.value, i), lit: completed(p.id) })),
 )

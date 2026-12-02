@@ -3,10 +3,6 @@ import type { FromWorker, ToWorker } from '../engine/protocol'
 import type { Netlist, SolveResult } from '../engine/types'
 import { solve } from '../engine/solve'
 
-// Plain, structuredClone-safe copy (strips Vue proxies at any depth).
-function plain(net: Netlist): Netlist {
-  return JSON.parse(JSON.stringify(toRaw(net))) as Netlist
-}
 
 /**
  * Worker bridge. `local` is the main-thread fallback: once the worker fails, every later request (and
@@ -50,7 +46,9 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     result,
     confused,
     request(net) {
-      const copy = plain(net)
+      // The netlist is built fresh per change (toNetlist) and never mutated; reading it through a reactive
+      // store wraps it in a proxy, and toRaw hands back the plain object that postMessage can clone.
+      const copy = toRaw(net)
       latest = copy
       if (failed && local) solveHere(copy)
       else if (inFlight === null) send(copy)

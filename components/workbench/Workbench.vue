@@ -3,10 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
-import { derive } from '~/engine/derive'
-import { terminalPosition } from '~/lib/circuit/geometry'
-import { partIdOf } from '~/lib/circuit/doc'
+import { derive, UNLIT } from '~/engine/derive'
+import { terminalOf } from '~/lib/circuit/geometry'
 import { playSound } from '~/lib/sound'
+import { pointInEl } from '~/lib/dom'
 import { useHealthTicker } from '~/composables/useHealthTicker'
 import type { TrayItem, PlacedPart } from '~/lib/circuit/doc'
 import type { SolveResult } from '~/engine/types'
@@ -63,10 +63,7 @@ const drag = usePointerDrag({
   store,
   view,
   svg,
-  overTray: (cx, cy) => {
-    const r = trayBox.value?.getBoundingClientRect()
-    return !!r && r.width > 0 && r.height > 0 && cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom
-  },
+  overTray: (cx, cy) => pointInEl(trayBox.value, cx, cy),
 })
 
 const selectedPart = computed(() => store.doc.parts.find((p) => p.id === store.selectedId))
@@ -154,16 +151,16 @@ function visual(p: PlacedPart) {
   const net = store.netlist.parts.find((q) => q.id === p.id)
   const r = sim.result.value
   const res = r && r.ok ? r.parts[p.id] : undefined
-  const v = net && res ? derive(net, res) : { lit: 0, overloaded: false, hot: false }
+  const v = net && res ? derive(net, res) : UNLIT
   const state = store.health[p.id]?.popped ? 'popped' : v.hot ? 'hot' : v.overloaded ? 'overloaded' : 'ok'
   return { lit: v.lit, state } as const
 }
 
 function wireGeom(wire: { from: string; to: string }) {
   const end = (tid: string) => {
-    const p = store.doc.parts.find((q) => q.id === partIdOf(tid))
-    if (!p) return null
-    const pos = terminalPosition(p, tid.endsWith(':a') ? 'a' : 'b')
+    const t = terminalOf(store.doc, tid)
+    if (!t) return null
+    const { part: p, pos } = t
     const dx = pos.x - p.x, dy = pos.y - p.y
     const len = Math.hypot(dx, dy) || 1
     return { pos, dir: { x: dx / len, y: dy / len } }

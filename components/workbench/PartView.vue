@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import PopPuff from './PopPuff.vue'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { PART_SIZE } from '~/lib/circuit/geometry'
+import { LIT_MIN } from '~/engine/derive'
 import { partArt as art, artExtras } from './partArt'
 
 const props = defineProps<{
@@ -70,7 +71,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
       d="M-6 -34 L4 -14 L-8 -2 L6 14 L-4 34 M4 -14 L22 -20 M-8 -2 L-26 4"
       fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"
     />
-    <circle v-if="flash && lit > 0.05 && !popped" data-light-flash r="70" fill="#fff" filter="url(#soft)" class="part-flash pointer-events-none" />
+    <circle v-if="flash && lit > LIT_MIN && !popped" data-light-flash r="70" fill="#fff" filter="url(#soft)" class="part-flash pointer-events-none" />
     <PopPuff v-if="puff" :reduced="!!reduced" @done="puff = false" />
     <rect
       :x="-size.w / 2 - 8" :y="-size.h / 2 - 8" :width="size.w + 16" :height="size.h + 16" rx="22"

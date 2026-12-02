@@ -2,10 +2,10 @@
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
-import { evaluate as defaultEvaluate } from '../lib/checks'
+import { evaluate as defaultEvaluate, findChecks, walkChecks } from '../lib/checks'
 import { UNTESTED, controlsIn, litCount, observe, tested } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
-import { derive } from '../engine/derive'
+import { isLit } from '../engine/derive'
 import type { Check, Project } from '../content/schema'
 import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
 import type { PartHealth } from '../engine/health'
@@ -50,15 +50,15 @@ export interface PlayerOptions {
 
 const sameItem = (a: TrayItem, b: TrayItem) => a.kind === b.kind && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {})
 
+/** The part kinds a check (or any check inside an allOf) asks to pop. */
+const poppedKinds = (c: Check | null | undefined): string[] => findChecks(c, 'popped').map((p) => p.kind)
 /** Does this check (or any check inside an allOf) ask for a popped part? */
-export const hasPop = (c: Check | null | undefined): boolean => !!c && (c.type === 'popped' || (c.type === 'allOf' && c.checks.some(hasPop)))
-/** The part kinds a check asks to pop. */
-const poppedKinds = (c: Check | undefined): string[] =>
-  !c ? [] : c.type === 'popped' ? [c.kind] : c.type === 'allOf' ? c.checks.flatMap(poppedKinds) : []
+export const hasPop = (c: Check | null | undefined): boolean => poppedKinds(c).length > 0
 
-/** The kind a check is "about" (lights for lit/popped/controls/reversed), for hint highlights. */
+/** The kind a check is "about" (lights for lit/popped/controls/reversed), for hint highlights: its first leaf's. */
 function goalKind(c: Check): string {
-  return c.type === 'allOf' ? goalKind(c.checks[0]!) : c.kind
+  for (const x of walkChecks(c)) if (x.type !== 'allOf') return x.kind
+  return ''
 }
 
 export function createProjectPlayer(opts: PlayerOptions) {
@@ -189,11 +189,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
   function onResult(result: SolveResult | null) {
     lastResult = result
     if (!sawLight && result?.ok && phase.value !== 'intro') {
-      const lit = store.netlist.parts.some((p) => {
-        const r = result.parts[p.id]
-        return (p.kind === 'lamp' || p.kind === 'led') && r !== undefined && derive(p, r).lit >= 0.05
-      })
-      if (lit) {
+      if (store.netlist.parts.some((p) => isLit(p, result))) {
         sawLight = true
         onEvent?.({ type: 'firstLight' })
       }

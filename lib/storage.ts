@@ -14,7 +14,8 @@ export interface Storage {
 }
 
 const DB_NAME = 'chispa'
-const clone = <T>(v: T): T => structuredClone(JSON.parse(JSON.stringify(v)) as T)
+// JSON, not structuredClone: callers may hand in Vue proxies, which structuredClone rejects.
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 /**
  * Reads and writes go to an in-memory copy first, so the app is always playable. When an

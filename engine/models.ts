@@ -2,7 +2,9 @@ import type { BatteryVoltage, LedColor, NetPart } from './types'
 
 export const BATTERY_R_INT: Record<BatteryVoltage, number> = { 1.5: 0.5, 3: 1, 9: 2 } // ohms
 export const WIRE_R = 1e-3 // wires and closed switches/buttons
-export const LAMP_R = 10 // ohms, rated 0.9 W
+export const LAMP_R = 10 // ohms
+export const LAMP_NOMINAL_W = 0.9 // the lamp's rated power: full brightness
+export const LED_NOMINAL_A = 0.02 // the LED's rated current: full brightness, and where Vf is specified
 export const GMIN = 1e-12 // siemens from every node to its island reference
 
 /** Norton source of a battery, or null when its voltage is invalid. */
@@ -36,7 +38,7 @@ export const LED_VF_AT_20MA: Record<LedColor, number> = { red: 1.8, yellow: 2.0,
 
 /** Saturation current so the diode carries exactly 20 mA at the color's Vf. */
 export function ledIs(color: LedColor): number {
-  return 0.02 / (Math.exp(LED_VF_AT_20MA[color] / LED_N_VT) - 1)
+  return LED_NOMINAL_A / (Math.exp(LED_VF_AT_20MA[color] / LED_N_VT) - 1)
 }
 
 /** Color of an LED part; missing or unknown colors are treated as red. */

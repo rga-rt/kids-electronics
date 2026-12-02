@@ -1,5 +1,4 @@
 import { defineStore } from 'pinia'
-import { toRaw } from 'vue'
 import type { PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
 import { toNetlist, partIdOf } from '../lib/circuit/doc'
@@ -8,13 +7,16 @@ import { nextValue } from '../lib/circuit/values'
 import { shortId as newId } from '../lib/id'
 
 const MAX_HISTORY = 50
+// A plain structural copy (parts, their params and wires hold only primitives).
 // Buttons are momentary: snapshots never carry a press.
-// JSON, not structuredClone: filtered reactive arrays hold nested proxies, which structuredClone rejects.
-const clone = (d: CircuitDoc): CircuitDoc => {
-  const c = JSON.parse(JSON.stringify(toRaw(d))) as CircuitDoc
-  for (const p of c.parts) if (p.kind === 'button' && p.params.closed) p.params.closed = false
-  return c
-}
+const clone = (d: CircuitDoc): CircuitDoc => ({
+  parts: d.parts.map((p) => {
+    const params = { ...p.params }
+    if (p.kind === 'button' && params.closed) params.closed = false
+    return { ...p, params }
+  }),
+  wires: d.wires.map((w) => ({ ...w })),
+})
 
 export const useWorkbenchStore = defineStore('workbench', {
   state: () => ({
@@ -122,14 +124,14 @@ export const useWorkbenchStore = defineStore('workbench', {
       const prev = this.undoStack.pop()
       if (!prev) return
       this.redoStack.push(clone(this.doc))
-      this.doc = clone(prev)
+      this.doc = prev // snapshots are private copies: no need to copy again
       this.dragStart = null
     },
     redo() {
       const next = this.redoStack.pop()
       if (!next) return
       this.undoStack.push(clone(this.doc))
-      this.doc = clone(next)
+      this.doc = next
       this.dragStart = null
     },
     loadDoc(doc: CircuitDoc) {

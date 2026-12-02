@@ -16,6 +16,7 @@ import { useProfilesStore } from '~/stores/profiles'
 import { WORLD_1 } from '~/content/world-1'
 import type { Localized, Project } from '~/content/schema'
 import { playSound } from '~/lib/sound'
+import { localized } from '~/lib/locale'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ next: [id: string]; map: []; completed: [] }>()
@@ -29,7 +30,7 @@ const avatar = computed(() => profiles.active?.avatar ?? 'chispa')
 const muted = computed(() => profiles.active?.muted === true)
 const showUnits = computed(() => (profiles.active?.age ?? 0) >= 11)
 /** Localized content in the UI language, with `{name}` filled in. */
-const L = (x: Localized) => x[locale.value === 'en' ? 'en' : 'es'].replaceAll('{name}', name.value)
+const L = (x: Localized) => localized(x, locale.value).replaceAll('{name}', name.value)
 const next = computed(() => WORLD_1[WORLD_1.findIndex((p) => p.id === props.project.id) + 1] ?? null)
 
 // Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated

@@ -3,11 +3,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { COMPONENT_CARDS } from '~/content/components'
 import type { PlaceableKind } from '~/lib/circuit/doc'
+import { toLocale } from '~/lib/locale'
 
 const props = defineProps<{ kind: PlaceableKind; showUnits: boolean; side: 'left' | 'right' }>()
 const { locale } = useI18n()
 const card = computed(() => COMPONENT_CARDS[props.kind])
-const lang = computed<'es' | 'en'>(() => (locale.value === 'en' ? 'en' : 'es'))
+const lang = computed(() => toLocale(locale.value))
 </script>
 
 <template>
