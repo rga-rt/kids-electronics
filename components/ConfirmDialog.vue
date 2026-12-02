@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { vTap } from '~/lib/tap'
 
 defineProps<{ title: string; body: string; confirmLabel: string; cancelLabel: string }>()
 const emit = defineEmits<{ confirm: []; cancel: [] }>()
@@ -48,13 +49,13 @@ function onKey(e: KeyboardEvent) {
           ref="cancelBtn"
           type="button"
           class="min-h-12 flex-1 rounded-2xl border-2 border-white/30 px-4 text-lg font-bold focus-visible:outline-3 focus-visible:outline-white"
-          @click="emit('cancel')"
+          v-tap="() => emit('cancel')"
         >{{ cancelLabel }}</button>
         <button
           type="button"
           data-testid="remove-confirm"
           class="min-h-12 flex-1 rounded-2xl bg-magenta px-4 text-lg font-extrabold text-night focus-visible:outline-3 focus-visible:outline-white"
-          @click="emit('confirm')"
+          v-tap="() => emit('confirm')"
         >{{ confirmLabel }}</button>
       </div>
     </div>

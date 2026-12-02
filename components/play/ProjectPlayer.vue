@@ -18,6 +18,7 @@ import { WORLD_1 } from '~/content/world-1'
 import type { Localized, Project } from '~/content/schema'
 import { playSound } from '~/lib/sound'
 import { localized } from '~/lib/locale'
+import { vTap } from '~/lib/tap'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ next: [id: string]; map: []; completed: [] }>()
@@ -152,7 +153,7 @@ onBeforeUnmount(() => {
         data-action="back"
         :aria-label="t('topbar.back')"
         class="grid size-12 shrink-0 place-items-center rounded-full border-2 border-edge bg-panel text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white"
-        @click="emit('map')"
+        v-tap="() => emit('map')"
       >
         <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
