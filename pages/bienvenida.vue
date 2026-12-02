@@ -75,7 +75,7 @@ async function go() {
 
 <template>
   <main class="relative mx-auto flex min-h-screen w-full max-w-4xl flex-col justify-center gap-4 px-4 py-4 md:flex-row md:items-center md:gap-8">
-    <div class="absolute right-3 top-3 z-10"><LanguageSwitch /></div>
+    <div class="fixed right-3 top-3 z-10"><LanguageSwitch /></div>
     <section class="flex items-center gap-3 md:w-2/5 md:flex-col">
       <div class="size-20 shrink-0 md:size-44"><AvatarArt id="chispa" :reaction="reaction" /></div>
       <p class="rounded-2xl rounded-bl-sm border-2 border-yellow bg-panel px-3 py-2 text-lg font-bold leading-tight md:text-xl">{{ t('onboarding.greet') }}</p>
