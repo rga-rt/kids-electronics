@@ -1,0 +1,8 @@
+# Netlify build: plain static output (nuxt.config.ts pins nitro preset 'static').
+# check:precache fails the deploy if the service worker would miss index.html, fonts, the engine worker or any asset.
+[build]
+  command = "npm run generate && npm run check:precache"
+  publish = ".output/public"
+
+[build.environment]
+  NODE_VERSION = "24"
