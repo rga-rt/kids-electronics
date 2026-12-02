@@ -90,16 +90,20 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
     refreshScale()
   }
 
-  /** If some of `pts` (± margin) fall outside the visible area, zoom out (never in) and recentre to show them all. */
-  function fitContent(pts: Pt[], margin = 70) {
+  /**
+   * If some of `pts` (± margin) fall outside the visible area, zoom out (never in) and recentre to show them all.
+   * `bottomInset` (view units) is covered from below (a docked banner) and doesn't count as visible.
+   */
+  function fitContent(pts: Pt[], margin = 70, bottomInset = 0) {
     if (!pts.length) return
     const minX = Math.min(...pts.map((p) => p.x)) - margin, maxX = Math.max(...pts.map((p) => p.x)) + margin
     const minY = Math.min(...pts.map((p) => p.y)) - margin, maxY = Math.max(...pts.map((p) => p.y)) + margin
-    const b = box.value, z = zoom.value, p = pan.value
+    const full = box.value, z = zoom.value, p = pan.value
+    const b = { ...full, h: Math.max(full.h / 2, full.h - bottomInset) }
     const inside = p.x + z * minX >= b.x && p.x + z * maxX <= b.x + b.w && p.y + z * minY >= b.y && p.y + z * maxY <= b.y + b.h
     if (inside) return
     zoom.value = clamp(Math.min(1, b.w / (maxX - minX), b.h / (maxY - minY)))
-    const c = centre.value
+    const c = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
     pan.value = { x: c.x - zoom.value * (minX + maxX) / 2, y: c.y - zoom.value * (minY + maxY) / 2 }
   }
 

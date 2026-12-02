@@ -5,8 +5,9 @@ import type { AvatarId, Reaction } from '~/components/avatars/avatars'
 
 // The kid's avatar peeks in from the screen edge with a speech bubble (hint, cheer, "¡Uy!").
 // It slides in (reduced motion: fades) and never blocks the workbench: only its close button takes taps.
+// `lift` raises it clear of the challenge-met banner docked above the tray.
 export interface Peek { kind: 'hint' | 'cheer' | 'oops'; reaction: Reaction; label?: string; text: string }
-defineProps<{ avatar: AvatarId; peek: Peek | null; reduced: boolean }>()
+defineProps<{ avatar: AvatarId; peek: Peek | null; reduced: boolean; lift?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const { t } = useI18n()
 </script>
@@ -24,7 +25,8 @@ const { t } = useI18n()
       v-if="peek"
       :key="peek.kind + peek.text"
       :data-peek="peek.kind"
-      class="pointer-events-none absolute bottom-24 right-0 z-30 flex max-w-[min(26rem,calc(100%-1rem))] items-end gap-1"
+      class="pointer-events-none absolute right-0 z-30 flex max-w-[min(26rem,calc(100%-1rem))] items-end gap-1"
+      :class="lift ? 'bottom-44' : 'bottom-24'"
     >
       <div
         class="relative mb-8 rounded-3xl border-2 bg-panel px-4 py-3 pr-12 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)]"

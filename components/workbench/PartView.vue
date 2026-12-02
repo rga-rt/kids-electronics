@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import PopPuff from './PopPuff.vue'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { PART_SIZE } from '~/lib/circuit/geometry'
-import { partArt as art } from './partArt'
+import { partArt as art, artExtras } from './partArt'
 
 const props = defineProps<{
   part: PlacedPart
@@ -53,7 +53,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     <ellipse cx="4" cy="16" rx="52" ry="26" fill="#000" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted && !reduced ? 0.4 : 0" />
     <circle r="60" fill="#fff" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted ? 0.22 : 0" />
     <g :class="[bodyClass, flicker ? 'fx-flicker' : '', popped ? 'grayscale' : '']">
-      <component :is="art[part.kind]" :lit="lit" :closed="part.params.closed === true" />
+      <component :is="art[part.kind]" :lit="lit" :closed="part.params.closed === true" v-bind="artExtras(part.kind, part.params)" />
     </g>
     <rect
       v-if="state === 'overloaded'" data-fx="overload"

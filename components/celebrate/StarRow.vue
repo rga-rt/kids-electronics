@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { playSound } from '~/lib/sound'
 
 // Stars fill one by one, 250 ms apart, each with a ding and (unless reduced motion) a small bounce.
-const props = defineProps<{ stars: number; muted: boolean; reduced: boolean; skip?: boolean }>()
+const props = defineProps<{ stars: number; muted: boolean; reduced: boolean; skip?: boolean; small?: boolean }>()
 const { t } = useI18n()
 
 const STEP_MS = 250
@@ -40,7 +40,7 @@ onBeforeUnmount(stopAll)
 </script>
 
 <template>
-  <div class="flex items-end justify-center gap-3" role="img" :aria-label="t('play.stars', { n: stars })">
+  <div class="flex items-end justify-center" :class="small ? 'gap-1' : 'gap-3'" role="img" :aria-label="t('play.stars', { n: stars })">
     <svg
       v-for="n in 3"
       :key="n"
@@ -48,7 +48,7 @@ onBeforeUnmount(stopAll)
       data-star
       :data-filled="n <= filled ? 'true' : 'false'"
       class="overflow-visible transition-opacity duration-200"
-      :class="[n === 2 ? 'size-20' : 'size-16', bouncing === n ? 'bounce' : '', n <= filled ? 'drop-shadow-[0_0_10px_rgba(255,225,77,0.85)]' : '']"
+      :class="[small ? (n === 2 ? 'size-8' : 'size-7') : n === 2 ? 'size-20' : 'size-16', bouncing === n ? 'bounce' : '', n <= filled ? (small ? 'drop-shadow-[0_0_5px_rgba(255,225,77,0.8)]' : 'drop-shadow-[0_0_10px_rgba(255,225,77,0.85)]') : '']"
       aria-hidden="true"
     >
       <path

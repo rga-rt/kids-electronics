@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope, nextTick, reactive } from 'vue'
 import { createProjectPlayer, HOLD_MS, HINT_MS, type PlayerStore } from '../../composables/useProjectPlayer'
 import { WORLD_1 } from '../../content/world-1'
+import { FREE_PLAY_TRAY } from '../../content/parts'
 import { toNetlist } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { CircuitDoc } from '../../lib/circuit/doc'
@@ -38,7 +39,10 @@ function setup(project = p1, evaluate?: (c: Check, d: CircuitDoc, h: PlayerStore
   const record = vi.fn()
   const events: string[] = []
   const scope = effectScope()
-  const player = scope.run(() => createProjectPlayer({ project, store, record, evaluate, onEvent: (e) => events.push(e.type) }))!
+  const player = scope.run(() => createProjectPlayer({
+    project, store, record, evaluate,
+    onEvent: (e) => events.push(e.type),
+  }))!
   return { store, record, events, player, scope }
 }
 
@@ -215,5 +219,31 @@ describe('useProjectPlayer', () => {
     expect(player.highlight.value).toEqual([])
     await vi.advanceTimersByTimeAsync(HINT_MS)
     expect(player.highlight.value).toEqual([3]) // the 1 kΩ resistor, new in the challenge tray
+  })
+
+  it('switches the tray to every World 1 part once the challenge is met, and keeps the circuit', async () => {
+    let ok = true
+    const { store, player } = setup(p1, () => ok)
+    player.start()
+    expect(player.tray.value).toEqual(p1.tray)
+    for (let i = 0; i < p1.guided.length; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
+    expect(player.tray.value).toEqual(p1.challenge.tray)
+    store.doc = structuredClone(litLoop)
+    player.check()
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(player.phase.value).toBe('done')
+    expect(player.tray.value).toEqual(FREE_PLAY_TRAY)
+    expect(store.doc.parts).toHaveLength(2)
+    ok = false
+  })
+
+  it('records the challenge stars once, even if the circuit keeps meeting the goal in free play', async () => {
+    const { player, record } = setup(p1, () => true)
+    player.start()
+    for (let i = 0; i < p1.guided.length + 1; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
+    expect(player.phase.value).toBe('done')
+    const calls = record.mock.calls.length
+    for (let i = 0; i < 5; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
+    expect(record.mock.calls.length).toBe(calls)
   })
 })

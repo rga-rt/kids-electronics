@@ -169,15 +169,25 @@ describe('project player: pops, sound, focus and announcements', () => {
     expect(live(w2)).toBe('Reto: Prende dos focos con una sola pila.')
   })
 
-  it('done: a labelled dialog takes focus, then its first action once the buttons appear', async () => {
+  it('done: the banner is announced and its heading takes focus when the canvas does not have it', async () => {
     const w = await render()
     await solveChallenge(w, await toChallenge(w))
-    const dialog = w.find('[role="dialog"]')
-    expect(dialog.exists()).toBe(true)
-    expect(document.getElementById(dialog.attributes('aria-labelledby')!)?.textContent).toBe('¡Proyecto completo, Sofi!')
+    const banner = w.find('[data-done]')
+    expect(banner.attributes('aria-labelledby')).toBe('done-title')
+    expect(document.getElementById('done-title')?.textContent).toBe('¡Reto logrado, Sofi!')
+    expect(live(w)).toBe('¡Reto logrado, Sofi!')
     expect(active()?.id).toBe('done-title')
-    await advance(1300)
-    expect(active()?.getAttribute('data-action')).toBe('next')
+  })
+
+  it('done: never steals focus from the canvas', async () => {
+    const w = await render()
+    const s = await toChallenge(w)
+    const part = w.find(`[data-part-id="${s.lamp}"]`).element as HTMLElement
+    part.focus()
+    expect(active()).toBe(part)
+    await solveChallenge(w, s)
+    expect(w.find('[data-done]').exists()).toBe(true)
+    expect(active()).toBe(part)
   })
 
   it('the avatar live region is mounted before any message and only its text changes', async () => {

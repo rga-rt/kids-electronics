@@ -20,4 +20,25 @@ describe('tray value labels', () => {
     expect(labels).toEqual(['3 V', '9 V', '1.5 V', '330 Ω', '1 kΩ', ''])
     expect(w.findAll('[data-tray-item]')[4]!.attributes('aria-label')).toBe('Resistencia, 1 kΩ')
   })
+
+  it('names each LED colour, and paints the LED art in it', async () => {
+    const w = await mountSuspended(Tray, {
+      props: { items: (['red', 'yellow', 'green', 'blue'] as const).map((color) => ({ kind: 'led' as const, params: { color } })) },
+    })
+    const items = w.findAll('[data-tray-item]')
+    expect(items.map((b) => b.attributes('aria-label'))).toEqual(['LED, rojo', 'LED, amarillo', 'LED, verde', 'LED, azul'])
+    expect(items.map((b) => b.find('[data-led-color]').attributes('data-led-color'))).toEqual(['red', 'yellow', 'green', 'blue'])
+  })
+
+  it('the free-play tray is compact (icons and value tags, names for screen readers) and wraps', async () => {
+    const { FREE_PLAY_TRAY } = await import('~/content/parts')
+    const w = await mountSuspended(Tray, { props: { items: FREE_PLAY_TRAY } })
+    expect(w.find('[role="toolbar"]').attributes('data-compact')).toBe('true')
+    expect(w.find('[role="toolbar"]').classes()).toContain('flex-wrap')
+    for (const b of w.findAll('[data-tray-item]')) {
+      expect(b.attributes('aria-label')).toBeTruthy()
+      expect(b.classes()).toContain('min-h-12')
+      expect(b.classes()).toContain('min-w-12')
+    }
+  })
 })

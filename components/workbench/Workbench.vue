@@ -78,8 +78,14 @@ const side = computed<'left' | 'right'>(() => {
 })
 const selectedWire = computed(() => store.doc.wires.find((w) => w.id === store.selectedId))
 
-// Portrait screens get a portrait viewBox; keep whatever doc is loaded in view.
-const fitDoc = () => view.fitContent(store.doc.parts.map((p) => ({ x: p.x, y: p.y })))
+// Portrait screens get a portrait viewBox; keep whatever doc is loaded in view, above anything docked
+// over the canvas's bottom edge (the player's banner).
+const dockSlot = ref<HTMLElement | null>(null)
+const dockInset = () => {
+  const h = dockSlot.value?.offsetHeight ?? 0
+  return h > 0 ? (h + 16) / (view.scale.value || 1) : 0
+}
+const fitDoc = () => view.fitContent(store.doc.parts.map((p) => ({ x: p.x, y: p.y })), 70, dockInset())
 async function remeasure() {
   await view.measure()
   fitDoc()
@@ -91,6 +97,7 @@ onMounted(() => {
   if (typeof ResizeObserver === 'function' && svg.value) {
     resizeObs = new ResizeObserver(() => { void remeasure() })
     resizeObs.observe(svg.value)
+    if (dockSlot.value) resizeObs.observe(dockSlot.value)
   }
 })
 watch(() => store.doc, fitDoc)
@@ -248,6 +255,22 @@ function wireCurrent(id: string) {
         />
       </g>
     </svg>
+    <!-- The dock: a zero-height anchor on the tray's top edge. Its content (the delete-wire button, the
+         player's banner) grows upward over the canvas and only catches taps on itself. -->
+    <div class="relative z-10 h-0">
+      <div class="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-2 px-2" data-dock>
+        <button
+          v-if="!selectedPart && selectedWire"
+          type="button"
+          data-action="delete-wire"
+          class="pointer-events-auto min-h-12 min-w-12 rounded-2xl border-2 border-magenta bg-panel px-5 text-base font-bold text-magenta focus-visible:outline-3 focus-visible:outline-white"
+          @click="removeSelectedWire"
+        >
+          {{ $t('actions.deleteWire') }}
+        </button>
+        <div ref="dockSlot" class="@container flex w-full justify-center"><slot name="dock" /></div>
+      </div>
+    </div>
     <div v-if="props.tray.length" ref="trayBox" data-tray-box>
       <Tray :items="props.tray" :highlight="props.highlight" @drop="drop" @pick="pick" />
     </div>
@@ -271,15 +294,5 @@ function wireCurrent(id: string) {
       :show-units="props.showUnits"
       :side="side"
     />
-    <div v-else-if="selectedWire" class="pointer-events-none absolute inset-x-0 bottom-20 z-20 flex justify-center">
-      <button
-        type="button"
-        data-action="delete-wire"
-        class="pointer-events-auto min-h-12 min-w-12 rounded-2xl border-2 border-magenta bg-panel px-5 text-base font-bold text-magenta focus-visible:outline-3 focus-visible:outline-white"
-        @click="removeSelectedWire"
-      >
-        {{ $t('actions.deleteWire') }}
-      </button>
-    </div>
   </div>
 </template>

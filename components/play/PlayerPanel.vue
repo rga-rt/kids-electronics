@@ -3,7 +3,8 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Phase } from '~/composables/useProjectPlayer'
 
-// The project's words: intro, the guided steps (done ones ticked), or the challenge goal.
+// The project's words: intro, the guided steps (done ones ticked), the challenge goal, or (once it's
+// met) what the kid learned and an invitation to keep playing with every part.
 // Wide screens: a side column. Phones (< 760 px): a compact strip above the canvas.
 const props = defineProps<{
   phase: Phase
@@ -14,13 +15,14 @@ const props = defineProps<{
   steps: string[]
   goal: string
   hintsShown: number
+  learned: string
 }>()
 const emit = defineEmits<{ start: []; hint: [] }>()
 const { t } = useI18n()
 const total = computed(() => props.steps.length)
 
 // When the step or phase changes, the old text/button is gone: move focus to the new text so it is
-// never dropped on <body>. (The done phase is handled by DonePanel.)
+// never dropped on <body>. (In the done phase the banner decides; the kid may be busy on the canvas.)
 const root = ref<HTMLElement | null>(null)
 watch(
   () => [props.phase, props.step],
@@ -70,11 +72,11 @@ watch(
       </ol>
     </template>
 
-    <template v-else-if="phase === 'challenge' || phase === 'done'">
+    <template v-else-if="phase === 'challenge'">
       <p class="text-sm font-extrabold uppercase tracking-widest text-magenta">{{ t('play.challenge') }}</p>
-      <p :data-focus="phase === 'challenge' ? '' : undefined" tabindex="-1" class="rounded-2xl border-2 border-magenta bg-panel outline-none px-3 py-2 text-xl font-bold leading-snug text-white shadow-[0_0_24px_-6px_rgba(255,79,216,0.6)]">{{ goal }}</p>
+      <p data-focus tabindex="-1" class="rounded-2xl border-2 border-magenta bg-panel outline-none px-3 py-2 text-xl font-bold leading-snug text-white shadow-[0_0_24px_-6px_rgba(255,79,216,0.6)]">{{ goal }}</p>
       <button
-        v-if="hintsShown > 0 && phase === 'challenge'"
+        v-if="hintsShown > 0"
         type="button"
         data-action="show-hint"
         class="flex min-h-12 items-center gap-2 self-start rounded-2xl border-2 border-yellow px-4 text-lg font-bold text-yellow focus-visible:outline-3 focus-visible:outline-white"
@@ -85,6 +87,18 @@ watch(
         </svg>
         {{ t('play.showHint') }}
       </button>
+    </template>
+
+    <template v-else-if="phase === 'done'">
+      <p class="hidden text-sm font-extrabold uppercase tracking-widest text-lime min-[760px]:block">{{ t('play.challenge') }}</p>
+      <p class="hidden rounded-2xl border-2 border-lime/60 px-3 py-2 text-base font-bold leading-snug text-mist min-[760px]:block">
+        <span class="mr-1 text-lime" aria-hidden="true">✓</span>{{ goal }}
+      </p>
+      <div class="rounded-2xl bg-night/70 px-3 py-2" data-learned>
+        <p class="text-sm font-extrabold uppercase tracking-wide text-cyan">{{ t('play.learned') }}</p>
+        <p class="text-base leading-snug text-white min-[760px]:text-lg">{{ learned }}</p>
+      </div>
+      <p class="text-base font-bold leading-snug text-yellow" data-free-play>{{ t('play.freePlay') }}</p>
     </template>
   </aside>
 </template>

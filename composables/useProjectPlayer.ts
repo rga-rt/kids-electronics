@@ -1,7 +1,9 @@
 // The project player state machine: intro → guided(i) → challenge → done.
+// "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import { evaluate as defaultEvaluate } from '../lib/checks'
+import { FREE_PLAY_TRAY } from '../content/parts'
 import { derive } from '../engine/derive'
 import type { Check, Project } from '../content/schema'
 import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
@@ -70,7 +72,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
     if (phase.value === 'challenge') return project.challenge.check
     return null
   })
-  const tray = computed(() => (phase.value === 'challenge' || phase.value === 'done' ? project.challenge.tray : project.tray))
+  const tray = computed(() =>
+    phase.value === 'done' ? FREE_PLAY_TRAY : phase.value === 'challenge' ? project.challenge.tray : project.tray)
 
   /** Tray indices to ring: the guided step's part, or (after a hint) what the challenge is about. */
   const highlight = computed<number[]>(() => {
