@@ -1,0 +1,13 @@
+export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'wire'
+export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
+export type BatteryVoltage = 1.5 | 3 | 9
+export interface PartParams { voltage?: BatteryVoltage; ohms?: number; color?: LedColor; closed?: boolean }
+export interface NetPart { id: string; kind: PartKind; a: string; b: string; params: PartParams }
+// a/b are node ids. Battery: a = '+', b = '−'. LED: a = anode, b = cathode.
+export interface Netlist { parts: NetPart[] }
+export interface PartResult { current: number; voltage: number; power: number }
+// current: amps flowing through the part from a to b (negative for a battery that is delivering).
+// voltage: V(a) − V(b). power: |voltage × current| for loads; for batteries, the power lost in r_int.
+export type SolveResult =
+  | { ok: true; parts: Record<string, PartResult>; iterations: number }
+  | { ok: false; reason: 'no-converge' | 'singular' }

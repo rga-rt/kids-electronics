@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import PopPuff from './PopPuff.vue'
+import type { PlacedPart } from '~/lib/circuit/doc'
+import { PART_SIZE } from '~/lib/circuit/geometry'
+import { partArt as art } from './partArt'
+
+const props = defineProps<{
+  part: PlacedPart
+  lit: number
+  state: 'ok' | 'overloaded' | 'popped' | 'hot'
+  lifted?: boolean
+  settling?: boolean
+  selected?: boolean
+  reduced?: boolean
+  flash?: boolean
+}>()
+
+const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
+const transform = computed(() => `translate(${props.part.x} ${props.part.y}) rotate(${props.part.rotation})`)
+const size = computed(() => PART_SIZE[props.part.kind])
+// Lift: scale 1.08 over 150 ms; settle: spring over 300 ms. Reduced motion: fade/highlight only.
+const bodyClass = computed(() => {
+  if (props.reduced) return props.lifted ? 'opacity-80' : ''
+  if (props.lifted) return 'scale-[1.08] transition-transform duration-150 ease-out'
+  if (props.settling) return 'part-settle'
+  return 'transition-transform duration-150'
+})
+const popped = computed(() => props.state === 'popped')
+const baseOpacity = computed(() => (popped.value ? 0.55 : 1))
+// Overloaded: body flickers (opacity keyframes) under a red tint; reduced motion keeps the tint static.
+const flicker = computed(() => props.state === 'overloaded' && !props.reduced)
+const hotPulse = computed(() => props.state === 'hot' && !props.reduced)
+const tint = computed(() => (props.state === 'overloaded' || props.state === 'hot') && props.reduced)
+// The puff plays once, on the transition into popped (not for parts that load already popped).
+const puff = ref(false)
+watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped') puff.value = true })
+</script>
+
+<template>
+  <g
+    role="button"
+    tabindex="0"
+    class="group cursor-grab outline-none"
+    :aria-label="$t(`parts.${part.kind}`)"
+    :data-part-id="part.id"
+    :data-kind="part.kind"
+    :data-lit="litAttr"
+    :data-state="state"
+    :transform="transform"
+    :opacity="baseOpacity"
+  >
+    <ellipse cx="4" cy="16" rx="52" ry="26" fill="#000" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted && !reduced ? 0.4 : 0" />
+    <circle r="60" fill="#fff" filter="url(#soft)" class="pointer-events-none transition-opacity duration-150" :opacity="lifted ? 0.22 : 0" />
+    <g :class="[bodyClass, flicker ? 'fx-flicker' : '', popped ? 'grayscale' : '']">
+      <component :is="art[part.kind]" :lit="lit" :closed="part.params.closed === true" />
+    </g>
+    <rect
+      v-if="state === 'overloaded'" data-fx="overload"
+      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="var(--danger)"
+      class="pointer-events-none" :class="flicker ? 'fx-flicker-tint' : ''" :opacity="tint ? 0.35 : undefined"
+    />
+    <rect
+      v-if="state === 'hot'" data-fx="hot"
+      :x="-size.w / 2" :y="-size.h / 2" :width="size.w" :height="size.h" rx="22" fill="var(--danger)"
+      class="pointer-events-none" :class="hotPulse ? 'fx-hot' : ''" :opacity="tint ? 0.35 : undefined"
+    />
+    <path
+      v-if="popped" data-pop-crack
+      d="M-6 -34 L4 -14 L-8 -2 L6 14 L-4 34 M4 -14 L22 -20 M-8 -2 L-26 4"
+      fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"
+    />
+    <circle v-if="flash && lit > 0.05 && !popped" data-light-flash r="70" fill="#fff" filter="url(#soft)" class="part-flash pointer-events-none" />
+    <PopPuff v-if="puff" :reduced="!!reduced" @done="puff = false" />
+    <rect
+      :x="-size.w / 2 - 8" :y="-size.h / 2 - 8" :width="size.w + 16" :height="size.h + 16" rx="22"
+      fill="none" stroke="#fff" stroke-width="3" :stroke-dasharray="selected ? '8 6' : undefined"
+      class="pointer-events-none transition-opacity duration-150"
+      :class="selected ? 'opacity-90' : 'opacity-0 group-focus-visible:opacity-100'"
+    />
+  </g>
+</template>
+
+<style scoped>
+.fx-flicker { animation: fx-flicker 360ms steps(1, end) infinite; }
+.fx-flicker-tint { animation: fx-flicker-tint 360ms steps(1, end) infinite; }
+.fx-hot { animation: fx-hot 800ms ease-in-out infinite; }
+@keyframes fx-flicker { 0% { opacity: 1; } 30% { opacity: 0.55; } 55% { opacity: 0.9; } 75% { opacity: 0.4; } 100% { opacity: 1; } }
+@keyframes fx-flicker-tint { 0% { opacity: 0.15; } 30% { opacity: 0.5; } 55% { opacity: 0.25; } 75% { opacity: 0.55; } 100% { opacity: 0.15; } }
+@keyframes fx-hot { 0%, 100% { opacity: 0.12; } 50% { opacity: 0.5; } }
+.part-flash { animation: part-flash 700ms ease-out both; }
+@keyframes part-flash { 0% { opacity: 0; } 20% { opacity: 0.9; } 100% { opacity: 0; } }
+.part-settle {
+  animation: part-settle 300ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes part-settle {
+  0% { transform: scale(1.08); }
+  45% { transform: scale(0.96); }
+  75% { transform: scale(1.02); }
+  100% { transform: scale(1); }
+}
+</style>

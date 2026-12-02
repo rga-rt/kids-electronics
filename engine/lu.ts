@@ -1,0 +1,56 @@
+const SINGULAR_EPS = 1e-18
+
+// Solves A x = b for an n x n row-major matrix A using Gaussian elimination
+// with partial pivoting. Inputs are copied, never mutated.
+// Returns null when the chosen pivot magnitude falls below SINGULAR_EPS.
+export function luSolve(A: Float64Array, b: Float64Array, n: number): Float64Array | null {
+  const a = A.slice()
+  const x = b.slice()
+
+  for (let k = 0; k < n; k++) {
+    // Partial pivot: pick the row with the largest magnitude in column k.
+    let pivotRow = k
+    let pivotAbs = Math.abs(a[k * n + k])
+    for (let r = k + 1; r < n; r++) {
+      const v = Math.abs(a[r * n + k])
+      if (v > pivotAbs) {
+        pivotAbs = v
+        pivotRow = r
+      }
+    }
+    if (pivotAbs < SINGULAR_EPS) return null
+
+    if (pivotRow !== k) {
+      for (let c = 0; c < n; c++) {
+        const tmp = a[k * n + c]
+        a[k * n + c] = a[pivotRow * n + c]
+        a[pivotRow * n + c] = tmp
+      }
+      const tmpB = x[k]
+      x[k] = x[pivotRow]
+      x[pivotRow] = tmpB
+    }
+
+    const pivot = a[k * n + k]
+    for (let r = k + 1; r < n; r++) {
+      const factor = a[r * n + k] / pivot
+      if (factor === 0) continue
+      a[r * n + k] = 0
+      for (let c = k + 1; c < n; c++) {
+        a[r * n + c] -= factor * a[k * n + c]
+      }
+      x[r] -= factor * x[k]
+    }
+  }
+
+  // Back substitution.
+  for (let r = n - 1; r >= 0; r--) {
+    let sum = x[r]
+    for (let c = r + 1; c < n; c++) {
+      sum -= a[r * n + c] * x[c]
+    }
+    x[r] = sum / a[r * n + r]
+  }
+
+  return x
+}

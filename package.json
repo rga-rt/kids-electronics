@@ -1,0 +1,44 @@
+{
+  "name": "chispa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "ref:ngspice": "node scripts/ngspice-ref.mjs",
+    "build:e2e": "node scripts/build-e2e.mjs",
+    "icons": "tsx scripts/make-icons.mjs",
+    "check:precache": "node scripts/check-precache.mjs"
+  },
+  "dependencies": {
+    "@fontsource/baloo-2": "^5.3.0",
+    "@nuxtjs/i18n": "^9.5.6",
+    "@pinia/nuxt": "^0.11.3",
+    "@tailwindcss/vite": "^4.3.5",
+    "idb": "^8.0.4",
+    "nuxt": "^3.21.11",
+    "pinia": "^3.0.4",
+    "tailwindcss": "^4.3.5",
+    "vue": "^3.5.46",
+    "vue-router": "^4.6.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nuxt/test-utils": "^4.4.0",
+    "@playwright/test": "^1.65.1",
+    "@resvg/resvg-js": "^2.6.2",
+    "@vite-pwa/nuxt": "^2.0.5",
+    "@vue/test-utils": "^2.6.0",
+    "fake-indexeddb": "^6.2.8",
+    "happy-dom": "^21.0.4",
+    "serve": "^14.2.8",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.3.14"
+  }
+}

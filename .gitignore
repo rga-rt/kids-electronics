@@ -2,3 +2,12 @@
 .output/
 node_modules/
 test-results/
+.nuxt/
+.nuxt-*/
+.data/
+dist
+.DS_Store
+playwright-report/
+*.log
+docs/
+mockups/

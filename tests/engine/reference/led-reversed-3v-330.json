@@ -1,0 +1,19 @@
+{
+  "parts": {
+    "B": {
+      "current": 0
+    },
+    "W1": {
+      "current": 0
+    },
+    "R": {
+      "current": 0
+    },
+    "D": {
+      "current": 0
+    },
+    "W2": {
+      "current": 0
+    }
+  }
+}

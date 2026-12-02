@@ -1,0 +1,105 @@
+import { defineStore } from 'pinia'
+import { uuid } from '../lib/id'
+import { sanitizeName } from '../lib/name'
+import { openStorage } from '../lib/storage'
+import type { AvatarId, Profile, Progress, Storage } from '../lib/storage'
+
+const ACTIVE_KEY = 'chispa-active'
+let opening: Promise<Storage> | null = null
+let loading: Promise<void> | null = null
+
+function readActive(): string | null {
+  try { return sessionStorage.getItem(ACTIVE_KEY) } catch { return null }
+}
+function writeActive(id: string | null) {
+  try { id ? sessionStorage.setItem(ACTIVE_KEY, id) : sessionStorage.removeItem(ACTIVE_KEY) } catch { /* session storage unavailable */ }
+}
+
+export const useProfilesStore = defineStore('profiles', {
+  state: () => ({
+    profiles: [] as Profile[],
+    activeId: null as string | null,
+    progress: null as Progress | null,
+    storageOk: true,
+    loaded: false,
+  }),
+  getters: {
+    active: (s) => s.profiles.find((p) => p.id === s.activeId) ?? null,
+  },
+  actions: {
+    store(): Promise<Storage> {
+      return (opening ??= openStorage())
+    },
+    /** Loads once; concurrent and later callers share the same promise. */
+    load(): Promise<void> {
+      return (loading ??= this.doLoad())
+    },
+    /** Re-reads everything from storage (used after the storage layer changed underneath). */
+    reload(): Promise<void> {
+      return (loading = this.doLoad())
+    },
+    async doLoad() {
+      const st = await this.store()
+      this.profiles = await st.listProfiles()
+      this.storageOk = st.persistent
+      const remembered = readActive()
+      this.activeId = this.profiles.some((p) => p.id === remembered) ? remembered : null
+      this.progress = this.activeId ? await st.getProgress(this.activeId) : null
+      this.loaded = true
+    },
+    async create(name: string, age: number, avatar: AvatarId): Promise<Profile | null> {
+      const clean = sanitizeName(name)
+      if (!clean) return null
+      await this.load()
+      const st = await this.store()
+      const first = this.profiles.length === 0
+      const p: Profile = { id: uuid(), name: clean, age, avatar, muted: false, createdAt: Date.now() }
+      await st.saveProfile(p)
+      this.profiles.push(p)
+      this.storageOk = st.persistent
+      if (first) {
+        try { await navigator.storage?.persist?.() } catch { /* best effort */ }
+      }
+      await this.select(p.id)
+      return p
+    },
+    async select(id: string) {
+      if (!this.profiles.some((p) => p.id === id)) return
+      const st = await this.store()
+      this.progress = await st.getProgress(id)
+      this.activeId = id
+      writeActive(id)
+    },
+    async remove(id: string) {
+      const st = await this.store()
+      await st.deleteProfile(id)
+      this.profiles = this.profiles.filter((p) => p.id !== id)
+      this.storageOk = st.persistent
+      if (this.activeId === id) {
+        this.activeId = null
+        this.progress = null
+        writeActive(null)
+      }
+    },
+    async recordProject(projectId: string, stars: 0 | 1 | 2 | 3, hintsUsed: number) {
+      if (!this.activeId) return
+      const st = await this.store()
+      const progress = this.progress ?? { profileId: this.activeId, projects: {} }
+      const old = progress.projects[projectId]
+      const better = !old || stars > old.stars || (stars === old.stars && hintsUsed < old.hintsUsed)
+      if (!better) return
+      progress.projects[projectId] = { stars, hintsUsed, completedAt: Date.now() }
+      this.progress = progress
+      await st.saveProgress(JSON.parse(JSON.stringify(progress)))
+      this.storageOk = st.persistent
+    },
+    async setMuted(muted: boolean) {
+      const p = this.active
+      if (!p) return
+      p.muted = muted
+      const st = await this.store()
+      await st.saveProfile(JSON.parse(JSON.stringify(p)))
+      this.storageOk = st.persistent
+    },
+  },
+})

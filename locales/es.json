@@ -1,0 +1,108 @@
+{
+  "app": {
+    "title": "Chispa"
+  },
+  "parts": {
+    "battery": "Pila",
+    "lamp": "Foco",
+    "led": "LED",
+    "resistor": "Resistencia",
+    "switch": "Interruptor",
+    "button": "Botón"
+  },
+  "terminal": {
+    "label": "Terminal {pole} de {part}",
+    "plus": "+",
+    "minus": "−",
+    "a": "A",
+    "b": "B"
+  },
+  "workbench": {
+    "repair": "Reparar",
+    "batteryHot": "¡La pila se está calentando! Falta algo en el circuito.",
+    "simConfused": "Este circuito me confundió. Prueba moviendo un cable."
+  },
+  "actions": {
+    "rotate": "Girar",
+    "delete": "Borrar",
+    "close": "Cerrar",
+    "deleteWire": "Borrar cable"
+  },
+  "card": {
+    "what": "Qué es",
+    "does": "Qué hace",
+    "units": "Para curiosos"
+  },
+  "tray": {
+    "label": "Piezas"
+  },
+  "wire": {
+    "label": "Cable"
+  },
+  "onboarding": {
+    "greet": "¡Hola! Soy Chispa. Vamos a construir cosas que brillan.",
+    "nameLabel": "¿Cómo te llamas?",
+    "namePlaceholder": "Escribe tu nombre",
+    "ageLabel": "¿Cuántos años tienes?",
+    "avatarLabel": "Elige tu compañero",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "go": "¡Vamos al taller, {name}!",
+    "ageUnder": "Menos de 8",
+    "ageOver": "Más de 14",
+    "step": "Paso {n} de 3"
+  },
+  "picker": {
+    "title": "¿Quién va a jugar?",
+    "add": "Nuevo jugador",
+    "remove": "Quitar a {name}",
+    "removeTitle": "¿Quitar a {name}?",
+    "removeBody": "Se borrarán su compañero y todo su progreso de este dispositivo.",
+    "removeConfirm": "Sí, quitar",
+    "cancel": "Cancelar",
+    "play": "Jugar como {name}"
+  },
+  "map": {
+    "hello": "¡Hola, {name}!",
+    "title": "Mundo 1: El circuito",
+    "node": "Proyecto {n}: {title}",
+    "starsOf": "{n} de 3 estrellas",
+    "next": "¡Sigue aquí!"
+  },
+  "storage": {
+    "notSaved": "Tu progreso no se guardará en este dispositivo."
+  },
+  "topbar": {
+    "player": "Jugador: {name}",
+    "mute": "Silenciar sonidos",
+    "unmute": "Activar sonidos",
+    "language": "Cambiar a inglés",
+    "languageCode": "EN",
+    "back": "Volver al mapa"
+  },
+  "units": {
+    "volts": "{value} V",
+    "ohms": "{value} Ω",
+    "kohms": "{value} kΩ"
+  },
+  "play": {
+    "project": "Proyecto {n}",
+    "start": "¡Vamos!",
+    "step": "Paso {n} de {total}",
+    "challenge": "Reto",
+    "hint": "Pista",
+    "showHint": "Ver pista",
+    "close": "Cerrar",
+    "firstLight": "¡Lo lograste, {name}!",
+    "oops": "¡Uy!",
+    "oopsHint": "Le llegó demasiada corriente y se quemó. Toca la pieza y luego «Reparar».",
+    "popGoal": "¡Pum! Eso pasa cuando le llega demasiada corriente.",
+    "doneTitle": "¡Proyecto completo, {name}!",
+    "learned": "Lo que aprendiste",
+    "stars": "{n} de 3 estrellas",
+    "next": "Siguiente proyecto",
+    "map": "Volver al mapa",
+    "again": "Jugar otra vez",
+    "skip": "Toca para seguir"
+  }
+}

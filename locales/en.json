@@ -1,0 +1,108 @@
+{
+  "app": {
+    "title": "Chispa"
+  },
+  "parts": {
+    "battery": "Battery",
+    "lamp": "Lamp",
+    "led": "LED",
+    "resistor": "Resistor",
+    "switch": "Switch",
+    "button": "Button"
+  },
+  "terminal": {
+    "label": "{part} terminal {pole}",
+    "plus": "+",
+    "minus": "−",
+    "a": "A",
+    "b": "B"
+  },
+  "workbench": {
+    "repair": "Fix it",
+    "batteryHot": "The battery is getting hot! Something is missing in the circuit.",
+    "simConfused": "This circuit confused me. Try moving a wire."
+  },
+  "actions": {
+    "rotate": "Rotate",
+    "delete": "Delete",
+    "close": "Close",
+    "deleteWire": "Delete wire"
+  },
+  "card": {
+    "what": "What it is",
+    "does": "What it does",
+    "units": "For the curious"
+  },
+  "tray": {
+    "label": "Parts"
+  },
+  "wire": {
+    "label": "Wire"
+  },
+  "onboarding": {
+    "greet": "Hi! I'm Chispa. Let's build things that glow.",
+    "nameLabel": "What is your name?",
+    "namePlaceholder": "Type your name",
+    "ageLabel": "How old are you?",
+    "avatarLabel": "Pick your buddy",
+    "next": "Next",
+    "back": "Back",
+    "go": "Let's go to the workshop, {name}!",
+    "ageUnder": "Under 8",
+    "ageOver": "Over 14",
+    "step": "Step {n} of 3"
+  },
+  "picker": {
+    "title": "Who is playing?",
+    "add": "New player",
+    "remove": "Remove {name}",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "Their buddy and all their progress will be deleted from this device.",
+    "removeConfirm": "Yes, remove",
+    "cancel": "Cancel",
+    "play": "Play as {name}"
+  },
+  "map": {
+    "hello": "Hi, {name}!",
+    "title": "World 1: The circuit",
+    "node": "Project {n}: {title}",
+    "starsOf": "{n} of 3 stars",
+    "next": "Keep going here!"
+  },
+  "storage": {
+    "notSaved": "Your progress will not be saved on this device."
+  },
+  "topbar": {
+    "player": "Player: {name}",
+    "mute": "Mute sounds",
+    "unmute": "Turn sounds on",
+    "language": "Switch to Spanish",
+    "languageCode": "ES",
+    "back": "Back to the map"
+  },
+  "units": {
+    "volts": "{value} V",
+    "ohms": "{value} Ω",
+    "kohms": "{value} kΩ"
+  },
+  "play": {
+    "project": "Project {n}",
+    "start": "Let’s go!",
+    "step": "Step {n} of {total}",
+    "challenge": "Challenge",
+    "hint": "Hint",
+    "showHint": "See hint",
+    "close": "Close",
+    "firstLight": "You did it, {name}!",
+    "oops": "Oops!",
+    "oopsHint": "Too much current burned it out. Tap the part, then tap “Fix it”.",
+    "popGoal": "Pop! That’s what happens when too much current gets through.",
+    "doneTitle": "Project complete, {name}!",
+    "learned": "What you learned",
+    "stars": "{n} of 3 stars",
+    "next": "Next project",
+    "map": "Back to the map",
+    "again": "Play again",
+    "skip": "Tap to continue"
+  }
+}

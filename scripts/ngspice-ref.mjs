@@ -1,0 +1,106 @@
+// Dev/CI tool (never shipped): regenerate tests/engine/reference/*.json with ngspice.
+// Usage: node scripts/ngspice-ref.mjs   (Node >= 22.18 / 24 strips TS types natively)
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { FIXTURES } from '../tests/engine/fixtures.ts'
+import { BATTERY_R_INT, WIRE_R, LAMP_R, ledIs } from '../engine/models.ts'
+
+const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.url))
+const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
+const FLOOR = 1e-9 // currents below this are numerical noise; stored as 0
+
+const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
+
+/**
+ * Build a deck. Every part is wired through a 0 V sense source `v_<id>` (+ at the a side,
+ * − at the b side) so its branch current is the a→b current. A battery is its own sense
+ * source: V(+ = internal node) in series with r_int from a, so i(v_<id>) is a→b (negative
+ * when delivering), matching the engine convention.
+ */
+function deck(name, net) {
+  const bat = net.parts.find((p) => p.kind === 'battery')
+  const gnd = bat.b
+  const nd = (n) => (n === gnd ? '0' : `n_${n}`)
+  const lines = [`* ${name}`, '.options TEMP=27 reltol=1e-6 abstol=1e-15 vntol=1e-9']
+  const models = new Set()
+  const sensed = []
+  for (const p of net.parts) {
+    const id = p.id.toLowerCase()
+    const a = nd(p.a)
+    const b = nd(p.b)
+    switch (p.kind) {
+      case 'battery':
+        lines.push(`r_${id} ${a} i_${id} ${BATTERY_R_INT[p.params.voltage]}`)
+        lines.push(`v_${id} i_${id} ${b} DC ${p.params.voltage}`)
+        sensed.push(p.id)
+        continue
+      case 'switch':
+      case 'button':
+        if (p.params.closed !== true) continue
+      // falls through
+      case 'wire':
+      case 'resistor':
+      case 'lamp': {
+        const r = p.kind === 'resistor' ? p.params.ohms : p.kind === 'lamp' ? LAMP_R : WIRE_R
+        lines.push(`r_${id} ${a} x_${id} ${r}`)
+        break
+      }
+      case 'led': {
+        const color = p.params.color ?? 'red'
+        if (!models.has(color)) {
+          models.add(color)
+          lines.push(`.model d_${color} D(IS=${ledIs(color).toExponential(12)} N=2)`)
+        }
+        lines.push(`d_${id} ${a} x_${id} d_${color}`)
+        break
+      }
+      default:
+        throw new Error(`unsupported kind ${p.kind}`)
+    }
+    lines.push(`v_${id} x_${id} ${b} DC 0`)
+    sensed.push(p.id)
+  }
+  lines.push('.op', '.end')
+  return { text: lines.join('\n') + '\n', sensed }
+}
+
+/** Parse `.op` source-current lines: `v_x#branch   1.23e-02` (lowercase names). */
+function parseCurrents(out) {
+  const cur = {}
+  for (const line of out.split('\n')) {
+    const m = line.match(/^\s*(\S+)#branch\s+(\S+)\s*$/i)
+    if (m) cur[m[1].toLowerCase()] = Number(m[2])
+  }
+  return cur
+}
+
+mkdirSync(outDir, { recursive: true })
+const tmp = mkdtempSync(join(tmpdir(), 'chispa-ngspice-'))
+try {
+  const ver = spawnSync('ngspice', ['-v'], { encoding: 'utf8' })
+  if (ver.error) throw new Error('ngspice not found on PATH')
+  console.log((ver.stdout || '').split('\n').find((l) => /ngspice-/.test(l)) ?? 'ngspice')
+  for (const { name, net } of FIXTURES) {
+    const { text, sensed } = deck(name, net)
+    const file = join(tmp, `${name}.cir`)
+    writeFileSync(file, text)
+    const r = spawnSync('ngspice', ['-b', file], { encoding: 'utf8' })
+    if (r.status !== 0) throw new Error(`${name}: ngspice exit ${r.status}\n${r.stdout}\n${r.stderr}`)
+    const cur = parseCurrents(r.stdout + '\n' + r.stderr)
+    const parts = {}
+    for (const p of net.parts) {
+      const key = `v_${p.id.toLowerCase()}`
+      if (sensed.includes(p.id)) {
+        if (!(key in cur)) throw new Error(`${name}: no current for ${p.id}\n${r.stdout}\n${r.stderr}`)
+        parts[p.id] = { current: fmt(cur[key]) }
+      } else parts[p.id] = { current: 0 } // open switch/button
+    }
+    writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ parts }, null, 2) + '\n')
+    console.log(`wrote ${name}.json`)
+  }
+} finally {
+  rmSync(tmp, { recursive: true, force: true })
+}

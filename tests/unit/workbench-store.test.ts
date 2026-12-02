@@ -1,0 +1,196 @@
+import { describe, it, expect, beforeEach } from 'vitest'
+import { setActivePinia, createPinia } from 'pinia'
+import { useWorkbenchStore } from '../../stores/workbench'
+
+let s: ReturnType<typeof useWorkbenchStore>
+beforeEach(() => {
+  setActivePinia(createPinia())
+  s = useWorkbenchStore()
+})
+const snap = () => JSON.parse(JSON.stringify(s.doc))
+
+function twoParts() {
+  const r = s.addPart('resistor', 100, 100, { ohms: 100 })
+  const l = s.addPart('led', 300, 100, { color: 'red' })
+  return { r, l }
+}
+
+describe('connect', () => {
+  it('rejects self-connection without history', () => {
+    const { r } = twoParts()
+    const before = snap()
+    const undoCount = s.canUndo
+    expect(s.connect(`${r}:a`, `${r}:a`)).toBeNull()
+    expect(snap()).toEqual(before)
+    expect(s.canUndo).toBe(undoCount)
+    s.undo(); s.undo()
+    expect(s.canUndo).toBe(false)
+  })
+  it('rejects duplicates in either direction', () => {
+    const { r, l } = twoParts()
+    const id = s.connect(`${r}:a`, `${l}:b`)
+    expect(id).toBeTruthy()
+    expect(s.connect(`${r}:a`, `${l}:b`)).toBeNull()
+    expect(s.connect(`${l}:b`, `${r}:a`)).toBeNull()
+    expect(s.doc.wires).toHaveLength(1)
+    expect(s.connect(`${r}:a`, 'nope:b')).toBeNull()
+    expect(s.undoStack).toHaveLength(3) // two addPart + one wire
+    s.undo()
+    expect(s.doc.wires).toHaveLength(0)
+    expect(s.doc.parts).toHaveLength(2)
+  })
+  it('rejects missing parts', () => {
+    const { r } = twoParts()
+    expect(s.connect(`${r}:a`, 'nope:b')).toBeNull()
+    expect(s.doc.wires).toHaveLength(0)
+  })
+})
+
+describe('history', () => {
+  it('undo/redo restore exact docs', () => {
+    const { r, l } = twoParts()
+    const d1 = snap()
+    s.connect(`${r}:a`, `${l}:b`)
+    const d2 = snap()
+    s.undo()
+    expect(snap()).toEqual(d1)
+    s.redo()
+    expect(snap()).toEqual(d2)
+    expect(s.canRedo).toBe(false)
+  })
+  it('new edit clears redo', () => {
+    twoParts()
+    s.undo()
+    expect(s.canRedo).toBe(true)
+    s.addPart('lamp', 0, 0)
+    expect(s.canRedo).toBe(false)
+  })
+  it('live moves add no history; commit records one entry restoring pre-drag position', () => {
+    const r = s.addPart('resistor', 100, 100)
+    s.movePart(r, 110, 100, false)
+    s.movePart(r, 150, 120, false)
+    s.movePart(r, 160, 130, true)
+    expect(s.doc.parts[0]).toMatchObject({ x: 160, y: 130 })
+    s.undo()
+    expect(s.doc.parts[0]).toMatchObject({ x: 100, y: 100 })
+    s.undo()
+    expect(s.doc.parts).toHaveLength(0)
+  })
+  it('caps undo at 50', () => {
+    for (let i = 0; i < 60; i++) s.addPart('lamp', i, i)
+    let n = 0
+    while (s.canUndo) { s.undo(); n++ }
+    expect(n).toBe(50)
+    expect(s.doc.parts).toHaveLength(10)
+  })
+  it('loadDoc deep-copies and resets history and health', () => {
+    twoParts()
+    s.health = { x: { overloadedMs: 1, popped: true } }
+    const d = { parts: [{ id: 'a', kind: 'lamp' as const, x: 1, y: 2, rotation: 0 as const, params: {} }], wires: [] }
+    s.loadDoc(d)
+    d.parts[0]!.x = 99
+    expect(s.doc.parts[0]!.x).toBe(1)
+    expect(s.canUndo).toBe(false)
+    expect(s.canRedo).toBe(false)
+    expect(s.health).toEqual({})
+  })
+})
+
+describe('edits', () => {
+  it('rotatePart cycles', () => {
+    const r = s.addPart('resistor', 0, 0)
+    const seq: number[] = []
+    for (let i = 0; i < 4; i++) { s.rotatePart(r); seq.push(s.doc.parts[0]!.rotation) }
+    expect(seq).toEqual([90, 180, 270, 0])
+  })
+  it('removePart removes attached wires and health', () => {
+    const { r, l } = twoParts()
+    s.connect(`${r}:a`, `${l}:b`)
+    s.health = { [r]: { overloadedMs: 1, popped: true } }
+    s.removePart(r)
+    expect(s.doc.parts.map((p) => p.id)).toEqual([l])
+    expect(s.doc.wires).toHaveLength(0)
+    expect(s.health[r]).toBeUndefined()
+  })
+  it('toggleSwitch is recorded, setPressed is not', () => {
+    const sw = s.addPart('switch', 0, 0, { closed: false })
+    const bt = s.addPart('button', 50, 0, { closed: false })
+    expect(s.undoStack).toHaveLength(2)
+    s.setPressed(bt, true)
+    expect(s.doc.parts[1]!.params.closed).toBe(true)
+    expect(s.undoStack).toHaveLength(2)
+    s.toggleSwitch(sw)
+    expect(s.undoStack).toHaveLength(3)
+    expect(s.doc.parts[0]!.params.closed).toBe(true)
+    s.undo()
+    expect(s.doc.parts[0]!.params.closed).toBe(false)
+  })
+  it('undo and redo restore buttons as released', () => {
+    const bt = s.addPart('button', 0, 0, { closed: false })
+    s.addPart('lamp', 10, 10)
+    s.setPressed(bt, true)
+    s.undo()
+    expect(s.doc.parts[0]!.params.closed).toBe(false)
+    s.setPressed(bt, true)
+    s.redo()
+    expect(s.doc.parts[0]!.params.closed).toBe(false)
+    // a press held during a recorded edit is not captured in the snapshot
+    s.setPressed(bt, true)
+    s.rotatePart(bt)
+    s.undo()
+    expect(s.doc.parts[0]!.params.closed).toBe(false)
+  })
+  it('undo during an uncommitted drag clears the drag state', () => {
+    const r = s.addPart('resistor', 100, 100)
+    s.movePart(r, 120, 120, false)
+    s.undo()
+    expect(s.dragStart).toBeNull()
+  })
+  it('setParam merges and is recorded', () => {
+    const r = s.addPart('resistor', 0, 0, { ohms: 100 })
+    s.setParam(r, { ohms: 470 })
+    expect(s.doc.parts[0]!.params.ohms).toBe(470)
+    s.undo()
+    expect(s.doc.parts[0]!.params.ohms).toBe(100)
+  })
+  it('repair clears popped without history', () => {
+    const r = s.addPart('led', 0, 0)
+    s.health = { [r]: { overloadedMs: 700, popped: true } }
+    const depth = s.undoStack.length
+    s.repair(r)
+    expect(s.health[r]).toEqual({ overloadedMs: 0, popped: false })
+    expect(s.undoStack).toHaveLength(depth)
+    expect(s.canRedo).toBe(false)
+  })
+  it('netlist getter omits popped', () => {
+    const r = s.addPart('led', 0, 0)
+    s.health = { [r]: { overloadedMs: 0, popped: true } }
+    expect(s.netlist.parts).toHaveLength(0)
+  })
+})
+
+describe('removePart during a drag', () => {
+  it('records the pre-drag snapshot and clears the drag', () => {
+    const id = s.addPart('lamp', 100, 100)
+    s.movePart(id, 300, 300, false)
+    s.removePart(id)
+    expect(s.dragStart).toBeNull()
+    s.undo()
+    expect(s.doc.parts[0]).toMatchObject({ x: 100, y: 100 })
+  })
+})
+
+describe('history after removals', () => {
+  it('records snapshots after a wire was removed (filtered arrays hold proxies)', () => {
+    setActivePinia(createPinia())
+    const s = useWorkbenchStore()
+    const a = s.addPart('battery', 0, 0, { voltage: 3 })
+    const b = s.addPart('lamp', 300, 0)
+    const w = s.connect(`${a}:a`, `${b}:a`)!
+    s.connect(`${a}:b`, `${b}:b`)
+    s.removeWire(w)
+    expect(() => s.connect(`${a}:a`, `${b}:a`)).not.toThrow()
+    s.undo()
+    expect(s.doc.wires).toHaveLength(1)
+  })
+})
