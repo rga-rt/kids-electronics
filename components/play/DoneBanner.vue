@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StarRow from '~/components/celebrate/StarRow.vue'
+import { tapListeners } from '~/lib/tap'
 
 // Challenge met: a small banner docked above the tray. It never blocks the workbench: the kid keeps
 // building, testing and playing around it. × folds it into a pill that still offers the next project.
@@ -13,6 +14,12 @@ const emit = defineEmits<{ next: []; map: []; again: [] }>()
 const { t } = useI18n()
 
 const collapsed = ref(false)
+// Act on the finger lifting, not on Chrome's synthesized click (see lib/tap.ts).
+const onNext = tapListeners(() => emit('next'))
+const onMap = tapListeners(() => emit('map'))
+const onAgain = tapListeners(() => emit('again'))
+const onCollapse = tapListeners(() => { void fold(true) })
+const onExpand = tapListeners(() => { void fold(false) })
 const heading = ref<HTMLElement | null>(null)
 const root = ref<HTMLElement | null>(null)
 
@@ -51,30 +58,30 @@ const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist t
           <h3 id="done-title" ref="heading" tabindex="-1" class="text-center text-xl font-extrabold leading-tight text-lime outline-none">{{ t('play.doneTitle', { name }) }}</h3>
         </div>
         <div class="order-3 flex basis-full items-center justify-center gap-2 @min-[40rem]:order-2 @min-[40rem]:basis-auto">
-          <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" @click="emit('next')">
+          <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" v-on="onNext">
             {{ t('play.next') }}
           </button>
-          <button type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" @click="emit('map')">
+          <button type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" v-on="onMap">
             {{ t('play.map') }}
           </button>
         </div>
         <div class="order-2 flex items-center gap-1 @min-[40rem]:order-3">
-          <button type="button" data-action="again" :aria-label="t('play.again')" :title="t('play.again')" :class="round" class="border-2 border-edge bg-night" @click="emit('again')">
+          <button type="button" data-action="again" :aria-label="t('play.again')" :title="t('play.again')" :class="round" class="border-2 border-edge bg-night" v-on="onAgain">
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
           </button>
-          <button type="button" data-action="collapse" :aria-label="t('play.collapse')" :title="t('play.collapse')" :class="round" class="text-2xl leading-none" @click="fold(true)">×</button>
+          <button type="button" data-action="collapse" :aria-label="t('play.collapse')" :title="t('play.collapse')" :class="round" class="text-2xl leading-none" v-on="onCollapse">×</button>
         </div>
       </template>
       <template v-else>
         <h3 id="done-title" class="sr-only">{{ t('play.doneTitle', { name }) }}</h3>
-        <button type="button" data-action="expand" :aria-label="t('play.expand')" class="flex min-h-12 shrink-0 items-center gap-1 rounded-2xl px-2 transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white" @click="fold(false)">
+        <button type="button" data-action="expand" :aria-label="t('play.expand')" class="flex min-h-12 shrink-0 items-center gap-1 rounded-2xl px-2 transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white" v-on="onExpand">
           <StarRow :stars="stars" :muted="true" :reduced="reduced" small skip />
           <svg viewBox="0 0 24 24" class="size-5 text-mist" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
         </button>
-        <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" @click="emit('next')">
+        <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" v-on="onNext">
           {{ t('play.next') }}
         </button>
-        <button v-else type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" @click="emit('map')">
+        <button v-else type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" v-on="onMap">
           {{ t('play.map') }}
         </button>
       </template>
