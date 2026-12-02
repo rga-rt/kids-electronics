@@ -70,6 +70,8 @@ test('every World 1 route loads offline from the service worker, with its own co
     expect(res?.status(), path).toBeLessThan(400)
     expect(res?.fromServiceWorker(), path).toBe(true)
     await expect(page.locator('#name'), path).toBeVisible()
+    // Let the page finish loading its fonts before navigating away, or the browser aborts them mid-flight.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
   }
   expect(failed).toEqual([])
 })
