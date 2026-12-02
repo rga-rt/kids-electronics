@@ -1,7 +1,8 @@
 // World 1 — "El circuito" (the loop). Spanish is written first, directly in neutral Latin
 // American Spanish; English is written separately. Guided steps and hints are at most 25 words.
-// `{name}` is the kid's name (see content/schema.ts). No numbers or units in the text: only the
-// trays carry voltages and resistor values.
+// `{name}` is the kid's name (see content/schema.ts). No numbers or units in the text (the trays carry
+// voltages and resistor values), except w1-p5's last hints, which name the tray labels "1 kΩ" and "330"
+// so the "k" (a thousand) isn't misread as a small number.
 import type { Project } from './schema'
 import type { TrayItem } from '../lib/circuit/doc'
 
@@ -270,12 +271,12 @@ export const WORLD_1: Project[] = [
           en: '{name}, some shields are stronger than others. A stronger shield lets less current through.',
         },
         {
-          es: 'Entre las piezas hay otra resistencia con un número más grande. Mientras más grande, más frena.',
-          en: 'There’s another resistor in the parts tray with a bigger number. The bigger the number, the more it slows the current.',
+          es: 'Entre las piezas hay otra resistencia: la que dice 1 kΩ. La k quiere decir mil, ¡así que frena mucho más!',
+          en: 'There’s another resistor in the tray: the one that says 1 kΩ. The k means a thousand, so it slows current way more!',
         },
         {
-          es: 'Cambia la resistencia por la del número más grande. ¡El LED va a brillar menos!',
-          en: 'Swap the resistor for the one with the bigger number. The LED will glow dimmer!',
+          es: 'Cambia la resistencia por la que dice 1 kΩ: es mil, mucho más que 330. ¡El LED va a brillar menos!',
+          en: 'Swap the resistor for the one that says 1 kΩ: that’s a thousand, way more than 330. The LED will glow dimmer!',
         },
       ],
     },

@@ -94,7 +94,7 @@
     "close": "Cerrar",
     "firstLight": "¡Lo lograste, {name}!",
     "oops": "¡Uy!",
-    "oopsHint": "Le llegó demasiada corriente y se quemó. Tócala y luego toca Reparar.",
+    "oopsHint": "Le llegó demasiada corriente y se quemó. Toca la pieza y luego «Reparar».",
     "popGoal": "¡Pum! Eso pasa cuando le llega demasiada corriente.",
     "doneTitle": "¡Proyecto completo, {name}!",
     "learned": "Lo que aprendiste",

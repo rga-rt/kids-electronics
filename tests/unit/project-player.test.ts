@@ -17,6 +17,10 @@ function fakeStore(): PlayerStore {
     get netlist() { return toNetlist(s.doc, s.health) },
     loadDoc(d: CircuitDoc) { s.doc = structuredClone(d); s.health = {} },
     repair(id: string) { if (s.health[id]) s.health[id] = { overloadedMs: 0, popped: false } },
+    unwire(id: string) {
+      s.doc.wires = s.doc.wires.filter((w) => !w.from.startsWith(`${id}:`) && !w.to.startsWith(`${id}:`))
+      delete s.health[id]
+    },
   })
   return s as PlayerStore
 }
@@ -106,6 +110,29 @@ describe('useProjectPlayer', () => {
     expect(store.doc.parts).toHaveLength(2)
     expect(store.health.lamp?.popped).toBe(false)
     expect(record).toHaveBeenCalledWith(1, 0)
+  })
+
+  it('w1-p4: the LED popped on purpose enters the challenge unwired and fresh; other popped parts are repaired in place', async () => {
+    const { store, player } = setup(p4, () => true)
+    player.start()
+    store.doc = {
+      parts: [
+        { id: 'bat', kind: 'battery', x: 200, y: 300, rotation: 0, params: { voltage: 9 } },
+        { id: 'led', kind: 'led', x: 600, y: 300, rotation: 0, params: { color: 'red' } },
+        { id: 'lamp', kind: 'lamp', x: 600, y: 500, rotation: 0, params: {} },
+      ],
+      wires: [{ id: 'w1', from: 'bat:a', to: 'led:a' }, { id: 'w2', from: 'led:b', to: 'bat:b' }, { id: 'w3', from: 'bat:a', to: 'lamp:a' }],
+    }
+    store.health = { led: { overloadedMs: 0, popped: true }, lamp: { overloadedMs: 0, popped: true } }
+    for (let i = 0; i < p4.guided.length && player.phase.value === 'guided'; i++) {
+      player.check()
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+    }
+    expect(player.phase.value).toBe('challenge')
+    expect(store.doc.parts.map((p) => p.id)).toEqual(['bat', 'led', 'lamp'])
+    expect(store.doc.wires.map((w) => w.id)).toEqual(['w3'])
+    expect(store.health.led).toBeUndefined()
+    expect(store.health.lamp?.popped).toBe(false)
   })
 
   it('unlocks hint n after 40 s × n in the challenge, and stops once the goal is met', async () => {

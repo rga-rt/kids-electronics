@@ -29,6 +29,8 @@ export interface PlayerStore {
   readonly netlist: Netlist
   loadDoc(doc: CircuitDoc): void
   repair(id: string): void
+  /** Remove a part's wires and its health: a fresh, unwired part. */
+  unwire(id: string): void
 }
 
 export interface PlayerOptions {
@@ -40,6 +42,12 @@ export interface PlayerOptions {
 }
 
 const sameItem = (a: TrayItem, b: TrayItem) => a.kind === b.kind && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {})
+
+/** Does this check (or any check inside an allOf) ask for a popped part? */
+export const hasPop = (c: Check | null | undefined): boolean => !!c && (c.type === 'popped' || (c.type === 'allOf' && c.checks.some(hasPop)))
+/** The part kinds a check asks to pop. */
+const poppedKinds = (c: Check | undefined): string[] =>
+  !c ? [] : c.type === 'popped' ? [c.kind] : c.type === 'allOf' ? c.checks.flatMap(poppedKinds) : []
 
 /** The kind a check is "about" (lights for lit/popped/controls/reversed), for hint highlights. */
 function goalKind(c: Check): string {
@@ -96,9 +104,16 @@ export function createProjectPlayer(opts: PlayerOptions) {
   }
 
   function enterChallenge() {
+    // Keep the circuit; every popped part gets a fresh start. A part the guided build popped on purpose
+    // (w1-p4) is also unwired: repaired in place it would pop again, and the kid rewires it for the challenge.
+    const popGoal = poppedKinds(project.guided[step.value]?.check)
     phase.value = 'challenge'
-    // Keep the circuit; every popped part gets a fresh start.
-    for (const [id, h] of Object.entries(store.health)) if (h.popped) store.repair(id)
+    for (const [id, h] of Object.entries(store.health)) {
+      if (!h.popped) continue
+      const kind = store.doc.parts.find((p) => p.id === id)?.kind
+      if (kind && popGoal.includes(kind)) store.unwire(id)
+      else store.repair(id)
+    }
     stars.value = 1
     record(1, 0)
     for (let n = 1; n <= 3; n++) {

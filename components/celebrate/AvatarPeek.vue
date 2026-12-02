@@ -4,7 +4,7 @@ import AvatarArt from '~/components/avatars/AvatarArt.vue'
 import type { AvatarId, Reaction } from '~/components/avatars/avatars'
 
 // The kid's avatar peeks in from the screen edge with a speech bubble (hint, cheer, "¡Uy!").
-// It slides in (reduced motion: fades) and never blocks the workbench: only the bubble is tappable.
+// It slides in (reduced motion: fades) and never blocks the workbench: only its close button takes taps.
 export interface Peek { kind: 'hint' | 'cheer' | 'oops'; reaction: Reaction; label?: string; text: string }
 defineProps<{ avatar: AvatarId; peek: Peek | null; reduced: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -27,7 +27,7 @@ const { t } = useI18n()
       class="pointer-events-none absolute bottom-24 right-0 z-30 flex max-w-[min(26rem,calc(100%-1rem))] items-end gap-1"
     >
       <div
-        class="pointer-events-auto relative mb-8 rounded-3xl border-2 bg-panel px-4 py-3 pr-12 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)]"
+        class="relative mb-8 rounded-3xl border-2 bg-panel px-4 py-3 pr-12 shadow-[0_10px_30px_-10px_rgba(0,0,0,0.6)]"
         :class="peek.kind === 'oops' ? 'border-magenta' : peek.kind === 'cheer' ? 'border-lime' : 'border-yellow'"
       >
         <p
@@ -41,7 +41,7 @@ const { t } = useI18n()
           type="button"
           data-action="close-peek"
           :aria-label="t('play.close')"
-          class="absolute right-1 top-1 grid size-11 place-items-center rounded-full text-2xl leading-none text-mist focus-visible:outline-3 focus-visible:outline-white"
+          class="pointer-events-auto absolute right-1 top-1 grid size-11 place-items-center rounded-full text-2xl leading-none text-mist focus-visible:outline-3 focus-visible:outline-white"
           @click="emit('close')"
         >×</button>
         <span class="absolute -right-2 bottom-5 size-4 rotate-45 border-r-2 border-t-2 bg-panel" :class="peek.kind === 'oops' ? 'border-magenta' : peek.kind === 'cheer' ? 'border-lime' : 'border-yellow'" />

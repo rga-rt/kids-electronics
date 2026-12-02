@@ -104,6 +104,13 @@ export const useWorkbenchStore = defineStore('workbench', {
     repair(id: string) {
       if (this.health[id]) this.health[id] = { overloadedMs: 0, popped: false }
     },
+    /** A fresh, unwired part: its wires go and its health resets (used when a challenge starts after a pop). */
+    unwire(id: string) {
+      if (!this.doc.parts.some((p) => p.id === id)) return
+      this.record()
+      this.doc.wires = this.doc.wires.filter((w) => partIdOf(w.from) !== id && partIdOf(w.to) !== id)
+      delete this.health[id]
+    },
     undo() {
       const prev = this.undoStack.pop()
       if (!prev) return

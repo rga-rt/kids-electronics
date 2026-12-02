@@ -92,7 +92,7 @@ describe('project player: pops, sound, focus and announcements', () => {
     await (useNuxtApp().$i18n as unknown as { setLocale(l: string): Promise<void> }).setLocale('es')
   })
 
-  it('a pop during the challenge shows the oops pose, "¡Uy!" and the current hint', async () => {
+  it('a pop during the challenge shows the oops pose, "¡Uy!" and the repair guidance, then the current hint', async () => {
     const w = await render()
     const { store, lamp } = await toChallenge(w)
     store.health = { ...store.health, [lamp]: { overloadedMs: 0, popped: true } }
@@ -101,11 +101,19 @@ describe('project player: pops, sound, focus and announcements', () => {
     const peek = w.find('[data-peek="oops"]')
     expect(peek.exists()).toBe(true)
     expect(peek.text()).toContain('¡Uy!')
-    expect(peek.text()).toContain('Sofi, la corriente sale de la pila')
+    expect(peek.text()).toContain('Toca la pieza y luego «Reparar»')
+    expect(peek.text()).not.toContain('la corriente sale de la pila')
     expect(peek.find('[data-reaction="oops"] svg').classes()).toContain('is-oops')
+    await peek.find('[data-action="close-peek"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-peek="oops"]').exists()).toBe(false)
+    expect(w.find('[data-peek="hint"]').text()).toContain('Sofi, la corriente sale de la pila')
+    await w.find('[data-peek="hint"] [data-action="close-peek"]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-peek]').exists()).toBe(false)
   })
 
-  it('w1-p4: popping the LED is the goal, so it gets a cheer and the challenge starts with the LED repaired', async () => {
+  it('w1-p4: popping the LED is the goal, so it gets a cheer and the challenge starts with a fresh, unwired LED', async () => {
     const w = await render(p4)
     const store = useWorkbenchStore()
     await start(w)
@@ -125,7 +133,8 @@ describe('project player: pops, sound, focus and announcements', () => {
     expect(peek.find('[data-reaction="cheer"]').exists()).toBe(true)
     await advance(500)
     expect(phase(w)).toBe('challenge')
-    expect(store.health[led]?.popped).toBe(false)
+    expect(store.health[led]?.popped).toBeFalsy()
+    expect(store.doc.wires.filter((x) => x.from.startsWith(led) || x.to.startsWith(led))).toHaveLength(0)
   })
 
   it('a muted profile: every sound is played muted', async () => {

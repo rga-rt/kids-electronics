@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TopBar from '~/components/TopBar.vue'
 import Workbench from '~/components/workbench/Workbench.vue'
@@ -7,13 +7,13 @@ import AvatarPeek from '~/components/celebrate/AvatarPeek.vue'
 import type { Peek } from '~/components/celebrate/AvatarPeek.vue'
 import PlayerPanel from './PlayerPanel.vue'
 import DonePanel from './DonePanel.vue'
-import { createProjectPlayer } from '~/composables/useProjectPlayer'
+import { createProjectPlayer, hasPop } from '~/composables/useProjectPlayer'
 import type { PlayerEvent } from '~/composables/useProjectPlayer'
 import { useMotion } from '~/composables/useMotion'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
 import { WORLD_1 } from '~/content/world-1'
-import type { Check, Localized, Project } from '~/content/schema'
+import type { Localized, Project } from '~/content/schema'
 import { playSound } from '~/lib/sound'
 
 const props = defineProps<{ project: Project }>()
@@ -33,17 +33,22 @@ const next = computed(() => WORLD_1[WORLD_1.findIndex((p) => p.id === props.proj
 
 // Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated
 // on render, so a language switch updates an open bubble. Cheers fade out on their own; hints wait for a tap.
+// shallowRef: the timeout compares the raw object it was given (a deep ref would hand back a proxy).
 type Msg = { key: string } | { hint: number }
 interface Said { kind: Peek['kind']; reaction: Peek['reaction']; label?: Msg; text: Msg }
-const said = ref<Said | null>(null)
+const said = shallowRef<Said | null>(null)
 const celebrate = ref(0)
 let peekTimer: ReturnType<typeof setTimeout> | null = null
+/** Shown when the current bubble is closed (a challenge pop: repair guidance first, then the hint). */
+let followUp: Said | null = null
 function say(p: Said | null, ms = 0) {
   if (peekTimer) clearTimeout(peekTimer)
   peekTimer = null
+  followUp = null
   said.value = p
   if (p && ms) peekTimer = setTimeout(() => { if (said.value === p) said.value = null }, ms)
 }
+const close = () => say(followUp)
 const hintText = (n: number) => L(props.project.challenge.hints[Math.max(0, n - 1)]!)
 const resolve = (m: Msg) => ('hint' in m ? hintText(m.hint) : t(m.key, { name: name.value }))
 const peek = computed<Peek | null>(() => {
@@ -74,14 +79,14 @@ const player = createProjectPlayer({
 })
 store.loadDoc({ parts: [], wires: [] })
 
-const hasPop = (c: Check | null): boolean => !!c && (c.type === 'popped' || (c.type === 'allOf' && c.checks.some(hasPop)))
 function onPopped() {
   if (hasPop(player.goal.value)) {
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.popGoal' } }, 3500)
     return
   }
-  const text: Msg = player.phase.value === 'challenge' ? { hint: Math.max(1, player.hintsShown.value) } : { key: 'play.oopsHint' }
-  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text })
+  // Repair guidance first; in the challenge the current hint follows once the kid closes it.
+  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text: { key: 'play.oopsHint' } })
+  if (player.phase.value === 'challenge') followUp = hint(player.hintsShown.value)
 }
 
 // Screen readers hear each new step and the challenge goal (hints and cheers are announced by AvatarPeek).
@@ -139,7 +144,7 @@ onBeforeUnmount(() => { if (peekTimer) clearTimeout(peekTimer) })
           @result="player.onResult"
           @part-popped="onPopped"
         />
-        <AvatarPeek :avatar="avatar" :peek="player.phase.value === 'done' ? null : peek" :reduced="reduced" @close="say(null)" />
+        <AvatarPeek :avatar="avatar" :peek="player.phase.value === 'done' ? null : peek" :reduced="reduced" @close="close" />
         <DonePanel
           v-if="player.phase.value === 'done'"
           :name="name"
