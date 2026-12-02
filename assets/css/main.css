@@ -43,6 +43,21 @@
 }
 
 @layer base {
+  /* Tailwind v4 resets buttons to the default cursor: give every clickable thing the hand again.
+     Utilities (cursor-grab on parts and tray items, crosshair on terminals) still win, being a later layer. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  a[href],
+  summary,
+  label[for],
+  select {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled='true'] {
+    cursor: not-allowed;
+  }
+
   html,
   body {
     margin: 0;

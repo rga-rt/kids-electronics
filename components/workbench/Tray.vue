@@ -70,7 +70,7 @@ function onClick(item: TrayItem) {
       :data-tray-item="item.kind"
       :data-highlight="props.highlight.includes(i) ? 'true' : undefined"
       :aria-label="label(item)"
-      class="relative flex touch-none select-none flex-col items-center justify-center rounded-2xl border-2 bg-night text-xs font-bold focus-visible:outline-3 focus-visible:outline-white"
+      class="relative flex cursor-grab touch-none select-none flex-col items-center justify-center rounded-2xl border-2 bg-night text-xs font-bold focus-visible:outline-3 focus-visible:outline-white active:cursor-grabbing"
       :class="[border[item.kind], compact ? 'min-h-12 min-w-12 px-0.5' : 'min-h-14 min-w-14 px-2 py-1']"
       @pointerdown="onDown($event, item)"
       @pointermove="onMove"
