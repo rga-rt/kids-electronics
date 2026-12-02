@@ -18,7 +18,7 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       es: 'Empuja la corriente por el polo + y la recibe de vuelta por el polo −, si el camino está cerrado.',
       en: 'It pushes current out of the + end and takes it back at the − end, as long as the path is a closed loop.',
     },
-    try: { es: 'Prueba: cambia a una pila más fuerte. ¿Brilla más el foco?', en: 'Try: swap in a stronger battery. Does the lamp glow brighter?' },
+    try: { es: 'Prueba: toca el botón del voltaje para una pila más fuerte. ¿Brilla más el foco?', en: 'Try: tap the voltage button for a stronger battery. Does the lamp glow brighter?' },
     unitsNote: {
       es: 'El voltaje se mide en voltios (V). Una pila de 3 V empuja la corriente con menos fuerza que una de 9 V.',
       en: 'Voltage is measured in volts (V). A 3 V battery pushes current less hard than a 9 V one.',
@@ -53,7 +53,7 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       es: 'Mientras más grande es su número, menos corriente deja pasar.',
       en: 'The bigger its number, the less current it lets through.',
     },
-    try: { es: 'Prueba: pon una resistencia más grande junto al LED. ¿Brilla menos?', en: 'Try: use a bigger resistor next to the LED. Is it dimmer?' },
+    try: { es: 'Prueba: toca el botón del valor para una resistencia más grande. ¿Brilla menos el LED?', en: 'Try: tap the value button for a bigger resistor. Is the LED dimmer?' },
     unitsNote: {
       es: 'Se mide en ohmios (Ω). Una resistencia de 330 Ω deja pasar más corriente que una de 1000 Ω.',
       en: 'It is measured in ohms (Ω). A 330 Ω resistor lets more current through than a 1000 Ω one.',

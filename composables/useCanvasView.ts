@@ -72,6 +72,8 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
   // Touch targets: at least `px` physical px in canvas units at the current fit scale and zoom.
   const unitsFor = (px: number, min: number) => Math.max(min, px / (scale.value * zoom.value))
   const hitR = computed(() => unitsFor(22, 24))
+  // Drawn size of the selection buttons: 32 px across on screen (always inside the 44 px hit target).
+  const visR = computed(() => 16 / (scale.value * zoom.value))
   const snapR = computed(() => unitsFor(22, 28))
 
   const transform = computed(() => `translate(${pan.value.x} ${pan.value.y}) scale(${zoom.value})`)
@@ -107,5 +109,5 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
     pan.value = { x: c.x - zoom.value * (minX + maxX) / 2, y: c.y - zoom.value * (minY + maxY) / 2 }
   }
 
-  return { pan, zoom, scale, refreshScale, hitR, snapR, transform, clientToView, toCanvas, anchorTo, setZoomAt, box, viewBox, centre, measure, fitContent }
+  return { pan, zoom, scale, refreshScale, hitR, visR, snapR, transform, clientToView, toCanvas, anchorTo, setZoomAt, box, viewBox, centre, measure, fitContent }
 }
