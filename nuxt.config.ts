@@ -43,7 +43,7 @@ export default defineNuxtConfig({
     client: { installPrompt: false },
     devOptions: { enabled: false },
   },
-  // Visit counting (GA4, cookieless, page views only — lib/analytics.ts). Off unless NUXT_PUBLIC_GA_ID is set at build time.
+  // Visit counting (GA4, page views only, no ad signals — lib/analytics.ts). Off unless NUXT_PUBLIC_GA_ID is set at build time.
   runtimeConfig: { public: { gaId: '' } },
   app: { head: { title: 'Chispa', htmlAttrs: { lang: 'es-419' }, link: [{ rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' }], meta: [{ name: 'theme-color', content: '#17164A' }] } },
   // Static hosts: every project deep link is a real HTML file (others fall back via public/_redirects).

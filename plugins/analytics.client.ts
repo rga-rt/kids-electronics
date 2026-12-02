@@ -1,7 +1,7 @@
 import { defineNuxtPlugin, useRouter, useRuntimeConfig } from '#imports'
 import { createAnalytics } from '~/lib/analytics'
 
-// Visit counts only, cookieless (see lib/analytics.ts). Enabled by setting NUXT_PUBLIC_GA_ID at build time.
+// Page-view counts only, no ad signals (see lib/analytics.ts). Enabled by setting NUXT_PUBLIC_GA_ID at build time.
 export default defineNuxtPlugin(() => {
   const router = useRouter()
   const { gaId } = useRuntimeConfig().public as { gaId?: string }

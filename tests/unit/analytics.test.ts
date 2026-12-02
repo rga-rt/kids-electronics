@@ -38,7 +38,7 @@ describe('createAnalytics', () => {
     }
   })
 
-  it('denies every storage consent before config, so GA sets no cookies', () => {
+  it('grants only analytics storage before config; every ad signal stays denied', () => {
     const { a, calls, loadScript } = setup()
     a.start()
     expect(loadScript).toHaveBeenCalledWith('https://www.googletagmanager.com/gtag/js?id=G-ABC123XYZ')
@@ -47,7 +47,7 @@ describe('createAnalytics', () => {
     expect(consent).toBeGreaterThanOrEqual(0)
     expect(consent).toBeLessThan(config)
     expect(calls[consent]).toEqual(['consent', 'default', {
-      analytics_storage: 'denied',
+      analytics_storage: 'granted',
       ad_storage: 'denied',
       ad_user_data: 'denied',
       ad_personalization: 'denied',
@@ -55,7 +55,7 @@ describe('createAnalytics', () => {
     expect(calls[config]![2]).toMatchObject({ send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false })
   })
 
-  it('never grants consent later', () => {
+  it('never changes consent later', () => {
     const { a, calls } = setup()
     a.start()
     a.pageView('/mapa')

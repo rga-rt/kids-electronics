@@ -8,7 +8,7 @@
 ![PWA: offline](https://img.shields.io/badge/PWA-works_offline-5A0FC8?logo=pwa&logoColor=white)
 ![Languages: es · en](https://img.shields.io/badge/idiomas-español_·_English-FFE14D)
 ![Ages 8–14](https://img.shields.io/badge/ages-8–14-FF4FD8)
-![Privacy: no personal data leaves the device](https://img.shields.io/badge/privacy-no_personal_data_leaves_the_device-B6FF3B)
+![Privacy: profiles stay on the device](https://img.shields.io/badge/privacy-profiles_stay_on_the_device-B6FF3B)
 
 **Chispa** is a free web app where kids aged 8–14 learn electronics by building circuits on a virtual workbench. They drag parts onto the canvas, wire them up, and the circuit **behaves like a real one**: lamps and LEDs glow with the current, switches and buttons control them, and parts "pop" (safely!) when misused.
 
@@ -86,7 +86,7 @@ Any static host works. On **Netlify**:
 
 Profiles, progress and circuits stay on the device. There are no accounts and no backend.
 
-Optional visit counting uses **Google Analytics 4 in cookieless mode**: Consent Mode is fixed to *denied* (no cookies, no persistent ID), and only page views (route path + a fixed title) are sent — never names, ages, avatars or progress. It is **off by default**; enable it by setting `NUXT_PUBLIC_GA_ID=G-XXXXXXXXXX` at build time. It never loads in dev or while offline.
+Optional visit counting uses **Google Analytics 4, page views only**: GA's first-party analytics cookie (`_ga`) is allowed so visits show up in reports, while every advertising signal (ad storage, ad user data, ad personalization, Google signals) is denied. Only the route path and a fixed title are sent — never names, ages, avatars or progress. It is **off by default**; enable it by setting `NUXT_PUBLIC_GA_ID=G-XXXXXXXXXX` at build time. It never loads in dev or while offline.
 
 ## Roadmap
 
