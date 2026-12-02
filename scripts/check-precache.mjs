@@ -8,7 +8,7 @@ const problems = []
 const need = [[/\.woff2$/, 'woff2 fonts'], [/\.woff$/, 'woff fonts'], [/worker-.*\.js$/, 'engine worker chunk'], [/icons\/icon-192\.png/, '192 icon'], [/icons\/icon-512\.png/, '512 icon'], [/icons\/icon-maskable-512\.png/, 'maskable icon'], [/^\/$|^index\.html$/, 'index.html (/)'], [/\.css$/, 'css'], [/manifest\.webmanifest$/, 'manifest']]
 for (const [re, label] of need) if (!has(re)) problems.push(`precache missing ${label}`)
 // Minified workbox: the navigation fallback is `registerRoute(new NavigationRoute(createHandlerBoundToURL('/')))`.
-if (!/new \w+\(\w+\(`\/`\)\)/.test(sw)) problems.push('no navigation fallback to / found')
+if (!/new \w+\(\w+\(`\/`\)/.test(sw)) problems.push('no navigation fallback to / found')
 // Every emitted _nuxt asset must be precached.
 for (const f of readdirSync(`${dir}/_nuxt`)) if (!urls.includes(`_nuxt/${f}`) && !f.startsWith('builds')) problems.push(`not precached: _nuxt/${f}`)
 if (existsSync(`${dir}/dev`) || urls.some(u => u.startsWith('dev/'))) problems.push('dev/ route shipped')

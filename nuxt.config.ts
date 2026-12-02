@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
+import { WORLD_1 } from './content/world-1'
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
@@ -6,7 +7,6 @@ export default defineNuxtConfig({
   devtools: { enabled: false },
   // e2e builds (scripts/build-e2e.mjs) use separate build/output dirs so they never clash with `nuxt dev` or each other.
   ...(process.env.CHISPA_BUILD_DIR ? { buildDir: process.env.CHISPA_BUILD_DIR } : {}),
-  ...(process.env.CHISPA_OUT_DIR ? { nitro: { output: { dir: process.env.CHISPA_OUT_DIR } } } : {}),
   // No Nuxt auto-imports: every file imports what it uses (see tests/unit/no-auto-imports.test.ts).
   imports: { autoImport: false },
   components: { dirs: [] },
@@ -34,6 +34,7 @@ export default defineNuxtConfig({
     generateSW: {
       globPatterns: ['**/*.{js,css,html,woff,woff2,svg,png,ico,json,webmanifest}'],
       navigateFallback: '/',
+      navigateFallbackDenylist: [/^\/_nuxt\//, /manifest\.webmanifest$/],
       globIgnores: ['manifest.webmanifest'],
       cleanupOutdatedCaches: true,
       maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -42,6 +43,11 @@ export default defineNuxtConfig({
     devOptions: { enabled: false },
   },
   app: { head: { link: [{ rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' }], meta: [{ name: 'theme-color', content: '#17164A' }] } },
+  // Static hosts: every project deep link is a real HTML file (others fall back via public/_redirects).
+  nitro: {
+    prerender: { routes: WORLD_1.map(p => `/proyecto/${p.id}`) },
+    ...(process.env.CHISPA_OUT_DIR ? { output: { dir: process.env.CHISPA_OUT_DIR } } : {}),
+  },
   css: [
     '@fontsource/baloo-2/500.css',
     '@fontsource/baloo-2/700.css',

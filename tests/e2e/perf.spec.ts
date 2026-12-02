@@ -24,7 +24,6 @@ test('toggling a switch in a 50-part circuit relights the lamp in under 64 ms at
       const r = sw.getBoundingClientRect()
       const at = { ...opts, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }
       sw.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }))
-      window.dispatchEvent(new PointerEvent('pointerup', at))
       sw.dispatchEvent(new PointerEvent('pointerup', at))
       out.push((await changed) - t0)
       await new Promise(r2 => setTimeout(r2, 100))

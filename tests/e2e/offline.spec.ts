@@ -1,7 +1,21 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { dropFromTray, partId, terminal, touchDrag } from './helpers'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
+
+// Real signal: the SW controls the page and its precache holds every entry listed in sw.js.
+async function waitForPrecache(page: Page) {
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload()
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
+  await expect.poll(() => page.evaluate(async () => {
+    const manifest = [...(await (await fetch('/sw.js', { cache: 'no-store' })).text()).matchAll(/url:[`"']([^`"']+)[`"']/g)].length
+    const names = (await caches.keys()).filter(n => n.includes('precache'))
+    let cached = 0
+    for (const n of names) cached += (await (await caches.open(n)).keys()).length
+    return manifest > 0 && cached >= manifest
+  }), { timeout: 30_000 }).toBe(true)
+}
 
 test('after one online load the PWA works fully offline: onboarding, build, lamp lights, no failed requests, no third parties', async ({ page, context, baseURL }) => {
   const origin = new URL(baseURL!).origin
@@ -10,18 +24,14 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   page.on('request', r => { if (/^https?:/.test(r.url())) hosts.add(new URL(r.url()).origin) })
 
   await page.goto('/')
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  // Controlled by the SW only after a navigation following activation.
-  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload()
-  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true)
-  // Let the SW finish precaching before cutting the network.
-  await page.waitForTimeout(1500)
+  await waitForPrecache(page)
 
   await context.setOffline(true)
   page.on('requestfailed', r => failed.push(`FAILED ${r.url()} ${r.failure()?.errorText}`))
   page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`) })
 
-  await page.reload()
+  const reloaded = await page.reload()
+  expect(reloaded?.fromServiceWorker()).toBe(true)
   await expect(page).toHaveURL(/\/bienvenida$/)
   await page.locator('#name').fill('Sofi')
   await page.getByTestId('next').tap()
@@ -47,15 +57,31 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   expect([...hosts]).toEqual([origin])
 })
 
-test('every World 1 route loads offline', async ({ page, context }) => {
+test('every World 1 route loads offline from the service worker, with its own content and no failed requests', async ({ page, context }) => {
   await page.goto('/')
-  await page.evaluate(() => navigator.serviceWorker.ready)
-  if (!(await page.evaluate(() => !!navigator.serviceWorker.controller))) await page.reload()
-  await page.waitForTimeout(1500)
+  await waitForPrecache(page)
   await context.setOffline(true)
+  const failed: string[] = []
+  page.on('requestfailed', r => failed.push(`FAILED ${r.url()}`))
+  page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`) })
+  // No profile yet, so /mapa and /proyecto/* redirect to onboarding; the welcome form proves the shell + routing ran offline.
   for (const path of ['/', '/bienvenida', '/mapa', '/proyecto/w1-p1', '/proyecto/w1-p2', '/proyecto/w1-p3', '/proyecto/w1-p4', '/proyecto/w1-p5']) {
     const res = await page.goto(path)
     expect(res?.status(), path).toBeLessThan(400)
-    await expect(page.locator('#__nuxt')).not.toBeEmpty()
+    expect(res?.fromServiceWorker(), path).toBe(true)
+    await expect(page.locator('#name'), path).toBeVisible()
+  }
+  expect(failed).toEqual([])
+})
+
+// First visit, online, no service worker yet: a static host must serve every deep link itself.
+test.describe('first online visit without a service worker', () => {
+  test.use({ serviceWorkers: 'block' })
+  for (const path of ['/mapa', '/proyecto/w1-p1', '/proyecto/w1-p5']) {
+    test(`direct load of ${path} is 200 and renders the app`, async ({ page }) => {
+      const res = await page.goto(path)
+      expect(res?.status()).toBe(200)
+      await expect(page.locator('#name')).toBeVisible()
+    })
   }
 })

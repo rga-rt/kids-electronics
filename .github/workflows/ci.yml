@@ -38,6 +38,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium
+      # Builds .output/e2e-prod and .output/e2e-dev itself (scripts/serve-e2e.mjs).
       - run: npx playwright test
-      - run: npm run generate && npm run check:precache
+      - run: node scripts/check-precache.mjs .output/e2e-prod/public
