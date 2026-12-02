@@ -49,11 +49,11 @@ async function confirmRemove() {
 
 <template>
   <main v-if="ready" class="relative mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center px-4 py-6">
-    <div class="absolute right-3 top-3"><LanguageSwitch /></div>
+    <div class="fixed right-3 top-3 z-10"><LanguageSwitch /></div>
     <h2 class="text-center text-3xl font-extrabold md:text-4xl">{{ t('picker.title') }}</h2>
 
-    <ul class="mt-5 grid w-full grid-cols-2 gap-4 sm:grid-cols-3">
-      <li v-for="p in profiles.profiles" :key="p.id" class="relative">
+    <ul class="mt-5 flex w-full flex-wrap justify-center gap-4">
+      <li v-for="p in profiles.profiles" :key="p.id" class="relative w-36 sm:w-40">
         <button
           type="button"
           :aria-label="t('picker.play', { name: p.name })"
@@ -79,7 +79,7 @@ async function confirmRemove() {
           @click="removing = p"
         >×</button>
       </li>
-      <li>
+      <li class="w-36 sm:w-40">
         <button
           type="button"
           data-testid="new-player"
