@@ -104,6 +104,8 @@
     "map": "Volver al mapa",
     "again": "Jugar otra vez",
     "freePlay": "¡Ahora tienes todas las piezas! Sigue armando y probando.",
+    "nudgeSwitch": "Prueba tu interruptor: ¿se prenden y se apagan los focos?",
+    "nudgeButton": "Prueba tu botón: mantenlo presionado y luego suéltalo.",
     "collapse": "Ocultar",
     "expand": "Ver mi reto logrado"
   },

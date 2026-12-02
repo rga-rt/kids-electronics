@@ -147,8 +147,8 @@ export const WORLD_1: Project[] = [
       },
       {
         text: {
-          es: 'Une con cables la pila, el botón y el foco, de ida y vuelta. Mantén apretado el botón: ¡se prende!',
-          en: 'Wire the battery, button and lamp into a loop. Hold the button down: it lights up!',
+          es: 'Une con cables la pila, el botón y el foco, de ida y vuelta. Mantén apretado el botón y luego suéltalo. ¿Qué pasa?',
+          en: 'Wire the battery, button and lamp into a loop. Hold the button down, then let go. What happens?',
         },
         check: { type: 'controls', control: 'button', kind: 'lamp' },
         highlight: 'button',

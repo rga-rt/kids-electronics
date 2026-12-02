@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope, nextTick, reactive } from 'vue'
-import { createProjectPlayer, HOLD_MS, HINT_MS, type PlayerStore } from '../../composables/useProjectPlayer'
+import { createProjectPlayer, HOLD_MS, HINT_MS, NUDGE_MS, type PlayerStore } from '../../composables/useProjectPlayer'
 import { WORLD_1 } from '../../content/world-1'
 import { FREE_PLAY_TRAY } from '../../content/parts'
 import { toNetlist } from '../../lib/circuit/doc'
@@ -9,6 +9,7 @@ import type { CircuitDoc } from '../../lib/circuit/doc'
 import type { Check } from '../../content/schema'
 
 const p1 = WORLD_1.find((p) => p.id === 'w1-p1')!
+const p2 = WORLD_1.find((p) => p.id === 'w1-p2')!
 const p4 = WORLD_1.find((p) => p.id === 'w1-p4')!
 
 function fakeStore(): PlayerStore {
@@ -41,7 +42,7 @@ function setup(project = p1, evaluate?: (c: Check, d: CircuitDoc, h: PlayerStore
   const scope = effectScope()
   const player = scope.run(() => createProjectPlayer({
     project, store, record, evaluate,
-    onEvent: (e) => events.push(e.type),
+    onEvent: (e) => events.push(e.type === 'nudge' ? `nudge:${e.control}` : e.type),
   }))!
   return { store, record, events, player, scope }
 }
@@ -245,5 +246,87 @@ describe('useProjectPlayer', () => {
     const calls = record.mock.calls.length
     for (let i = 0; i < 5; i++) { player.check(); await vi.advanceTimersByTimeAsync(HOLD_MS) }
     expect(record.mock.calls.length).toBe(calls)
+  })
+})
+
+describe('useProjectPlayer: the kid tests switches and buttons', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  /** p2 guided build: battery → switch → lamp → battery, switch as given. */
+  const switchLoop = (closed: boolean): CircuitDoc => ({
+    parts: [
+      { id: 'bat', kind: 'battery', x: 200, y: 300, rotation: 0, params: { voltage: 3 } },
+      { id: 'sw', kind: 'switch', x: 400, y: 300, rotation: 0, params: { closed } },
+      { id: 'lamp', kind: 'lamp', x: 600, y: 300, rotation: 0, params: {} },
+    ],
+    wires: [{ id: 'w1', from: 'bat:a', to: 'sw:a' }, { id: 'w2', from: 'sw:b', to: 'lamp:a' }, { id: 'w3', from: 'lamp:b', to: 'bat:b' }],
+  })
+  /** Put the doc on the store and feed the player the real solve result, like the workbench does. */
+  function show(s: ReturnType<typeof setup>, doc: CircuitDoc) {
+    s.store.doc = structuredClone(doc)
+    s.player.onResult(solve(s.store.netlist))
+  }
+  async function toLastStep(s: ReturnType<typeof setup>) {
+    s.player.start()
+    show(s, { parts: switchLoop(false).parts, wires: [] })
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 3)
+    expect(s.player.step.value).toBe(2)
+  }
+
+  it('a wired switch the kid never touched does not complete the step', async () => {
+    const s = setup(p2)
+    await toLastStep(s)
+    show(s, switchLoop(false))
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+    expect(s.player.step.value).toBe(2)
+    expect(s.player.phase.value).toBe('guided')
+  })
+
+  it('completes once the kid has seen the lamp on and off, then the 500 ms hold applies', async () => {
+    const s = setup(p2)
+    await toLastStep(s)
+    show(s, switchLoop(false))
+    show(s, switchLoop(true))
+    await vi.advanceTimersByTimeAsync(HOLD_MS - 1)
+    expect(s.player.phase.value).toBe('guided')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(s.player.phase.value).toBe('challenge')
+  })
+
+  it('forgets what it saw when the circuit breaks', async () => {
+    const s = setup(p2)
+    await toLastStep(s)
+    show(s, switchLoop(true))
+    show(s, { ...switchLoop(false), wires: switchLoop(false).wires.slice(1) }) // broken: lamp off, but not a valid circuit
+    show(s, switchLoop(false))
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 2)
+    expect(s.player.phase.value).toBe('guided')
+    show(s, switchLoop(true))
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(s.player.phase.value).toBe('challenge')
+  })
+
+  it('nudges once per goal (not a hint) when the circuit is right but untested', async () => {
+    const s = setup(p2)
+    await toLastStep(s)
+    show(s, switchLoop(false))
+    await vi.advanceTimersByTimeAsync(NUDGE_MS - 1)
+    expect(s.events).not.toContain('nudge:switch')
+    await vi.advanceTimersByTimeAsync(1)
+    expect(s.events.filter((e) => e === 'nudge:switch')).toHaveLength(1)
+    show(s, switchLoop(false))
+    await vi.advanceTimersByTimeAsync(NUDGE_MS * 2)
+    expect(s.events.filter((e) => e === 'nudge:switch')).toHaveLength(1)
+    expect(s.player.hintsShown.value).toBe(0)
+  })
+
+  it('no nudge when the kid tests it straight away', async () => {
+    const s = setup(p2)
+    await toLastStep(s)
+    show(s, switchLoop(false))
+    show(s, switchLoop(true))
+    await vi.advanceTimersByTimeAsync(NUDGE_MS * 2)
+    expect(s.events.some((e) => e.startsWith('nudge'))).toBe(false)
   })
 })

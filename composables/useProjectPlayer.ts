@@ -3,6 +3,7 @@
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import { evaluate as defaultEvaluate } from '../lib/checks'
+import { UNTESTED, controlsIn, litCount, observe, tested } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
 import { derive } from '../engine/derive'
 import type { Check, Project } from '../content/schema'
@@ -18,11 +19,15 @@ export type PlayerEvent =
   | { type: 'hint'; n: number }
   | { type: 'done'; stars: Stars }
   | { type: 'firstLight' }
+  /** The switch/button circuit is right but the kid hasn't tried it both ways yet (not a hint). */
+  | { type: 'nudge'; control: 'switch' | 'button' }
 
 /** A goal counts as met once it has stayed true this long without a break. */
 export const HOLD_MS = 500
 /** Hint n unlocks after HINT_MS × n in the challenge without the goal met. */
 export const HINT_MS = 40_000
+/** A right-but-untested switch/button circuit gets one nudge after this long (after the first-light cheer). */
+export const NUDGE_MS = 4_000
 const EMPTY: CircuitDoc = { parts: [], wires: [] }
 
 export interface PlayerStore {
@@ -66,6 +71,11 @@ export function createProjectPlayer(opts: PlayerOptions) {
   let hold: ReturnType<typeof setTimeout> | null = null
   let hintTimers: Array<ReturnType<typeof setTimeout>> = []
   let sawLight = false
+  // Switch/button goals: what the kid has seen on the real circuit, and the once-per-goal nudge.
+  let lastResult: SolveResult | null = null
+  let seen = UNTESTED
+  let nudged = false
+  let nudge: ReturnType<typeof setTimeout> | null = null
 
   const goal = computed<Check | null>(() => {
     if (phase.value === 'guided') return project.guided[step.value]?.check ?? null
@@ -97,12 +107,41 @@ export function createProjectPlayer(opts: PlayerOptions) {
     for (const h of hintTimers) clearTimeout(h)
     hintTimers = []
   }
+  function clearNudge() {
+    if (nudge) clearTimeout(nudge)
+    nudge = null
+  }
+  /** A new goal: nothing seen yet, and it may nudge once. */
+  function newGoal() {
+    seen = UNTESTED
+    nudged = false
+    clearNudge()
+  }
 
-  /** Re-evaluate the current goal; start (or keep) the hold timer while true, drop it when false. */
+  /**
+   * Re-evaluate the current goal; start (or keep) the hold timer while true, drop it when false.
+   * A switch/button goal also needs the kid to have seen the lights on and off with the real circuit.
+   */
   function check() {
     const g = goal.value
     if (!g) return clearHold()
-    if (!check$(g, store.doc, store.health)) return clearHold()
+    const ok = check$(g, store.doc, store.health)
+    const ctl = controlsIn(g)
+    if (ctl) {
+      seen = observe(seen, ok, litCount(store.netlist, lastResult, ctl.kind), ctl.count ?? 1)
+      if (ok && !tested(seen)) {
+        if (!nudged && !nudge) {
+          nudge = setTimeout(() => {
+            nudge = null
+            nudged = true
+            onEvent?.({ type: 'nudge', control: ctl.control })
+          }, NUDGE_MS)
+        }
+        return clearHold()
+      }
+      clearNudge()
+    }
+    if (!ok) return clearHold()
     if (!hold) hold = setTimeout(met, HOLD_MS)
   }
 
@@ -130,6 +169,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
 
   function met() {
     hold = null
+    newGoal()
     if (phase.value === 'guided') {
       if (step.value + 1 < project.guided.length) {
         step.value++
@@ -147,6 +187,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
 
   /** Feed every new simulation result: fires firstLight and re-checks the goal. */
   function onResult(result: SolveResult | null) {
+    lastResult = result
     if (!sawLight && result?.ok && phase.value !== 'intro') {
       const lit = store.netlist.parts.some((p) => {
         const r = result.parts[p.id]
@@ -163,6 +204,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
   function reset() {
     clearHold()
     clearHints()
+    newGoal()
+    lastResult = null
     store.loadDoc(EMPTY)
     step.value = 0
     hintsShown.value = 0
@@ -177,6 +220,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
   function dispose() {
     clearHold()
     clearHints()
+    clearNudge()
   }
 
   // Popped goals change with health, not with the solve result.

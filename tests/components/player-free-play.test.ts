@@ -9,6 +9,7 @@ import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
 import { WORLD_1 } from '~/content/world-1'
 import { FREE_PLAY_TRAY } from '~/content/parts'
+import { NUDGE_MS } from '~/composables/useProjectPlayer'
 import { solve } from '~/engine/solve'
 import type { Project } from '~/content/schema'
 
@@ -28,6 +29,7 @@ vi.mock('~/composables/useSimulation', async () => {
 })
 
 const p1 = WORLD_1.find((p) => p.id === 'w1-p1')!
+const p2 = WORLD_1.find((p) => p.id === 'w1-p2')!
 const mounted: Array<{ unmount(): void }> = []
 type W = Awaited<ReturnType<typeof render>>
 
@@ -68,6 +70,18 @@ async function p1ToDone(w: W) {
   return { store, bat, lamp, lamp2 }
 }
 
+/** w1-p2: battery → switch → lamp(s) → battery; the switch starts open. */
+async function p2Loop(store: ReturnType<typeof useWorkbenchStore>, lamps: number) {
+  const bat = store.addPart('battery', 200, 300, { voltage: 3 })
+  const sw = store.addPart('switch', 400, 300, { closed: false })
+  const ls = Array.from({ length: lamps }, (_, i) => store.addPart('lamp', 600, 300 + 200 * i))
+  store.connect(`${bat}:a`, `${sw}:a`)
+  let prev: `${string}:b` = `${sw}:b`
+  for (const l of ls) { store.connect(prev, `${l}:a`); prev = `${l}:b` }
+  store.connect(prev, `${bat}:b`)
+  await flushPromises()
+  return { bat, sw, ls }
+}
 async function toggle(store: ReturnType<typeof useWorkbenchStore>, id: string) {
   store.toggleSwitch(id)
   await flushPromises()
@@ -172,5 +186,35 @@ describe('project player: keep playing after the challenge', () => {
       expect(w.findAll('.bounce')).toHaveLength(0)
     }
     expect(w.find('[data-done]').exists()).toBe(true)
+  })
+
+  it('w1-p2: the switch challenge waits until the kid toggles it both ways, with one gentle nudge', async () => {
+    const w = await render(p2)
+    const store = useWorkbenchStore()
+    await start(w)
+    // Guided: build the one-lamp loop, then test the switch.
+    const { sw } = await p2Loop(store, 1)
+    await advance(1000)
+    expect(phase(w)).toBe('guided')
+    expect(w.find('[data-phase]').attributes('data-step')).toBe('2')
+    await toggle(store, sw)
+    await toggle(store, sw)
+    await advance(500)
+    expect(phase(w)).toBe('challenge')
+    // Challenge: a fresh two-lamp loop with the switch open. Not done until tested.
+    store.loadDoc({ parts: [], wires: [] })
+    const c = await p2Loop(store, 2)
+    await advance(NUDGE_MS + 500)
+    expect(phase(w)).toBe('challenge')
+    const nudge = w.find('[data-peek="hint"]')
+    expect(nudge.text()).toContain('Prueba tu interruptor: ¿se prenden y se apagan los focos?')
+    expect(nudge.text()).not.toContain('Pista')
+    await toggle(store, c.sw)
+    await advance(200)
+    expect(phase(w)).toBe('challenge')
+    await advance(300)
+    expect(phase(w)).toBe('done')
+    const profiles = useProfilesStore()
+    await vi.waitFor(() => expect(profiles.progress?.projects['w1-p2']?.stars).toBe(3))
   })
 })
