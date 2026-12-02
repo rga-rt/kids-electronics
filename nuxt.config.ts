@@ -48,6 +48,9 @@ export default defineNuxtConfig({
   app: { head: { title: 'Chispa', htmlAttrs: { lang: 'es-419' }, link: [{ rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' }], meta: [{ name: 'theme-color', content: '#17164A' }] } },
   // Static hosts: every project deep link is a real HTML file (others fall back via public/_redirects).
   nitro: {
+    // Always the plain static preset, also on Netlify: the netlify-static preset writes to dist/ and the PWA module then
+    // misses the crawled HTML (/, /bienvenida, /mapa) in the precache, which crashes the service worker on install.
+    preset: 'static',
     prerender: { routes: WORLD_1.map(p => `/proyecto/${p.id}`) },
     ...(process.env.CHISPA_OUT_DIR ? { output: { dir: process.env.CHISPA_OUT_DIR } } : {}),
   },
