@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TopBar from '~/components/TopBar.vue'
 import Workbench from '~/components/workbench/Workbench.vue'
 import AvatarPeek from '~/components/celebrate/AvatarPeek.vue'
+import SparkBurst from '~/components/celebrate/SparkBurst.vue'
 import type { Peek } from '~/components/celebrate/AvatarPeek.vue'
 import PlayerPanel from './PlayerPanel.vue'
-import DonePanel from './DonePanel.vue'
+import DoneBanner from './DoneBanner.vue'
 import { createProjectPlayer, hasPop } from '~/composables/useProjectPlayer'
 import type { PlayerEvent } from '~/composables/useProjectPlayer'
 import { useMotion } from '~/composables/useMotion'
@@ -38,7 +39,11 @@ type Msg = { key: string } | { hint: number }
 interface Said { kind: Peek['kind']; reaction: Peek['reaction']; label?: Msg; text: Msg }
 const said = shallowRef<Said | null>(null)
 const celebrate = ref(0)
+/** The challenge-met burst over the canvas: brief, and it never takes a tap. */
+const CELEBRATION_MS = 1200
+const party = ref(false)
 let peekTimer: ReturnType<typeof setTimeout> | null = null
+let partyTimer: ReturnType<typeof setTimeout> | null = null
 /** Shown when the current bubble is closed (a challenge pop: repair guidance first, then the hint). */
 let followUp: Said | null = null
 function say(p: Said | null, ms = 0) {
@@ -56,6 +61,14 @@ const peek = computed<Peek | null>(() => {
   return s ? { kind: s.kind, reaction: s.reaction, label: s.label && resolve(s.label), text: resolve(s.text) } : null
 })
 const hint = (n: number): Said => ({ kind: 'hint', reaction: 'curious', label: { key: 'play.hint' }, text: { hint: Math.max(1, n) } })
+/** "Try your switch/button": not a hint (no label, no star cost). It goes when the goal moves on. */
+let nudgeSaid: Said | null = null
+function sayNudge(control: 'switch' | 'button') {
+  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: control === 'switch' ? 'play.nudgeSwitch' : 'play.nudgeButton' } }
+  if (said.value?.kind === 'oops') followUp = nudgeSaid
+  else say(nudgeSaid)
+}
+const dropNudge = () => { if (nudgeSaid && said.value === nudgeSaid) say(null) }
 
 function onEvent(e: PlayerEvent) {
   if (e.type === 'firstLight') {
@@ -63,13 +76,29 @@ function onEvent(e: PlayerEvent) {
     playSound('cheer', muted.value)
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
-  else if (e.type === 'step') playSound('ding', muted.value)
-  else if (e.type === 'done') {
+  else if (e.type === 'nudge') sayNudge(e.control)
+  else if (e.type === 'step' || e.type === 'challenge') {
+    dropNudge()
+    if (e.type === 'step') playSound('ding', muted.value)
+  } else if (e.type === 'done') {
     say(null)
     emit('completed')
     playSound('cheer', muted.value)
+    party.value = true
+    if (partyTimer) clearTimeout(partyTimer)
+    partyTimer = setTimeout(() => { party.value = false }, CELEBRATION_MS)
   }
 }
+
+// Is a finger (or the mouse) down right now? The banner must not grab focus mid-gesture.
+const pointersDown = ref(0)
+const onDown = () => { pointersDown.value++ }
+const onUp = () => { pointersDown.value = Math.max(0, pointersDown.value - 1) }
+onMounted(() => {
+  window.addEventListener('pointerdown', onDown, true)
+  window.addEventListener('pointerup', onUp, true)
+  window.addEventListener('pointercancel', onUp, true)
+})
 
 const player = createProjectPlayer({
   project: props.project,
@@ -99,7 +128,13 @@ const announcement = computed(() => {
 })
 
 const topReaction = computed(() => (player.phase.value === 'done' ? 'cheer' : said.value?.reaction ?? 'idle'))
-onBeforeUnmount(() => { if (peekTimer) clearTimeout(peekTimer) })
+onBeforeUnmount(() => {
+  if (peekTimer) clearTimeout(peekTimer)
+  if (partyTimer) clearTimeout(partyTimer)
+  window.removeEventListener('pointerdown', onDown, true)
+  window.removeEventListener('pointerup', onUp, true)
+  window.removeEventListener('pointercancel', onUp, true)
+})
 </script>
 
 <template>
@@ -131,6 +166,7 @@ onBeforeUnmount(() => { if (peekTimer) clearTimeout(peekTimer) })
         :steps="project.guided.map((s) => L(s.text))"
         :goal="L(project.challenge.goal)"
         :hints-shown="player.hintsShown.value"
+        :learned="L(project.learned)"
         @start="player.start()"
         @hint="say(hint(player.hintsShown.value))"
       />
@@ -143,21 +179,26 @@ onBeforeUnmount(() => { if (peekTimer) clearTimeout(peekTimer) })
           :celebrate="celebrate"
           @result="player.onResult"
           @part-popped="onPopped"
-        />
-        <AvatarPeek :avatar="avatar" :peek="player.phase.value === 'done' ? null : peek" :reduced="reduced" @close="close" />
-        <DonePanel
-          v-if="player.phase.value === 'done'"
-          :name="name"
-          :avatar="avatar"
-          :stars="player.stars.value"
-          :learned="L(project.learned)"
-          :has-next="next !== null"
-          :muted="muted"
-          :reduced="reduced"
-          @next="next && emit('next', next.id)"
-          @map="emit('map')"
-          @again="player.replay()"
-        />
+        >
+          <template #dock>
+            <DoneBanner
+              v-if="player.phase.value === 'done'"
+              :name="name"
+              :stars="player.stars.value"
+              :has-next="next !== null"
+              :muted="muted"
+              :reduced="reduced"
+              :busy="pointersDown > 0"
+              @next="next && emit('next', next.id)"
+              @map="emit('map')"
+              @again="player.replay()"
+            />
+          </template>
+        </Workbench>
+        <div v-if="party" class="pointer-events-none absolute inset-0 z-30" data-celebration aria-hidden="true">
+          <SparkBurst :reduced="reduced" />
+        </div>
+        <AvatarPeek :avatar="avatar" :peek="peek" :reduced="reduced" :lift="player.phase.value === 'done'" @close="close" />
       </div>
     </div>
   </div>

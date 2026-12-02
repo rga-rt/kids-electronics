@@ -97,12 +97,22 @@
     "oops": "¡Uy!",
     "oopsHint": "Le llegó demasiada corriente y se quemó. Toca la pieza y luego «Reparar».",
     "popGoal": "¡Pum! Eso pasa cuando le llega demasiada corriente.",
-    "doneTitle": "¡Proyecto completo, {name}!",
+    "doneTitle": "¡Reto logrado, {name}!",
     "learned": "Lo que aprendiste",
     "stars": "{n} de 3 estrellas",
     "next": "Siguiente proyecto",
     "map": "Volver al mapa",
     "again": "Jugar otra vez",
-    "skip": "Toca para seguir"
+    "freePlay": "¡Ahora tienes todas las piezas! Sigue armando y probando.",
+    "nudgeSwitch": "Prueba tu interruptor: ¿se prenden y se apagan los focos?",
+    "nudgeButton": "Prueba tu botón: mantenlo presionado y luego suéltalo.",
+    "collapse": "Ocultar",
+    "expand": "Ver mi reto logrado"
+  },
+  "colors": {
+    "red": "rojo",
+    "yellow": "amarillo",
+    "green": "verde",
+    "blue": "azul"
   }
 }

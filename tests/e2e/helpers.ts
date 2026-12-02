@@ -26,3 +26,12 @@ export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx
 export const terminal = (page: Page, id: string, p: 'a' | 'b') => centre(page, `[data-terminal="${id}:${p}"]`)
 export const partId = async (page: Page, kind: string, n = 0) =>
   (await page.locator(`[data-part-id][data-kind="${kind}"]`).nth(n).getAttribute('data-part-id'))!
+
+/** Screen point at half the length of a wire (its transparent hit path), for tapping it. */
+export const wireMid = (page: Page, id: string) =>
+  page.evaluate((wid) => {
+    const p = document.querySelector(`[data-wire-id="${wid}"] path[stroke="transparent"]`) as SVGPathElement
+    const pt = p.getPointAtLength(p.getTotalLength() / 2)
+    const q = new DOMPoint(pt.x, pt.y).matrixTransform(p.getScreenCTM()!)
+    return { x: q.x, y: q.y }
+  }, id)

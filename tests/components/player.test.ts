@@ -164,17 +164,20 @@ describe('project player', () => {
     expect(profiles.progress?.projects['w1-p1']?.hintsUsed).toBe(2)
   })
 
-  it('a tap anywhere skips the done celebration', async () => {
+  it('done: a banner with the stars and the buttons, no blocking overlay, no tap needed', async () => {
     const w = await render()
     const { store, bat, lamp } = await buildGuided(w)
     await advance(500)
     await solveChallenge(store, bat, lamp)
     await advance(500)
-    expect(w.find('[data-action="next"]').exists()).toBe(false)
-    window.dispatchEvent(new Event('pointerdown'))
-    await flushPromises()
+    const banner = w.find('[data-done]')
+    expect(banner.exists()).toBe(true)
+    expect(banner.text()).toContain('¡Reto logrado, Sofi!')
+    expect(banner.find('[data-action="next"]').exists()).toBe(true)
+    expect(banner.find('[data-action="map"]').exists()).toBe(true)
+    expect(w.find('[role="dialog"]').exists()).toBe(false)
+    await advance(1200)
     expect(w.findAll('[data-star][data-filled="true"]')).toHaveLength(3)
-    expect(w.find('[data-action="next"]').exists()).toBe(true)
     expect(w.findAll('.spark')).toHaveLength(0)
   })
 

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TrayItem } from '~/lib/circuit/doc'
 import { useMotion } from '~/composables/useMotion'
-import { partArt } from './partArt'
+import { artExtras, partArt } from './partArt'
 
 const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
 const { t, locale } = useI18n()
@@ -18,9 +18,13 @@ function value(item: TrayItem): string | null {
   return null
 }
 function label(item: TrayItem) {
-  const v = value(item)
+  const v = value(item) ?? (item.kind === 'led' && item.params?.color ? t(`colors.${item.params.color}`) : null)
   return v ? `${t(`parts.${item.kind}`)}, ${v}` : t(`parts.${item.kind}`)
 }
+// Free play offers every part: past this many items the tray turns compact (icon + value tag; the
+// name stays in the aria-label) and wraps onto a second row on narrow screens.
+const COMPACT_OVER = 6
+const compact = computed(() => props.items.length > COMPACT_OVER)
 const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick: [item: TrayItem] }>()
 
 const THRESHOLD = 6
@@ -61,7 +65,9 @@ function onClick(item: TrayItem) {
 </script>
 
 <template>
-  <div ref="root" role="toolbar" :aria-label="$t('tray.label')" class="flex shrink-0 items-center justify-center gap-3 border-t-2 border-night-2 bg-panel/90 px-3 py-2">
+  <div ref="root" role="toolbar" :aria-label="$t('tray.label')" :data-compact="compact ? 'true' : undefined"
+    class="flex shrink-0 flex-wrap items-center justify-center border-t-2 border-night-2 bg-panel/90 py-2"
+    :class="compact ? 'gap-x-1 gap-y-2.5 px-2 pt-3' : 'gap-3 px-3'">
     <button
       v-for="(item, i) in items"
       :key="i"
@@ -69,18 +75,18 @@ function onClick(item: TrayItem) {
       :data-tray-item="item.kind"
       :data-highlight="props.highlight.includes(i) ? 'true' : undefined"
       :aria-label="label(item)"
-      class="relative flex min-h-14 min-w-14 touch-none select-none flex-col items-center justify-center rounded-2xl border-2 bg-night px-2 py-1 text-xs font-bold focus-visible:outline-3 focus-visible:outline-white"
-      :class="border[item.kind]"
+      class="relative flex touch-none select-none flex-col items-center justify-center rounded-2xl border-2 bg-night text-xs font-bold focus-visible:outline-3 focus-visible:outline-white"
+      :class="[border[item.kind], compact ? 'min-h-12 min-w-12 px-0.5' : 'min-h-14 min-w-14 px-2 py-1']"
       @pointerdown="onDown($event, item)"
       @pointermove="onMove"
       @pointerup="end($event, false)"
       @pointercancel="end($event, true)"
       @click="onClick(item)"
     >
-      <svg viewBox="-60 -66 120 132" class="h-9 w-12" aria-hidden="true">
-        <component :is="partArt[item.kind]" :lit="0" :closed="false" />
+      <svg viewBox="-60 -66 120 132" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
+        <component :is="partArt[item.kind]" :lit="0" :closed="false" v-bind="artExtras(item.kind, item.params)" />
       </svg>
-      <span>{{ $t(`parts.${item.kind}`) }}</span>
+      <span v-if="!compact">{{ $t(`parts.${item.kind}`) }}</span>
       <span
         v-if="value(item)" data-value
         class="absolute -right-2 -top-2 rounded-full bg-yellow px-1.5 text-[11px] font-extrabold leading-4 text-night"
@@ -97,7 +103,7 @@ function onClick(item: TrayItem) {
       :style="{ left: `${ghost.x}px`, top: `${ghost.y}px` }"
     >
       <svg viewBox="-60 -66 120 132" class="h-16 w-20" aria-hidden="true">
-        <component :is="partArt[ghost.item.kind]" :lit="0" :closed="false" />
+        <component :is="partArt[ghost.item.kind]" :lit="0" :closed="false" v-bind="artExtras(ghost.item.kind, ghost.item.params)" />
       </svg>
     </div>
   </div>

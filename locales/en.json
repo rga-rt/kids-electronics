@@ -97,12 +97,22 @@
     "oops": "Oops!",
     "oopsHint": "Too much current burned it out. Tap the part, then tap “Fix it”.",
     "popGoal": "Pop! That’s what happens when too much current gets through.",
-    "doneTitle": "Project complete, {name}!",
+    "doneTitle": "Challenge complete, {name}!",
     "learned": "What you learned",
     "stars": "{n} of 3 stars",
     "next": "Next project",
     "map": "Back to the map",
     "again": "Play again",
-    "skip": "Tap to continue"
+    "freePlay": "Every part is yours now! Keep building and testing.",
+    "nudgeSwitch": "Try your switch: do the lamps go on and off?",
+    "nudgeButton": "Try your button: hold it down, then let go.",
+    "collapse": "Hide",
+    "expand": "Show my finished challenge"
+  },
+  "colors": {
+    "red": "red",
+    "yellow": "yellow",
+    "green": "green",
+    "blue": "blue"
   }
 }
