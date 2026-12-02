@@ -55,6 +55,15 @@ describe('createAnalytics', () => {
     expect(calls[config]![2]).toMatchObject({ send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false })
   })
 
+  it('turns off GA\'s automatic page_view globally (set) before config, so each screen is counted once', () => {
+    const { a, calls } = setup()
+    a.start()
+    const set = calls.findIndex(c => c[0] === 'set' && (c[1] as { send_page_view?: boolean })?.send_page_view === false)
+    const config = calls.findIndex(c => c[0] === 'config')
+    expect(set).toBeGreaterThanOrEqual(0)
+    expect(set).toBeLessThan(config)
+  })
+
   it('never changes consent later', () => {
     const { a, calls } = setup()
     a.start()
