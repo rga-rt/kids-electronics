@@ -33,7 +33,14 @@ test('onboard as Sofi, play w1-p1 to the end by touch, and see the stars on the 
   const lamp = await partId(page, 'lamp')
   await touchDrag(cdp, await terminal(page, bat, 'a'), await terminal(page, lamp, 'a'))
   await touchDrag(cdp, await terminal(page, lamp, 'b'), await terminal(page, bat, 'b'))
-  await expect(page.getByText('¡Lo lograste, Sofi!').first()).toBeVisible()
+  // Shown once in the bubble (aria-hidden) and announced once by the live region: exactly one
+  // occurrence outside aria-hidden subtrees, and exactly one visible bubble.
+  await expect(page.locator('[data-peek="cheer"]').getByText('¡Lo lograste, Sofi!')).toBeVisible()
+  await expect(page.locator('[data-peek="cheer"]')).toHaveCount(1)
+  expect(await page.evaluate((s) => {
+    const all = [...document.querySelectorAll('body *')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent!.includes(s)))
+    return all.filter((e) => !e.closest('[aria-hidden="true"]')).length
+  }, '¡Lo lograste, Sofi!')).toBe(1)
   await expect(player).toHaveAttribute('data-phase', 'challenge')
 
   // Challenge: two lamps in series. Delete the wire back to −, add a lamp, rewire.

@@ -94,6 +94,11 @@ describe('project player', () => {
     expect(phase(w)).toBe('intro')
     const { store, bat, lamp } = await buildGuided(w)
     expect(bubbles(w, '¡Lo lograste, Sofi!')).toBe(1)
+    // Announced exactly once: the bubble's text is aria-hidden, the persistent live region carries it.
+    const exposed = w.findAll('*').filter((e) => [...e.element.childNodes].some((n) => n.nodeType === 3 && n.textContent!.includes('¡Lo lograste, Sofi!')))
+      .filter((e) => !e.element.closest('[aria-hidden="true"]'))
+    expect(exposed).toHaveLength(1)
+    expect(exposed[0]!.attributes('data-peek-live')).toBeDefined()
     await advance(500)
     expect(phase(w)).toBe('challenge')
     expect(w.findAll('[data-tray-item]').length).toBe(p1.challenge.tray.length)
