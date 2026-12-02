@@ -12,6 +12,8 @@ export default defineNuxtPlugin(() => {
     dev: Boolean(import.meta.dev),
     online: () => navigator.onLine,
     origin: location.origin,
+    // First visits bounce through guards (/mapa → / → /bienvenida): count only where the kid lands.
+    settleMs: 1000,
     loadScript: (src) => {
       const s = document.createElement('script')
       s.async = true
