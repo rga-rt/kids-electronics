@@ -31,7 +31,8 @@ export const useWorkbenchStore = defineStore('workbench', {
   },
   actions: {
     // Call before every recorded edit.
-    record(snapshot: CircuitDoc = clone(this.doc)) {
+    record(snapshot?: CircuitDoc) {
+      snapshot ??= clone(this.doc)
       this.undoStack.push(snapshot)
       if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift()
       this.redoStack = []

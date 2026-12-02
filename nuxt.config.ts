@@ -38,21 +38,19 @@ export default defineNuxtConfig({
       navigateFallbackDenylist: [/^\/_nuxt\//, /manifest\.webmanifest$/],
       globIgnores: ['manifest.webmanifest'],
       cleanupOutdatedCaches: true,
-      maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
     },
+    maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
     client: { installPrompt: false },
     devOptions: { enabled: false },
   },
-  app: { head: { link: [{ rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' }], meta: [{ name: 'theme-color', content: '#17164A' }] } },
+  app: { head: { title: 'Chispa', htmlAttrs: { lang: 'es-419' }, link: [{ rel: 'apple-touch-icon', href: '/icons/apple-touch-icon.png' }], meta: [{ name: 'theme-color', content: '#17164A' }] } },
   // Static hosts: every project deep link is a real HTML file (others fall back via public/_redirects).
   nitro: {
     prerender: { routes: WORLD_1.map(p => `/proyecto/${p.id}`) },
     ...(process.env.CHISPA_OUT_DIR ? { output: { dir: process.env.CHISPA_OUT_DIR } } : {}),
   },
   css: [
-    '@fontsource/baloo-2/500.css',
-    '@fontsource/baloo-2/700.css',
-    '@fontsource/baloo-2/800.css',
+    '~/assets/css/fonts.css',
     '~/assets/css/main.css',
   ],
   hooks: {
@@ -76,6 +74,8 @@ export default defineNuxtConfig({
     ],
     // Locale choice is made by plugins/locale.client.ts (lib/locale.ts), not the module.
     detectBrowserLanguage: false,
+    // Never ship absolute build-machine paths in window.__NUXT__.config.
+    experimental: { generatedLocaleFilePathFormat: 'off' },
     bundle: { optimizeTranslationDirective: false },
   },
 })

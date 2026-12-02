@@ -35,7 +35,7 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
       return { part: p, a: row(p.a), b: row(p.b), is, vcrit: ledVcrit(is), vOld: 0 }
     })
 
-  let x = new Float64Array(size)
+  let x: Float64Array = new Float64Array(size)
   let iterations = 0
   let converged = false
   const A = new Float64Array(size * size)

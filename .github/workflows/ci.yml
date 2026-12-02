@@ -13,6 +13,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npx vue-tsc --noEmit
       - run: npm test
 
   ngspice-reference:
