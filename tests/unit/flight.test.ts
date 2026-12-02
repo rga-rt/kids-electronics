@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { zoomIn, zoomOut, setZoomOrigin, takeZoomOrigin, setLeaving, takeLeaving } from '../../lib/flight'
+import { oneShot, zoomIn, zoomOut, setZoomOrigin, takeZoomOrigin, setLeaving, takeLeaving } from '../../lib/flight'
 
 type Rect = { left: number; top: number; width: number; height: number }
 const rect = (left: number, top: number, width: number, height: number) => ({ left, top, width, height }) as DOMRect
@@ -61,5 +61,24 @@ describe('map ⇄ project zoom', () => {
     setLeaving({ projectId: 'w1-p1', completed: true })
     expect(takeLeaving()).toEqual({ projectId: 'w1-p1', completed: true })
     expect(takeLeaving()).toBeNull()
+  })
+})
+
+describe('oneShot', () => {
+  it('hands a value over once', () => {
+    const s = oneShot<number>()
+    expect(s.take()).toBeNull()
+    s.set(3)
+    expect(s.take()).toBe(3)
+    expect(s.take()).toBeNull()
+    s.set(4)
+    s.set(null)
+    expect(s.take()).toBeNull()
+  })
+  it('each one-shot is separate', () => {
+    const a = oneShot<string>(), b = oneShot<string>()
+    a.set('a')
+    expect(b.take()).toBeNull()
+    expect(a.take()).toBe('a')
   })
 })

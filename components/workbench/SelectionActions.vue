@@ -9,7 +9,7 @@ import { hasValue, valueLabel } from '~/lib/circuit/values'
 // `r` (canvas units) is the invisible hit radius, at least 44 px across on screen; `vr` is the drawn radius
 // (32 px across). Each button is drawn in screen-px units (a 16 px radius) and scaled by vr / 16.
 const props = defineProps<{ part: PlacedPart; r: number; vr: number; side: 'left' | 'right'; popped?: boolean }>()
-const emit = defineEmits<{ rotate: []; delete: []; repair: []; cycle: [] }>()
+const emit = defineEmits<(e: 'rotate' | 'delete' | 'repair' | 'cycle') => void>()
 const { t, locale } = useI18n()
 
 const label = computed(() => valueLabel(t, locale.value, props.part.kind, props.part.params))
@@ -22,21 +22,20 @@ const half = computed(() => Math.max(PART_SIZE[props.part.kind].w, PART_SIZE[pro
 // Hit areas never overlap the part's terminal hit circles (they reach `half + r` from the centre).
 const cx = computed(() => props.part.x + (props.side === 'right' ? 1 : -1) * (half.value + props.r + pillHitHalf.value + 4))
 const pitch = computed(() => 2 * props.r + 2)
+type Action = 'rotate' | 'value' | 'delete'
+const COLOR: Record<Action, string> = { rotate: 'var(--cyan)', value: 'var(--yellow)', delete: 'var(--magenta)' }
+const EVENT = { rotate: 'rotate', value: 'cycle', delete: 'delete' } as const
 const rows = computed(() => {
   const y = props.part.y
   const p = pitch.value
-  const list = withValue.value
-    ? [{ action: 'rotate' as const, cy: y - p }, { action: 'value' as const, cy: y }, { action: 'delete' as const, cy: y + p }]
-    : [{ action: 'rotate' as const, cy: y - p / 2 }, { action: 'delete' as const, cy: y + p / 2 }]
-  return list.map((it) => ({ ...it, color: it.action === 'rotate' ? 'var(--cyan)' : it.action === 'delete' ? 'var(--magenta)' : 'var(--yellow)' }))
+  const list: { action: Action; cy: number }[] = withValue.value
+    ? [{ action: 'rotate', cy: y - p }, { action: 'value', cy: y }, { action: 'delete', cy: y + p }]
+    : [{ action: 'rotate', cy: y - p / 2 }, { action: 'delete', cy: y + p / 2 }]
+  return list.map((it) => ({ ...it, color: COLOR[it.action] }))
 })
-const ariaFor = (a: 'rotate' | 'delete' | 'value') =>
+const ariaFor = (a: Action) =>
   a === 'value' ? t(props.part.kind === 'battery' ? 'actions.voltage' : 'actions.resistance', { value: label.value }) : t(`actions.${a}`)
-function fire(a: 'rotate' | 'delete' | 'value') {
-  if (a === 'rotate') emit('rotate')
-  else if (a === 'delete') emit('delete')
-  else emit('cycle')
-}
+const fire = (a: Action) => emit(EVENT[a])
 // Repair pill (popped parts only): the next row down, anchored on the buttons' inner edge and growing outward.
 const REPAIR_W = 70
 const repairHit = computed(() => Math.max(props.r, (REPAIR_W / 2) * k.value))

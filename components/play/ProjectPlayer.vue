@@ -11,6 +11,7 @@ import DoneBanner from './DoneBanner.vue'
 import { createProjectPlayer, hasPop } from '~/composables/useProjectPlayer'
 import type { PlayerEvent } from '~/composables/useProjectPlayer'
 import { useMotion } from '~/composables/useMotion'
+import { useTimers } from '~/composables/useTimers'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
 import { WORLD_1 } from '~/content/world-1'
@@ -44,16 +45,17 @@ const celebrate = ref(0)
 /** The challenge-met burst over the canvas: brief, and it never takes a tap. */
 const CELEBRATION_MS = 1200
 const party = ref(false)
+const timers = useTimers()
 let peekTimer: ReturnType<typeof setTimeout> | null = null
 let partyTimer: ReturnType<typeof setTimeout> | null = null
 /** Shown when the current bubble is closed (a challenge pop: repair guidance first, then the hint). */
 let followUp: Said | null = null
 function say(p: Said | null, ms = 0) {
-  if (peekTimer) clearTimeout(peekTimer)
+  timers.cancel(peekTimer)
   peekTimer = null
   followUp = null
   said.value = p
-  if (p && ms) peekTimer = setTimeout(() => { if (said.value === p) said.value = null }, ms)
+  if (p && ms) peekTimer = timers.later(ms, () => { if (said.value === p) said.value = null })
 }
 const close = () => say(followUp)
 const hintText = (n: number) => L(props.project.challenge.hints[Math.max(0, n - 1)]!)
@@ -87,8 +89,8 @@ function onEvent(e: PlayerEvent) {
     emit('completed')
     playSound('cheer', muted.value)
     party.value = true
-    if (partyTimer) clearTimeout(partyTimer)
-    partyTimer = setTimeout(() => { party.value = false }, CELEBRATION_MS)
+    timers.cancel(partyTimer)
+    partyTimer = timers.later(CELEBRATION_MS, () => { party.value = false })
   }
 }
 
@@ -131,8 +133,6 @@ const announcement = computed(() => {
 
 const topReaction = computed(() => (player.phase.value === 'done' ? 'cheer' : said.value?.reaction ?? 'idle'))
 onBeforeUnmount(() => {
-  if (peekTimer) clearTimeout(peekTimer)
-  if (partyTimer) clearTimeout(partyTimer)
   window.removeEventListener('pointerdown', onDown, true)
   window.removeEventListener('pointerup', onUp, true)
   window.removeEventListener('pointercancel', onUp, true)

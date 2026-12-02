@@ -5,6 +5,7 @@ import { NuxtLink } from '#components'
 import type { Project } from '~/content/schema'
 import type { ProjectProgress } from '~/lib/storage'
 import { useMotion } from '~/composables/useMotion'
+import { useTimers } from '~/composables/useTimers'
 import { setZoomOrigin } from '~/lib/flight'
 import { localized } from '~/lib/locale'
 import { mapLayout, segmentPath, segmentPoints } from './layout'
@@ -45,15 +46,14 @@ const pulseFrom = computed(() => {
 })
 const showPulse = ref(true)
 const pulse = ref<SVGGElement | null>(null)
-let pulseTimer: ReturnType<typeof setTimeout> | null = null
+const { later } = useTimers()
 onMounted(async () => {
   if (pulseFrom.value < 0) return
   await nextTick()
   const pts = segmentPoints(layout.value, pulseFrom.value, 16)
   pulse.value?.animate?.(pts.map((p) => ({ transform: `translate(${p.x}px, ${p.y}px)` })), { duration: 1000, easing: 'ease-in-out', fill: 'forwards' })
-  pulseTimer = setTimeout(() => { showPulse.value = false }, 1100)
+  later(1100, () => { showPulse.value = false })
 })
-onBeforeUnmount(() => { if (pulseTimer) clearTimeout(pulseTimer) })
 
 function remember(e: MouseEvent) {
   const disc = (e.currentTarget as HTMLElement).querySelector('[data-disc]')
@@ -65,7 +65,7 @@ function remember(e: MouseEvent) {
   <div
     class="relative mx-auto"
     :class="narrow ? 'w-full max-w-md' : ''"
-    :style="narrow ? { aspectRatio: `${layout.w} / ${layout.h}` } : { aspectRatio: `${layout.w} / ${layout.h}`, width: 'min(100%, calc((100dvh - 7.5rem) * 2))' }"
+    :style="{ aspectRatio: `${layout.w} / ${layout.h}`, width: narrow ? undefined : 'min(100%, calc((100dvh - 7.5rem) * 2))' }"
   >
     <svg :viewBox="`0 0 ${layout.w} ${layout.h}`" class="absolute inset-0 size-full overflow-visible" aria-hidden="true">
       <defs>

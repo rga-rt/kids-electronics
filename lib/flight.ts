@@ -1,14 +1,22 @@
 import { prefersReducedMotion } from './motion'
 
-/** One-shot hand-off of the picked avatar's on-screen box, so the top bar can FLIP it into place. */
-let origin: DOMRect | null = null
-
-export const setFlightOrigin = (r: DOMRect | null) => { origin = r }
-export function takeFlightOrigin(): DOMRect | null {
-  const r = origin
-  origin = null
-  return r
+/** A value handed from one page to the next: `take` returns it once, then null. */
+export function oneShot<T>(): { set(v: T | null): void; take(): T | null } {
+  let value: T | null = null
+  return {
+    set(v) { value = v },
+    take() {
+      const v = value
+      value = null
+      return v
+    },
+  }
 }
+
+/** One-shot hand-off of the picked avatar's on-screen box, so the top bar can FLIP it into place. */
+const flightOrigin = oneShot<DOMRect>()
+export const setFlightOrigin = flightOrigin.set
+export const takeFlightOrigin = flightOrigin.take
 
 /** FLIP: animate `el` from `from` to where it now sits. Transform only; 150 ms fade when reduced. */
 export function flip(el: HTMLElement, from: DOMRect, ms = 380): Animation | null {
@@ -29,22 +37,14 @@ export function flip(el: HTMLElement, from: DOMRect, ms = 380): Animation | null
 
 // ---- Map ⇄ project zoom -------------------------------------------------------------------
 /** One-shot: the tapped map node's box, so the project player can zoom out of it. */
-let zoomOrigin: DOMRect | null = null
-export const setZoomOrigin = (r: DOMRect | null) => { zoomOrigin = r }
-export function takeZoomOrigin(): DOMRect | null {
-  const r = zoomOrigin
-  zoomOrigin = null
-  return r
-}
+const zoomOrigin = oneShot<DOMRect>()
+export const setZoomOrigin = zoomOrigin.set
+export const takeZoomOrigin = zoomOrigin.take
 
 /** One-shot: which project the player is leaving, and whether it was just completed. */
-let leaving: { projectId: string; completed: boolean } | null = null
-export const setLeaving = (v: { projectId: string; completed: boolean } | null) => { leaving = v }
-export function takeLeaving(): { projectId: string; completed: boolean } | null {
-  const v = leaving
-  leaving = null
-  return v
-}
+const leaving = oneShot<{ projectId: string; completed: boolean }>()
+export const setLeaving = leaving.set
+export const takeLeaving = leaving.take
 
 const ZOOM_MS = 380
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { playSound } from '~/lib/sound'
+import { useTimers } from '~/composables/useTimers'
 
 // Stars fill one by one, 250 ms apart, each with a ding and (unless reduced motion) a small bounce.
 const props = defineProps<{ stars: number; muted: boolean; reduced: boolean; skip?: boolean; small?: boolean }>()
@@ -10,8 +11,7 @@ const { t } = useI18n()
 const STEP_MS = 250
 const filled = ref(0)
 const bouncing = ref<number | null>(null)
-const timers: Array<ReturnType<typeof setTimeout>> = []
-const later = (ms: number, fn: () => void) => { timers.push(setTimeout(fn, ms)) }
+const { later, clear: stopAll } = useTimers()
 
 function fill(n: number) {
   filled.value = n
@@ -21,11 +21,6 @@ function fill(n: number) {
     later(400, () => { if (bouncing.value === n) bouncing.value = null })
   }
 }
-function stopAll() {
-  for (const h of timers) clearTimeout(h)
-  timers.length = 0
-}
-
 onMounted(() => {
   if (props.skip) { filled.value = props.stars; return }
   for (let n = 1; n <= props.stars; n++) later(STEP_MS * n, () => fill(n))
@@ -36,7 +31,6 @@ watch(() => props.skip, (s) => {
   filled.value = props.stars
   bouncing.value = null
 })
-onBeforeUnmount(stopAll)
 </script>
 
 <template>

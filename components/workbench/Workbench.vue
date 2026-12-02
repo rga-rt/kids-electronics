@@ -14,6 +14,7 @@ import type { Netlist, SolveResult } from '~/engine/types'
 import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
 import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
+import { useTimers } from '~/composables/useTimers'
 import PartView from './PartView.vue'
 import WireView from './WireView.vue'
 import TerminalView from './TerminalView.vue'
@@ -42,7 +43,7 @@ useHealthTicker({
 
 // Wire-connect flash (150 ms) and sounds hang off store actions so touch, mouse and keyboard all get them.
 const flash = ref<Set<string>>(new Set())
-const timers = new Set<ReturnType<typeof setTimeout>>()
+const { later } = useTimers()
 const stopActions = store.$onAction(({ name, args, after }) => {
   if (name === 'connect') {
     after((id) => {
@@ -50,13 +51,11 @@ const stopActions = store.$onAction(({ name, args, after }) => {
       playSound('zap', props.muted)
       const ts = [args[0] as string, args[1] as string]
       flash.value = new Set([...flash.value, ...ts])
-      const h = setTimeout(() => {
-        timers.delete(h)
+      later(150, () => {
         const n = new Set(flash.value)
         for (const t of ts) n.delete(t)
         flash.value = n
-      }, 150)
-      timers.add(h)
+      })
     })
   } else if (name === 'toggleSwitch') playSound('click', props.muted)
 })
@@ -98,6 +97,7 @@ let resizeObs: ResizeObserver | null = null
 onMounted(() => {
   void remeasure()
   window.addEventListener('resize', scheduleRemeasure)
+  window.addEventListener('blur', keys.releaseAll)
   if (typeof ResizeObserver === 'function' && svg.value) {
     resizeObs = new ResizeObserver(scheduleRemeasure)
     resizeObs.observe(svg.value)
@@ -105,15 +105,12 @@ onMounted(() => {
   }
 })
 watch(() => store.doc, fitDoc)
-function onWindowBlur() { keys.releaseAll() }
-onMounted(() => window.addEventListener('blur', onWindowBlur))
 onBeforeUnmount(() => {
   window.removeEventListener('resize', scheduleRemeasure)
   if (remeasureFrame !== null) cancelAnimationFrame(remeasureFrame)
   resizeObs?.disconnect()
-  window.removeEventListener('blur', onWindowBlur)
+  window.removeEventListener('blur', keys.releaseAll)
   stopActions()
-  for (const h of timers) clearTimeout(h)
 })
 
 function place(item: TrayItem, x: number, y: number) {
@@ -142,8 +139,7 @@ watch(sim.result, (r) => emit('result', r, sim.solvedNet()))
 const racing = ref(false)
 watch(() => props.celebrate, () => {
   racing.value = true
-  const h = setTimeout(() => { timers.delete(h); racing.value = false }, 1000)
-  timers.add(h)
+  later(1000, () => { racing.value = false })
 })
 const batteryHot = computed(() => store.doc.parts.some((p) => visual(p).state === 'hot'))
 // The solver could not answer even on the main thread: say so kindly, once, for a few seconds.
@@ -151,8 +147,7 @@ const confusedToast = ref(false)
 watch(sim.confused, (c) => {
   if (!c) return
   confusedToast.value = true
-  const h = setTimeout(() => { timers.delete(h); confusedToast.value = false }, 5000)
-  timers.add(h)
+  later(5000, () => { confusedToast.value = false })
 })
 
 const netPartsById = computed(() => new Map(store.netlist.parts.map((q) => [q.id, q])))

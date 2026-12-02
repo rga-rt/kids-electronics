@@ -1,4 +1,4 @@
-export const NAME_MAX_GRAPHEMES = 20
+const NAME_MAX_GRAPHEMES = 20
 
 // Control characters (C0, DEL, C1) are never part of a name.
 // eslint-disable-next-line no-control-regex

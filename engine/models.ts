@@ -34,7 +34,7 @@ export function linearConductance(p: NetPart): number {
 }
 
 export const LED_N_VT = 2 * 0.025852 // emission coefficient x thermal voltage
-export const LED_VF_AT_20MA: Record<LedColor, number> = { red: 1.8, yellow: 2.0, green: 2.1, blue: 3.0 }
+const LED_VF_AT_20MA: Record<LedColor, number> = { red: 1.8, yellow: 2.0, green: 2.1, blue: 3.0 }
 
 /** Saturation current so the diode carries exactly 20 mA at the color's Vf. */
 export function ledIs(color: LedColor): number {

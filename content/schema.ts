@@ -47,7 +47,7 @@ export interface Project {
 }
 
 const nonEmpty = z.string().refine((s) => s.trim().length > 0, 'must not be empty')
-export const LocalizedSchema: z.ZodType<Localized> = z.object({ es: nonEmpty, en: nonEmpty }).strict()
+const LocalizedSchema: z.ZodType<Localized> = z.object({ es: nonEmpty, en: nonEmpty }).strict()
 
 const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button'])
 const LightKindSchema = z.enum(LIGHT_KINDS)

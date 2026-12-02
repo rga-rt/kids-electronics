@@ -35,6 +35,9 @@ async function fold(c: boolean) {
 }
 
 const btn = 'min-h-12 shrink-0 rounded-2xl px-4 text-base font-extrabold leading-tight transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white'
+// The next and map buttons look the same expanded and collapsed.
+const nextBtn = `${btn} bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]`
+const mapBtn = `${btn} border-2 border-cyan bg-night text-cyan`
 const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white'
 </script>
 
@@ -58,10 +61,10 @@ const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist t
           <h3 id="done-title" ref="heading" tabindex="-1" class="text-center text-xl font-extrabold leading-tight text-lime outline-none">{{ t('play.doneTitle', { name }) }}</h3>
         </div>
         <div class="order-3 flex basis-full items-center justify-center gap-2 @min-[40rem]:order-2 @min-[40rem]:basis-auto">
-          <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" v-on="onNext">
+          <button v-if="hasNext" type="button" data-action="next" :class="nextBtn" v-on="onNext">
             {{ t('play.next') }}
           </button>
-          <button type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" v-on="onMap">
+          <button type="button" data-action="map" :class="mapBtn" v-on="onMap">
             {{ t('play.map') }}
           </button>
         </div>
@@ -78,10 +81,10 @@ const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist t
           <StarRow :stars="stars" :muted="true" :reduced="reduced" small skip />
           <svg viewBox="0 0 24 24" class="size-5 text-mist" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
         </button>
-        <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" v-on="onNext">
+        <button v-if="hasNext" type="button" data-action="next" :class="nextBtn" v-on="onNext">
           {{ t('play.next') }}
         </button>
-        <button v-else type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" v-on="onMap">
+        <button v-else type="button" data-action="map" :class="mapBtn" v-on="onMap">
           {{ t('play.map') }}
         </button>
       </template>

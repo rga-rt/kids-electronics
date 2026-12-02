@@ -5,7 +5,7 @@ import { terminalOf, terminalPosition } from '~/lib/circuit/geometry'
 import type { TerminalId } from '~/lib/circuit/doc'
 
 export const TAP_THRESHOLD = 6
-export const NEAR_RADIUS = 80
+const NEAR_RADIUS = 80
 const SETTLE_MS = 300
 
 type Mode =

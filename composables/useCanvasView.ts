@@ -1,7 +1,7 @@
 import { computed, nextTick, ref, type Ref } from 'vue'
 
-export const ZOOM_MIN = 0.5
-export const ZOOM_MAX = 2
+const ZOOM_MIN = 0.5
+const ZOOM_MAX = 2
 export type Pt = { x: number; y: number }
 export type Box = { x: number; y: number; w: number; h: number }
 
