@@ -85,3 +85,20 @@ test.describe('first online visit without a service worker', () => {
     })
   }
 })
+
+// Installable: every page links the web app manifest, and the manifest is served.
+test('the manifest is linked on / and on a prerendered project route, and it is served as Chispa', async ({ page, request }) => {
+  const hrefs: string[] = []
+  for (const path of ['/', '/proyecto/w1-p3']) {
+    await page.goto(path)
+    const link = page.locator('link[rel="manifest"]')
+    await expect(link, path).toHaveCount(1)
+    hrefs.push((await link.getAttribute('href'))!)
+  }
+  expect(new Set(hrefs).size).toBe(1)
+  const res = await request.get(hrefs[0]!)
+  expect(res.status()).toBe(200)
+  expect((await res.json()).name).toBe('Chispa')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es-419')
+  await expect(page).toHaveTitle('Chispa')
+})

@@ -13,7 +13,8 @@ export default defineNuxtConfig({
   modules: ['@pinia/nuxt', '@nuxtjs/i18n', '@vite-pwa/nuxt'],
   // Offline-first: every built asset (js, css, html, fonts, icons, worker + i18n chunks) is precached; SPA routes fall back to index.html.
   pwa: {
-    registerType: 'autoUpdate',
+    // 'prompt': a new version waits and is applied only at a safe point (plugins/safe-update.client.ts).
+    registerType: 'prompt',
     strategies: 'generateSW',
     manifest: {
       name: 'Chispa',
