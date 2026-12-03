@@ -8,14 +8,16 @@
     "led": "LED",
     "resistor": "Resistencia",
     "switch": "Interruptor",
-    "button": "Botón"
+    "button": "Botón",
+    "knob": "Perilla"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",
     "plus": "+",
     "minus": "−",
     "a": "A",
-    "b": "B"
+    "b": "B",
+    "w": "central"
   },
   "workbench": {
     "repair": "Reparar",

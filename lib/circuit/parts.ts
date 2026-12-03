@@ -1,6 +1,7 @@
 // What each kind of part is on the workbench: its size, where its pins sit and the values a kid can switch
 // it between. How it behaves electrically is in engine/parts (same pin names); its art is in
 // components/workbench/partArt.
+import { KNOB_OHMS } from '../../engine/models'
 import { BATTERY_VOLTAGES, type PartParams } from '../../engine/types'
 import type { PlaceableKind } from './doc'
 
@@ -26,4 +27,6 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   lamp: INLINE,
   switch: INLINE,
   button: INLINE,
+  // Square, with the ends low on the sides and the slider ('w') at the bottom.
+  knob: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, values: [...KNOB_OHMS].sort((a, b) => a - b).map((ohms) => ({ ohms })) },
 }

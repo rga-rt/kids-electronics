@@ -21,6 +21,15 @@ describe('tray value labels', () => {
     expect(w.findAll('[data-tray-item]')[4]!.attributes('aria-label')).toBe('Resistencia, 1 kΩ')
   })
 
+  it('shows the knob with its name, value and passive-part border', async () => {
+    const w = await mountSuspended(Tray, { props: { items: [{ kind: 'knob', params: { ohms: 1000 } }] } })
+    const item = w.find('[data-tray-item="knob"]')
+    expect(item.attributes('aria-label')).toBe('Perilla, 1 kΩ')
+    expect(item.find('[data-value]').text()).toBe('1 kΩ')
+    expect(item.classes()).toContain('border-yellow')
+    expect(item.find('svg').element.children.length).toBeGreaterThan(0)
+  })
+
   it('names each LED colour, and paints the LED art in it', async () => {
     const w = await mountSuspended(Tray, {
       props: { items: (['red', 'yellow', 'green', 'blue'] as const).map((color) => ({ kind: 'led' as const, params: { color } })) },

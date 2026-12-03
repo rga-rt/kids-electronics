@@ -8,14 +8,16 @@
     "led": "LED",
     "resistor": "Resistor",
     "switch": "Switch",
-    "button": "Button"
+    "button": "Button",
+    "knob": "Dimmer knob"
   },
   "terminal": {
     "label": "{part} terminal {pole}",
     "plus": "+",
     "minus": "−",
     "a": "A",
-    "b": "B"
+    "b": "B",
+    "w": "middle"
   },
   "workbench": {
     "repair": "Fix it",

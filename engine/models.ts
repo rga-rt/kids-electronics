@@ -3,6 +3,8 @@ import type { BatteryVoltage, LedColor, NetPart } from './types'
 export const BATTERY_R_INT: Record<BatteryVoltage, number> = { 1.5: 0.5, 3: 1, 9: 2 } // ohms
 export const WIRE_R = 1e-3 // wires and closed switches/buttons
 export const LAMP_R = 10 // ohms
+export const KNOB_OHMS = [1000, 50] as const // the total resistances a knob comes in
+export const POT_MIN_R = 1 // ohms: a knob section never drops below this, even with the slider at an end
 export const LAMP_NOMINAL_W = 0.9 // the lamp's rated power: full brightness
 export const LED_NOMINAL_A = 0.02 // the LED's rated current: full brightness, and where Vf is specified
 export const GMIN = 1e-12 // siemens from every node to its island reference
@@ -12,6 +14,12 @@ export function batteryNorton(p: NetPart): { v: number; r: number } | null {
   const v = p.params.voltage
   if (v === undefined || !(v in BATTERY_R_INT)) return null
   return { v, r: BATTERY_R_INT[v] }
+}
+
+/** A part's `ohms` param, or null when it is missing or not a positive number. */
+export function validOhms(p: NetPart): number | null {
+  const o = p.params.ohms
+  return typeof o === 'number' && Number.isFinite(o) && o > 0 ? o : null
 }
 
 export const LED_N_VT = 2 * 0.025852 // emission coefficient x thermal voltage

@@ -402,6 +402,21 @@ describe('a part with a third pin', () => {
   })
 })
 
+describe('the knob', () => {
+  const doc: CircuitDoc = { parts: [{ id: 'k1', kind: 'knob', x: 500, y: 200, rotation: 0, params: { ohms: 1000 } }], wires: [] }
+  it('renders with its three named terminals and switches between 1 kΩ and 50 Ω', async () => {
+    const { w, store } = await render(doc)
+    expect(w.findAll('[data-terminal^="k1:"]').map((t) => t.attributes('aria-label'))).toEqual(['Terminal A de Perilla', 'Terminal central de Perilla', 'Terminal B de Perilla'])
+    store.selectedId = 'k1'
+    await flushPromises()
+    expect(w.find('[data-action="value"]').text()).toContain('1 kΩ')
+    await w.find('[data-action="value"]').trigger('click')
+    await flushPromises()
+    expect(store.doc.parts[0]!.params).toEqual({ ohms: 50 })
+    expect(w.find('[data-action="value"]').text()).toContain('50 Ω')
+  })
+})
+
 describe('value button', () => {
   const doc: CircuitDoc = {
     parts: [

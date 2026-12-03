@@ -3,7 +3,7 @@ import { LAMP_NOMINAL_W, LED_NOMINAL_A } from './models'
 
 export interface PartVisual { lit: number; overloaded: boolean; hot: boolean } // lit 0..1
 
-export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, batteryHotA: 2 }
+export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, knobMaxW: 2, batteryHotA: 2 }
 
 /** Below these a light shows nothing at all. */
 const LIT_MIN_A = 0.0005 // LED current
@@ -43,6 +43,9 @@ export function derive(part: NetPart, r: PartResult): PartVisual {
       }
     case 'resistor':
       return { lit: 0, overloaded: r.power > RATINGS.resistorMaxW, hot: false }
+    case 'knob':
+      // Each section heats up on its own: near an end, a short one can burn while the total looks fine.
+      return { lit: 0, overloaded: r.sections?.some((w) => w > RATINGS.knobMaxW) ?? false, hot: false }
     case 'battery':
       return { lit: 0, overloaded: false, hot: absI > RATINGS.batteryHotA }
     default:

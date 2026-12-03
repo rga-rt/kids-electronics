@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIXTURES } from '../tests/engine/fixtures.ts'
-import { BATTERY_R_INT, WIRE_R, LAMP_R, ledIs } from '../engine/models.ts'
+import { BATTERY_R_INT, WIRE_R, LAMP_R, POT_MIN_R, ledIs } from '../engine/models.ts'
 
 const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.url))
 const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
@@ -18,7 +18,8 @@ const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
  * Build a deck. Every part is wired through a 0 V sense source `v_<id>` (+ at the a side,
  * − at the b side) so its branch current is the a→b current. A battery is its own sense
  * source: V(+ = internal node) in series with r_int from a, so i(v_<id>) is a→b (negative
- * when delivering), matching the engine convention.
+ * when delivering), matching the engine convention. A knob is two resistors meeting at its
+ * slider, with the sense source in the a→w branch; a pin wired to nothing is just a node of its own.
  */
 function deck(name, net) {
   const bat = net.parts.find((p) => p.kind === 'battery')
@@ -37,6 +38,16 @@ function deck(name, net) {
         lines.push(`v_${id} i_${id} ${b} DC ${p.params.voltage}`)
         sensed.push(p.id)
         continue
+      case 'knob': {
+        // Written out here rather than shared with the engine, so the reference checks the engine's formula.
+        const { ohms, position } = p.params
+        const w = nd(p.nodes.w)
+        lines.push(`r_${id}_aw ${a} x_${id} ${Math.max(POT_MIN_R, ohms * position)}`)
+        lines.push(`v_${id} x_${id} ${w} DC 0`)
+        lines.push(`r_${id}_wb ${w} ${b} ${Math.max(POT_MIN_R, ohms * (1 - position))}`)
+        sensed.push(p.id)
+        continue
+      }
       case 'switch':
       case 'button':
         if (p.params.closed !== true) continue

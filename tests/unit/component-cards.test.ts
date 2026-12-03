@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { COMPONENT_CARDS } from '../../content/components'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
-const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button'] as const
+const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button', 'knob'] as const
 
 describe('component cards', () => {
-  it('covers the six R0 components', () => {
+  it('covers every placeable component', () => {
     expect(Object.keys(COMPONENT_CARDS).sort()).toEqual([...kinds].sort())
   })
 
@@ -29,6 +29,13 @@ describe('component cards', () => {
 
   it('has units notes for battery, resistor and led', () => {
     for (const k of ['battery', 'resistor', 'led'] as const) expect(COMPONENT_CARDS[k].unitsNote).toBeDefined()
+  })
+
+  it('tells the curious about both knob values', () => {
+    for (const locale of ['es', 'en'] as const) {
+      expect(COMPONENT_CARDS.knob.unitsNote?.[locale]).toContain('1 kΩ')
+      expect(COMPONENT_CARDS.knob.unitsNote?.[locale]).toContain('50 Ω')
+    }
   })
 
   it('uses the brief LED examples', () => {

@@ -77,4 +77,20 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
     },
     try: { es: 'Prueba: aprieta el botón sin soltarlo. ¿Qué hace el foco?', en: 'Try: press and hold the button. What does the lamp do?' },
   },
+  knob: {
+    name: { es: 'Perilla', en: 'Dimmer knob' },
+    what: { es: 'Una perilla es una resistencia que puedes cambiar al girarla.', en: 'A dimmer knob is a resistor you can change by turning it.' },
+    does: {
+      es: 'Al girarla, cambia la resistencia entre la pata central y las otras. Con más resistencia pasa menos corriente.',
+      en: 'Turning it changes the resistance between the middle leg and each end. More resistance lets less current through.',
+    },
+    try: {
+      es: 'Prueba: conecta la perilla a un LED con su resistencia y gírala despacio. ¿Cuándo brilla más?',
+      en: 'Try: wire the knob to an LED and its resistor, then turn it slowly. When is it brightest?',
+    },
+    unitsNote: {
+      es: 'Se mide en ohmios (Ω). La perilla de 1 kΩ va bien con los LED; la de 50 Ω, con los motores.',
+      en: 'It is measured in ohms (Ω). The 1 kΩ knob suits LEDs; the 50 Ω knob suits motors.',
+    },
+  },
 }

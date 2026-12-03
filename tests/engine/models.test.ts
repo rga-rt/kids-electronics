@@ -11,6 +11,10 @@ describe('part models', () => {
     for (const k of ['resistor', 'lamp', 'wire', 'switch', 'button'] as const) expect(MODELS[k].pins).toEqual(['a', 'b'])
   })
 
+  it('the knob has a slider pin between its ends', () => {
+    expect(MODELS.knob.pins).toEqual(['a', 'w', 'b'])
+  })
+
   it('pinNode returns the node on a pin', () => {
     expect(pinNode(part, 'b')).toBe('y')
   })

@@ -5,6 +5,8 @@ import { PART_DEFS } from '../../lib/circuit/parts'
 import { pinOf, terminalPosition, terminalsOf } from '../../lib/circuit/geometry'
 import type { PlaceableKind, PlacedPart } from '../../lib/circuit/doc'
 import { useWorkbenchStore } from '../../stores/workbench'
+import es from '../../locales/es.json'
+import en from '../../locales/en.json'
 
 const kinds = Object.keys(PART_DEFS) as PlaceableKind[]
 const resistor = (rotation: PlacedPart['rotation'] = 0): PlacedPart => ({ id: 'r1', kind: 'resistor', x: 100, y: 100, rotation, params: { ohms: 330 } })
@@ -16,10 +18,37 @@ describe('PART_DEFS', () => {
   it('declares the same pins as the engine model of each kind', () => {
     for (const k of kinds) expect(Object.keys(PART_DEFS[k].pins), k).toEqual([...MODELS[k].pins])
   })
+  it('defines the knob: square, the slider below, 50 Ω and 1 kΩ', () => {
+    expect(PART_DEFS.knob.size).toEqual({ w: 88, h: 88 })
+    expect(Object.entries(PART_DEFS.knob.pins)).toEqual([['a', { dx: -44, dy: 22 }], ['w', { dx: 0, dy: 44 }], ['b', { dx: 44, dy: 22 }]])
+    expect(PART_DEFS.knob.poles).toBeUndefined()
+    expect(PART_DEFS.knob.values).toEqual([{ ohms: 50 }, { ohms: 1000 }])
+  })
+  it('lists every values list in ascending order, each setting the same one param', () => {
+    for (const k of kinds) {
+      const values = PART_DEFS[k].values
+      if (!values) continue
+      const keys = values.map((v) => Object.keys(v))
+      const key = keys[0]![0] as 'voltage' | 'ohms'
+      expect(keys, k).toEqual(values.map(() => [key]))
+      const list = values.map((v) => v[key]!)
+      expect(list, k).toEqual([...new Set(list)].sort((a, b) => a - b))
+    }
+  })
+  it('has a name in both languages for every kind and every pin', () => {
+    for (const messages of [es, en]) {
+      for (const k of kinds) {
+        expect((messages.parts as Record<string, string>)[k], k).toBeTruthy()
+        for (const pin of Object.keys(PART_DEFS[k].pins)) {
+          expect((messages.terminal as Record<string, string>)[PART_DEFS[k].poles?.[pin] ?? pin], `${k}:${pin}`).toBeTruthy()
+        }
+      }
+    }
+  })
   it('keeps the Release 0 sizes and pin offsets', () => {
     expect(PART_DEFS.battery.size).toEqual({ w: 60, h: 100 })
     expect(PART_DEFS.battery.pins).toEqual({ a: { dx: 0, dy: -50 }, b: { dx: 0, dy: 50 } })
-    for (const k of kinds.filter((k) => k !== 'battery')) {
+    for (const k of ['resistor', 'led', 'lamp', 'switch', 'button'] as const) {
       expect(PART_DEFS[k].size, k).toEqual({ w: 88, h: 44 })
       expect(PART_DEFS[k].pins, k).toEqual({ a: { dx: -44, dy: 0 }, b: { dx: 44, dy: 0 } })
     }
