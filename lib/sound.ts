@@ -25,7 +25,8 @@ const RECIPES: Record<SoundName, Note[]> = {
 
 let ctx: AudioContext | null = null
 
-function context(): AudioContext | null {
+/** The app's one AudioContext, made on first use; null where there is no Web Audio. May throw. */
+export function sharedAudioContext(): AudioContext | null {
   if (ctx) return ctx
   const g = globalThis as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }
   const Ctor = g.AudioContext ?? g.webkitAudioContext
@@ -40,7 +41,7 @@ function context(): AudioContext | null {
 export function playSound(name: SoundName, muted: boolean): void {
   if (muted) return
   try {
-    const c = context()
+    const c = sharedAudioContext()
     if (!c) return
     if (c.state === 'suspended') void c.resume?.()?.catch?.(() => {})
     const t0 = c.currentTime

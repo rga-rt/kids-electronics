@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import PopPuff from './PopPuff.vue'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import { PART_DEFS } from '~/lib/circuit/parts'
-import { LIT_MIN } from '~/engine/derive'
+import { isLightKind, LIT_MIN, type PartVisual } from '~/engine/derive'
 import { knobPosition } from '~/engine/parts/potentiometer'
 import { CAP_R, grabHalf } from '~/lib/circuit/knob'
 import { partArt as art, artExtras } from './partArt'
@@ -19,6 +19,10 @@ const props = defineProps<{
   flash?: boolean
   /** Radius of a knob's turning cap touch area (canvas units, follows the canvas scale). */
   capR?: number
+  /** Which way a motor turns (motors only). */
+  spin?: PartVisual['spin']
+  /** A motor whose propeller has taken off. */
+  flying?: boolean
 }>()
 
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
@@ -27,6 +31,14 @@ const size = computed(() => PART_DEFS[props.part.kind].size)
 const isKnob = computed(() => props.part.kind === 'knob')
 const grab = computed(() => grabHalf(props.capR ?? CAP_R))
 const position = computed(() => (isKnob.value ? Number(knobPosition(props.part).toFixed(2)).toString() : undefined))
+// What the art needs to draw: the part's own settings plus, for outputs that move, what they are doing.
+const artProps = computed(() => {
+  const { kind, params, rotation } = props.part
+  const live = kind === 'motor' ? { spin: props.spin, flying: props.flying, reduced: props.reduced, rotation }
+    : kind === 'buzzer' ? { reduced: props.reduced }
+    : {}
+  return { lit: props.lit, closed: params.closed === true, ...artExtras(kind, params), ...live }
+})
 // Corner radius of the overload tints: the knob's dial is round.
 const tintRx = computed(() => (isKnob.value ? size.value.w / 2 : 22))
 // Lift: scale 1.08 over 150 ms; settle: spring over 300 ms. Reduced motion: fade/highlight only.
@@ -58,6 +70,8 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     :data-lit="litAttr"
     :data-state="state"
     :data-position="position"
+    :data-spin="spin"
+    :data-flying="flying ? 'true' : undefined"
     :transform="transform"
     :opacity="baseOpacity"
   >
@@ -71,7 +85,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
       </g>
     </Transition>
     <g :class="[bodyClass, flicker ? 'fx-flicker' : '', popped ? 'grayscale' : '']">
-      <component :is="art[part.kind]" :lit="lit" :closed="part.params.closed === true" v-bind="artExtras(part.kind, part.params)" />
+      <component :is="art[part.kind]" v-bind="artProps" />
     </g>
     <rect
       v-if="state === 'overloaded'" data-fx="overload"
@@ -88,7 +102,8 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
       d="M-6 -34 L4 -14 L-8 -2 L6 14 L-4 34 M4 -14 L22 -20 M-8 -2 L-26 4"
       fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" class="pointer-events-none"
     />
-    <circle v-if="flash && lit > LIT_MIN && !popped" data-light-flash r="70" fill="#fff" filter="url(#soft)" class="part-flash pointer-events-none" />
+    <!-- First light, for lights only: over a buzzer or motor a white burst would read as light and hide what it does. -->
+    <circle v-if="flash && isLightKind(part.kind) && lit > LIT_MIN && !popped" data-light-flash r="70" fill="#fff" filter="url(#soft)" class="part-flash pointer-events-none" />
     <PopPuff v-if="puff" :reduced="!!reduced" @done="puff = false" />
     <!-- The knob's turning handle (usePointerDrag). Terminals are drawn in a later layer, so they win where they overlap. -->
     <circle v-if="isKnob" data-knob-cap :r="capR ?? CAP_R" fill="transparent" />

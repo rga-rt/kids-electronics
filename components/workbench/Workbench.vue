@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
-import { derive, UNLIT } from '~/engine/derive'
+import { derive, UNLIT, type PartVisual } from '~/engine/derive'
 import { pinOf, terminalOf, terminalsOf } from '~/lib/circuit/geometry'
 import { PART_DEFS } from '~/lib/circuit/parts'
 import { knobStep } from '~/lib/circuit/knob'
@@ -18,6 +18,8 @@ import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
 import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
 import { useTimers } from '~/composables/useTimers'
+import { useBuzzerSound } from '~/composables/useBuzzerSound'
+import { useLaunchClock } from '~/composables/useLaunch'
 import PartView from './PartView.vue'
 import WireView from './WireView.vue'
 import TerminalView from './TerminalView.vue'
@@ -162,15 +164,33 @@ watch(sim.confused, (c) => {
   later(5000, () => { confusedToast.value = false })
 })
 
-const netPartsById = computed(() => new Map(store.netlist.parts.map((q) => [q.id, q])))
-function visual(p: PlacedPart) {
-  const net = netPartsById.value.get(p.id)
+// What each part still in the circuit (popped ones are not) is doing, according to the latest result.
+const derived = computed(() => {
+  const out = new Map<string, PartVisual>()
   const r = sim.result.value
-  const res = r && r.ok ? r.parts[p.id] : undefined
-  const v = net && res ? derive(net, res) : UNLIT
+  if (!r?.ok) return out
+  for (const q of store.netlist.parts) {
+    const res = r.parts[q.id]
+    if (res) out.set(q.id, derive(q, res))
+  }
+  return out
+})
+function visual(p: PlacedPart) {
+  const v = derived.value.get(p.id) ?? UNLIT
   const state = store.health[p.id]?.popped ? 'popped' : v.hot ? 'hot' : v.overloaded ? 'overloaded' : 'ok'
-  return { lit: v.lit, state } as const
+  return { lit: v.lit, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
 }
+
+// Buzzers sound by their level; one that is popped or removed drops out of the levels and goes quiet.
+const buzzerLevels = computed(() => Object.fromEntries(
+  store.netlist.parts.filter((q) => q.kind === 'buzzer').map((q) => [q.id, derived.value.get(q.id)?.lit ?? 0]),
+))
+useBuzzerSound(() => buzzerLevels.value, () => props.muted)
+// Motors with enough volts for long enough throw their propeller.
+const launch = useLaunchClock(() => [...derived.value].filter(([, v]) => v.launchReady).map(([id]) => id))
+/** Propeller off the shaft: in the air, or, with reduced motion, tagged as launched while the power lasts. */
+const flying = (p: PlacedPart) =>
+  !store.health[p.id]?.popped && (launch.flying.value.has(p.id) || (reduced.value && launch.launched.value.has(p.id)))
 
 function wireGeom(wire: Wire) {
   const end = (tid: TerminalId) => {
@@ -255,6 +275,7 @@ function wireCurrent(id: string) {
           :reduced="reduced"
           :flash="racing"
           :cap-r="view.capR.value"
+          :flying="flying(p)"
         />
         <path
           v-if="drag.draft.value"

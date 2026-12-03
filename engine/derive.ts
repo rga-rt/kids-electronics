@@ -16,7 +16,7 @@ export const LIT_MIN = 0.05
 /** The part kinds that light up. */
 export const LIGHT_KINDS = ['lamp', 'led'] as const
 export type LightKind = (typeof LIGHT_KINDS)[number]
-const isLightKind = (k: string): k is LightKind => (LIGHT_KINDS as readonly string[]).includes(k)
+export const isLightKind = (k: string): k is LightKind => (LIGHT_KINDS as readonly string[]).includes(k)
 /** The part kinds that do something a kid can see or hear. */
 export const OUTPUT_KINDS = [...LIGHT_KINDS, 'buzzer', 'motor'] as const
 export type OutputKind = (typeof OUTPUT_KINDS)[number]

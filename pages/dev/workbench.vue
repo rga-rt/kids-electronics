@@ -8,10 +8,12 @@ const store = useWorkbenchStore()
 const route = useRoute()
 const empty = route.query.empty === '1'
 const knobDemo = route.query.demo === 'knob'
+const outputsDemo = route.query.demo === 'outputs'
 const tray: TrayItem[] = empty
   ? [{ kind: 'battery', params: { voltage: 3 } }, { kind: 'lamp' }]
   : [{ kind: 'battery', params: { voltage: 9 } }, { kind: 'switch' }, { kind: 'button' }, { kind: 'resistor', params: { ohms: 330 } }, { kind: 'led', params: { color: 'red' } }, { kind: 'lamp' }]
 if (knobDemo) tray.push({ kind: 'knob', params: { ohms: 1000 } })
+if (outputsDemo) tray.push({ kind: 'buzzer' }, { kind: 'motor' })
 // ?select=<part id> opens that part's card (used for screenshots).
 const pop = route.query.demo === 'pop'
 const lampDemo = route.query.demo === 'lamp'
@@ -58,7 +60,27 @@ function knobDoc(): CircuitDoc {
     ],
   }
 }
-store.loadDoc(perf50 ? perf50Doc() : knobDemo ? knobDoc() : lampDemo ? {
+// ?demo=outputs: 9 V through a switch into a motor and a buzzer side by side (the motor launches its
+// propeller). &volts=3 is gentler: no launch, slower fan, softer buzzer. &flip=1 wires the motor backwards.
+function outputsDoc(): CircuitDoc {
+  const [near, far] = route.query.flip === '1' ? ['b', 'a'] : ['a', 'b']
+  return {
+    parts: [
+      { id: 'bat', kind: 'battery', x: 320, y: 340, rotation: 0, params: { voltage: route.query.volts === '3' ? 3 : 9 } },
+      { id: 'sw', kind: 'switch', x: 430, y: 100, rotation: 0, params: { closed: true } },
+      { id: 'motor', kind: 'motor', x: 620, y: 250, rotation: 0, params: {} },
+      { id: 'buzzer', kind: 'buzzer', x: 620, y: 440, rotation: 0, params: {} },
+    ],
+    wires: [
+      { id: 'w1', from: 'bat:a', to: 'sw:a' },
+      { id: 'w2', from: 'sw:b', to: `motor:${near}` },
+      { id: 'w3', from: `motor:${far}`, to: 'bat:b' },
+      { id: 'w4', from: `motor:${near}`, to: 'buzzer:a' },
+      { id: 'w5', from: 'buzzer:b', to: `motor:${far}` },
+    ],
+  }
+}
+store.loadDoc(perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
     { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },
