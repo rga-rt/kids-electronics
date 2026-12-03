@@ -108,6 +108,8 @@
     "freePlay": "Every part is yours now! Keep building and testing.",
     "nudgeSwitch": "Try your switch: do the lamps go on and off?",
     "nudgeButton": "Try your button: hold it down, then let go.",
+    "nudgeSwitchAny": "Try your switch: does it turn on and off?",
+    "nudgeKnob": "Turn the knob all the way one way, then the other. What happens?",
     "collapse": "Hide",
     "expand": "Show my finished challenge"
   },

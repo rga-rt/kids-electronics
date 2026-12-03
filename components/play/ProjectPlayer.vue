@@ -8,7 +8,7 @@ import SparkBurst from '~/components/celebrate/SparkBurst.vue'
 import type { Peek } from '~/components/celebrate/AvatarPeek.vue'
 import PlayerPanel from './PlayerPanel.vue'
 import DoneBanner from './DoneBanner.vue'
-import { createProjectPlayer, hasPop } from '~/composables/useProjectPlayer'
+import { createProjectPlayer, hasPop, nudgeKey } from '~/composables/useProjectPlayer'
 import type { PlayerEvent } from '~/composables/useProjectPlayer'
 import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
@@ -66,10 +66,10 @@ const peek = computed<Peek | null>(() => {
   return s ? { kind: s.kind, reaction: s.reaction, label: s.label && resolve(s.label), text: resolve(s.text) } : null
 })
 const hint = (n: number): Said => ({ kind: 'hint', reaction: 'curious', label: { key: 'play.hint' }, text: { hint: Math.max(1, n) } })
-/** "Try your switch/button": not a hint (no label, no star cost). It goes when the goal moves on. */
+/** "Try your switch/button/knob": not a hint (no label, no star cost). It goes when the goal moves on. */
 let nudgeSaid: Said | null = null
-function sayNudge(control: 'switch' | 'button') {
-  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: control === 'switch' ? 'play.nudgeSwitch' : 'play.nudgeButton' } }
+function sayNudge(e: Extract<PlayerEvent, { type: 'nudge' }>) {
+  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: nudgeKey(e) } }
   if (said.value?.kind === 'oops') followUp = nudgeSaid
   else say(nudgeSaid)
 }
@@ -81,7 +81,7 @@ function onEvent(e: PlayerEvent) {
     playSound('cheer', muted.value)
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
-  else if (e.type === 'nudge') sayNudge(e.control)
+  else if (e.type === 'nudge') sayNudge(e)
   else if (e.type === 'step' || e.type === 'challenge') {
     dropNudge()
     if (e.type === 'step') playSound('ding', muted.value)

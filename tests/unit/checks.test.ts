@@ -7,6 +7,7 @@ import { solve } from '../../engine/solve'
 import { derive } from '../../engine/derive'
 import { toNetlist } from '../../lib/circuit/doc'
 import { bat, btn, controlParallel, healthy, lamp, led, loop, part, poppedHealth, res, sw, wire } from './fixtures/world1-docs'
+import { SOLUTIONS_2, buzzer, knob, motor, rheo, switchedMotor } from './fixtures/world2-docs'
 
 const empty: CircuitDoc = { parts: [], wires: [] }
 
@@ -219,5 +220,162 @@ describe('evaluate with a known result', () => {
   it('ignores a result that is not ok', () => {
     const doc = loop(bat(3), lamp('l1'))
     expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy, { ok: false, reason: 'no-converge' })).toBe(true)
+  })
+})
+
+describe('World 2 checks', () => {
+  const at = (doc: CircuitDoc, id: string, params: Record<string, unknown>): CircuitDoc => ({
+    ...doc,
+    parts: doc.parts.map((p) => (p.id === id ? { ...p, params: { ...p.params, ...params } } : p)),
+  })
+  /** The level of part `id` with every knob at `position`. */
+  const levelAt = (doc: CircuitDoc, id: string, position: number) => {
+    const net = toNetlist({ ...doc, parts: doc.parts.map((p) => (p.kind === 'knob' ? { ...p, params: { ...p.params, position } } : p)) }, healthy)
+    const r = solve(net)
+    if (!r.ok) throw new Error('no solve')
+    return derive(net.parts.find((p) => p.id === id)!, r.parts[id]!).lit
+  }
+
+  describe('knobControls', () => {
+    it('led: passes for 1 kΩ + 330 Ω + 1 LED (spread 0.66), fails with the 50 Ω knob', () => {
+      const doc = SOLUTIONS_2['w2-p1'].guided()
+      expect(levelAt(doc, 'led', 0.05)).toBeCloseTo(0.94, 1)
+      expect(levelAt(doc, 'led', 0.95)).toBeCloseTo(0.28, 1)
+      expect(evaluate({ type: 'knobControls', kind: 'led' }, doc, healthy)).toBe(true)
+      expect(evaluate({ type: 'knobControls', kind: 'led' }, rheo(bat(9), knob(50), [res(330), led()]), healthy)).toBe(false)
+    })
+
+    it('led count 2 spread 0.3: passes with two LEDs in series (spread 0.49), which miss the default spread', () => {
+      const doc = SOLUTIONS_2['w2-p1'].challenge()
+      expect(levelAt(doc, 'l1', 0.05) - levelAt(doc, 'l1', 0.95)).toBeCloseTo(0.49, 1)
+      expect(evaluate({ type: 'knobControls', kind: 'led', count: 2, spread: 0.3 }, doc, healthy)).toBe(true)
+      expect(evaluate({ type: 'knobControls', kind: 'led', count: 2 }, doc, healthy)).toBe(false)
+      expect(evaluate({ type: 'knobControls', kind: 'led', count: 3, spread: 0.3 }, doc, healthy)).toBe(false)
+    })
+
+    it('motor: passes with the 50 Ω knob (1.0 / 0.25), fails with the 1 kΩ knob', () => {
+      const doc = SOLUTIONS_2['w2-p6'].guided()
+      expect(levelAt(doc, 'm', 0.05)).toBeCloseTo(1, 1)
+      expect(levelAt(doc, 'm', 0.95)).toBeCloseTo(0.25, 1)
+      expect(evaluate({ type: 'knobControls', kind: 'motor' }, doc, healthy)).toBe(true)
+      expect(evaluate({ type: 'knobControls', kind: 'motor' }, rheo(bat(9), knob(1000), [motor()]), healthy)).toBe(false)
+    })
+
+    it('fails without a knob, with the knob out of the loop, or with the loop open', () => {
+      expect(evaluate({ type: 'knobControls', kind: 'led' }, loop(bat(9), res(330), led()), healthy)).toBe(false)
+      const bystander = loop(bat(9), res(330), led())
+      bystander.parts.push(knob(1000))
+      expect(evaluate({ type: 'knobControls', kind: 'led' }, bystander, healthy)).toBe(false)
+      const open = SOLUTIONS_2['w2-p6'].challenge()
+      expect(evaluate({ type: 'knobControls', kind: 'motor' }, open, healthy)).toBe(true)
+      expect(evaluate({ type: 'knobControls', kind: 'motor' }, at(open, 'sw', { closed: false }), healthy)).toBe(false)
+    })
+
+    it('does not care where the knob is turned right now', () => {
+      for (const position of [0, 0.3, 1]) {
+        expect(evaluate({ type: 'knobControls', kind: 'motor' }, at(SOLUTIONS_2['w2-p6'].guided(), 'k', { position }), healthy)).toBe(true)
+      }
+    })
+  })
+
+  describe('launched', () => {
+    it('is true at 9 V straight on the motor and false at 3 V', () => {
+      expect(evaluate({ type: 'launched' }, SOLUTIONS_2['w2-p5'].challenge(), healthy)).toBe(true)
+      expect(evaluate({ type: 'launched' }, SOLUTIONS_2['w2-p5'].guided(), healthy)).toBe(false)
+      expect(evaluate({ type: 'launched' }, loop(bat(9), lamp('l1')), healthy)).toBe(false)
+    })
+  })
+
+  describe('spins', () => {
+    it('follows the motor orientation, and neither direction passes with the switch open', () => {
+      const fwd = switchedMotor(3, 'forward')
+      const back = switchedMotor(3, 'backward')
+      expect(evaluate({ type: 'spins', direction: 'forward' }, fwd, healthy)).toBe(true)
+      expect(evaluate({ type: 'spins', direction: 'backward' }, fwd, healthy)).toBe(false)
+      expect(evaluate({ type: 'spins', direction: 'backward' }, back, healthy)).toBe(true)
+      expect(evaluate({ type: 'spins', direction: 'forward' }, back, healthy)).toBe(false)
+      for (const dir of ['forward', 'backward'] as const) {
+        expect(evaluate({ type: 'spins', direction: dir }, switchedMotor(3, 'forward', false), healthy)).toBe(false)
+        expect(evaluate({ type: 'spins', direction: dir }, switchedMotor(3, 'backward', false), healthy)).toBe(false)
+      }
+      expect(evaluate({ type: 'spins', direction: 'forward', count: 2 }, fwd, healthy)).toBe(false)
+    })
+  })
+
+  describe('output kinds in lit, controls and popped', () => {
+    it('controls button buzzer passes for a button-buzzer doorbell, not for a buzzer always on', () => {
+      expect(evaluate({ type: 'controls', control: 'button', kind: 'buzzer' }, SOLUTIONS_2['w2-p3'].guided(), healthy)).toBe(true)
+      expect(evaluate({ type: 'controls', control: 'button', kind: 'buzzer' }, loop(bat(9), buzzer()), healthy)).toBe(false)
+    })
+
+    it('the doorbell with a light passes both controls checks together', () => {
+      const both: Check = { type: 'allOf', checks: [{ type: 'controls', control: 'button', kind: 'buzzer' }, { type: 'controls', control: 'button', kind: 'lamp' }] }
+      expect(evaluate(both, SOLUTIONS_2['w2-p3'].challenge(), healthy)).toBe(true)
+      expect(evaluate(both, SOLUTIONS_2['w2-p3'].guided(), healthy)).toBe(false)
+    })
+
+    it('controls switch motor: a switched motor (the open switch stops it dead)', () => {
+      expect(evaluate({ type: 'controls', control: 'switch', kind: 'motor' }, switchedMotor(3, 'forward', false), healthy)).toBe(true)
+    })
+
+    it('lit motor: a motor on 3 V spins', () => {
+      expect(evaluate({ type: 'lit', kind: 'motor' }, SOLUTIONS_2['w2-p5'].guided(), healthy)).toBe(true)
+      expect(evaluate({ type: 'lit', kind: 'buzzer' }, SOLUTIONS_2['w2-p5'].guided(), healthy)).toBe(false)
+    })
+  })
+
+  it('every World 2 solution meets its goal from spec §5.4', () => {
+    const goals: Record<keyof typeof SOLUTIONS_2, [Check, Check]> = {
+      'w2-p1': [{ type: 'knobControls', kind: 'led' }, { type: 'knobControls', kind: 'led', count: 2, spread: 0.3 }],
+      'w2-p2': [{ type: 'lit', kind: 'lamp', count: 2, max: 0.4 }, { type: 'lit', kind: 'lamp', count: 2, min: 0.6 }],
+      'w2-p3': [
+        { type: 'controls', control: 'button', kind: 'buzzer' },
+        { type: 'allOf', checks: [{ type: 'controls', control: 'button', kind: 'buzzer' }, { type: 'controls', control: 'button', kind: 'lamp' }] },
+      ],
+      'w2-p4': [
+        { type: 'allOf', checks: [{ type: 'controls', control: 'switch', kind: 'motor' }, { type: 'spins', direction: 'forward' }] },
+        { type: 'spins', direction: 'backward' },
+      ],
+      'w2-p5': [{ type: 'lit', kind: 'motor' }, { type: 'launched' }],
+      'w2-p6': [
+        { type: 'knobControls', kind: 'motor' },
+        { type: 'allOf', checks: [{ type: 'knobControls', kind: 'motor' }, { type: 'controls', control: 'switch', kind: 'motor' }] },
+      ],
+    }
+    for (const [id, [g, c]] of Object.entries(goals) as Array<[keyof typeof SOLUTIONS_2, [Check, Check]]>) {
+      expect(evaluate(g, SOLUTIONS_2[id].guided(), healthy), `${id} guided`).toBe(true)
+      expect(evaluate(c, SOLUTIONS_2[id].challenge(), healthy), `${id} challenge`).toBe(true)
+    }
+  })
+
+  it('evaluate never mutates the doc, knob positions and control states included', () => {
+    const docs = [SOLUTIONS_2['w2-p6'].challenge(), SOLUTIONS_2['w2-p1'].challenge(), SOLUTIONS_2['w2-p3'].challenge(), switchedMotor(9, 'backward', false)]
+    const checks: Check[] = [
+      { type: 'knobControls', kind: 'motor' },
+      { type: 'knobControls', kind: 'led', count: 2, spread: 0.3 },
+      { type: 'launched' },
+      { type: 'spins', direction: 'backward' },
+      { type: 'controls', control: 'switch', kind: 'motor' },
+      { type: 'allOf', checks: [{ type: 'controls', control: 'button', kind: 'buzzer' }, { type: 'knobControls', kind: 'buzzer' }] },
+    ]
+    for (const doc of docs) {
+      const before = structuredClone(doc)
+      for (const c of checks) evaluate(c, doc, healthy)
+      expect(doc).toEqual(before)
+    }
+  })
+
+  it('gives the same answer with a known result as when solving', () => {
+    const docs = [SOLUTIONS_2['w2-p6'].challenge(), SOLUTIONS_2['w2-p5'].challenge(), switchedMotor(3, 'backward'), SOLUTIONS_2['w2-p3'].challenge()]
+    const checks: Check[] = [
+      { type: 'knobControls', kind: 'motor' },
+      { type: 'launched' },
+      { type: 'spins', direction: 'backward' },
+      { type: 'controls', control: 'button', kind: 'buzzer' },
+    ]
+    for (const doc of docs) {
+      const result = solve(toNetlist(doc, healthy))
+      for (const c of checks) expect(evaluate(c, doc, healthy, result)).toBe(evaluate(c, doc, healthy))
+    }
   })
 })

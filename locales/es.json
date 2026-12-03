@@ -108,6 +108,8 @@
     "freePlay": "¡Ahora tienes todas las piezas! Sigue armando y probando.",
     "nudgeSwitch": "Prueba tu interruptor: ¿se prenden y se apagan los focos?",
     "nudgeButton": "Prueba tu botón: mantenlo presionado y luego suéltalo.",
+    "nudgeSwitchAny": "Prueba tu interruptor: ¿se prende y se apaga?",
+    "nudgeKnob": "Gira la perilla de un lado a otro. ¿Qué pasa?",
     "collapse": "Ocultar",
     "expand": "Ver mi reto logrado"
   },

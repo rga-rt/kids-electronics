@@ -1,12 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope, nextTick, reactive } from 'vue'
-import { createProjectPlayer, HOLD_MS, HINT_MS, NUDGE_MS, type PlayerStore } from '../../composables/useProjectPlayer'
+import { createProjectPlayer, HOLD_MS, HINT_MS, NUDGE_MS, type PlayerEvent, type PlayerStore } from '../../composables/useProjectPlayer'
 import { WORLD_1 } from '../../content/world-1'
 import { FREE_PLAY_TRAY } from '../../content/parts'
 import { poppedKeyOf, toNetlist } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
-import type { CircuitDoc } from '../../lib/circuit/doc'
-import type { Check } from '../../content/schema'
+import type { CircuitDoc, TrayItem } from '../../lib/circuit/doc'
+import type { Check, Project } from '../../content/schema'
+import { SOLUTIONS_2, switchedMotor } from './fixtures/world2-docs'
+import { bat, loop, part } from './fixtures/world1-docs'
 
 const p1 = WORLD_1.find((p) => p.id === 'w1-p1')!
 const p2 = WORLD_1.find((p) => p.id === 'w1-p2')!
@@ -357,5 +359,207 @@ describe('useProjectPlayer: reusing the simulation result', () => {
     player.onResult(solve(store.netlist))
     expect(seen.at(-1)).toBeUndefined()
     scope.stop()
+  })
+})
+
+describe('useProjectPlayer: World 2 goals the kid must try out', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  const L = { es: 'x', en: 'x' }
+  const W2_TRAY: TrayItem[] = [
+    { kind: 'battery', params: { voltage: 9 } }, { kind: 'switch' }, { kind: 'button' }, { kind: 'knob', params: { ohms: 50 } },
+    { kind: 'motor' }, { kind: 'buzzer' }, { kind: 'lamp' },
+  ]
+  /** A one-step project: the guided step's goal, then the challenge's. */
+  const proj = (guided: Check, challenge: Check = { type: 'hasPart', kind: 'battery', count: 99 }): Project => ({
+    id: 'w2-p9', world: 2, order: 9, title: L, intro: L, tray: W2_TRAY,
+    guided: [{ text: L, check: guided }],
+    challenge: { goal: L, tray: W2_TRAY, check: challenge, hints: [L, L, L] },
+    learned: L,
+  })
+  function setup2(project: Project) {
+    const store = fakeStore()
+    const events: PlayerEvent[] = []
+    const scope = effectScope()
+    const player = scope.run(() => createProjectPlayer({ project, store, record: vi.fn(), onEvent: (e) => events.push(e) }))!
+    player.start()
+    return { store, player, events }
+  }
+  function show(s: ReturnType<typeof setup2>, doc: CircuitDoc) {
+    s.store.doc = structuredClone(doc)
+    s.player.onResult(solve(s.store.netlist))
+  }
+  const set = (doc: CircuitDoc, id: string, params: Record<string, unknown>): CircuitDoc => ({
+    ...doc, parts: doc.parts.map((p) => (p.id === id ? { ...p, params: { ...p.params, ...params } } : p)),
+  })
+  const nudges = (s: ReturnType<typeof setup2>) => s.events.filter((e) => e.type === 'nudge')
+
+  describe('w2-p4: allOf[controls switch motor, spins forward]', () => {
+    const fan = proj({ type: 'allOf', checks: [{ type: 'controls', control: 'switch', kind: 'motor' }, { type: 'spins', direction: 'forward' }] })
+
+    it('completes once the kid turns the fan off and on with the switch', async () => {
+      const s = setup2(fan)
+      show(s, switchedMotor(3, 'forward', false))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 2)
+      expect(s.player.phase.value).toBe('guided') // the goal itself is false while the switch is open
+      show(s, switchedMotor(3, 'forward', true))
+      await vi.advanceTimersByTimeAsync(HOLD_MS - 1)
+      expect(s.player.phase.value).toBe('guided')
+      await vi.advanceTimersByTimeAsync(1)
+      expect(s.player.phase.value).toBe('challenge')
+    })
+
+    it('does not complete if the switch was never tried, however long the fan spins', async () => {
+      const s = setup2(fan)
+      show(s, switchedMotor(3, 'forward', true))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 10)
+      expect(s.player.phase.value).toBe('guided')
+      show(s, switchedMotor(3, 'forward', false))
+      show(s, switchedMotor(3, 'forward', true))
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+      expect(s.player.phase.value).toBe('challenge')
+    })
+
+    it('a backwards fan tried both ways still is not the goal', async () => {
+      const s = setup2(fan)
+      show(s, switchedMotor(3, 'backward', false))
+      show(s, switchedMotor(3, 'backward', true))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+      expect(s.player.phase.value).toBe('guided')
+    })
+
+    it('nudges once with the neutral switch text: the target is a motor', async () => {
+      const s = setup2(fan)
+      show(s, switchedMotor(3, 'forward', true))
+      await vi.advanceTimersByTimeAsync(NUDGE_MS)
+      expect(nudges(s)).toEqual([{ type: 'nudge', control: 'switch', kind: 'motor' }])
+    })
+  })
+
+  it('w2-p3 challenge: a button with a buzzer and a lamp tests both with one press', async () => {
+    const bell = proj({ type: 'allOf', checks: [{ type: 'controls', control: 'button', kind: 'buzzer' }, { type: 'controls', control: 'button', kind: 'lamp' }] })
+    const s = setup2(bell)
+    const doc = SOLUTIONS_2['w2-p3'].challenge()
+    show(s, doc)
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+    expect(s.player.phase.value).toBe('guided')
+    show(s, set(doc, 'btn', { closed: true }))
+    show(s, doc)
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(s.player.phase.value).toBe('challenge')
+  })
+
+  describe('w2-p6: knob goals need the knob turned', () => {
+    const knobOnly = proj({ type: 'knobControls', kind: 'motor' })
+    const both = proj({ type: 'allOf', checks: [{ type: 'knobControls', kind: 'motor' }, { type: 'controls', control: 'switch', kind: 'motor' }] })
+    const turn = (doc: CircuitDoc, position: number) => set(doc, 'k', { position })
+
+    it('knobControls alone: completes only after the knob has turned half its travel', async () => {
+      const s = setup2(knobOnly)
+      const doc = SOLUTIONS_2['w2-p6'].guided()
+      show(s, turn(doc, 0.5))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+      expect(s.player.phase.value).toBe('guided')
+      show(s, turn(doc, 0.8))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+      expect(s.player.phase.value).toBe('guided')
+      show(s, turn(doc, 0.3))
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+      expect(s.player.phase.value).toBe('challenge')
+    })
+
+    it('knobControls alone: a turn seen before the circuit broke does not count', async () => {
+      const s = setup2(knobOnly)
+      const doc = SOLUTIONS_2['w2-p6'].guided()
+      show(s, turn(doc, 0.1))
+      show(s, { ...turn(doc, 0.5), wires: doc.wires.slice(1) })
+      show(s, turn(doc, 0.6))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+      expect(s.player.phase.value).toBe('guided')
+    })
+
+    it('knob and switch: needs the switch tried and the knob turned, in any order', async () => {
+      const s = setup2(both)
+      const doc = SOLUTIONS_2['w2-p6'].challenge() // switch closed
+      show(s, turn(doc, 0.2))
+      show(s, set(turn(doc, 0.2), 'sw', { closed: false }))
+      show(s, turn(doc, 0.2))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+      expect(s.player.phase.value).toBe('guided') // switch tested, knob not turned
+      show(s, set(turn(doc, 0.9), 'sw', { closed: false })) // turning with the motor off doesn't count
+      show(s, turn(doc, 0.5))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+      expect(s.player.phase.value).toBe('guided')
+      show(s, turn(doc, 0.8))
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+      expect(s.player.phase.value).toBe('challenge')
+    })
+
+    it('knob and switch: turning alone is not enough', async () => {
+      const s = setup2(both)
+      const doc = SOLUTIONS_2['w2-p6'].challenge()
+      for (const p of [0, 1, 0, 1]) show(s, turn(doc, p))
+      await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+      expect(s.player.phase.value).toBe('guided')
+    })
+
+    it('nudges once per goal to turn the knob (not a hint)', async () => {
+      const s = setup2(knobOnly)
+      const doc = SOLUTIONS_2['w2-p6'].guided()
+      show(s, doc)
+      await vi.advanceTimersByTimeAsync(NUDGE_MS)
+      expect(nudges(s)).toEqual([{ type: 'nudge', control: 'knob', kind: 'motor' }])
+      show(s, turn(doc, 0.6))
+      await vi.advanceTimersByTimeAsync(NUDGE_MS * 2)
+      expect(nudges(s)).toHaveLength(1)
+      expect(s.player.hintsShown.value).toBe(0)
+    })
+  })
+
+  it('a lamp switch goal still nudges with the lamp text kind', async () => {
+    const s = setup2(proj({ type: 'controls', control: 'switch', kind: 'lamp' }))
+    show(s, loop(bat(3), part('sw', 'switch', { closed: false }), part('l1', 'lamp')))
+    await vi.advanceTimersByTimeAsync(NUDGE_MS)
+    expect(nudges(s)).toEqual([{ type: 'nudge', control: 'switch', kind: 'lamp' }])
+  })
+
+  it('fires firstLight when a motor first spins or a buzzer first sounds', () => {
+    for (const doc of [loop(bat(3), part('m', 'motor')), loop(bat(9), part('bz', 'buzzer'))]) {
+      const s = setup2(proj({ type: 'launched' }))
+      show(s, doc)
+      expect(s.events.filter((e) => e.type === 'firstLight')).toHaveLength(1)
+    }
+  })
+
+  it('highlights the motor after a hint when the challenge is launched or spins', async () => {
+    for (const challenge of [{ type: 'launched' }, { type: 'spins', direction: 'backward' }] as Check[]) {
+      const s = setup2(proj({ type: 'hasPart', kind: 'battery', count: 0 + 1 }, challenge))
+      show(s, { parts: [bat(9)], wires: [] })
+      await vi.advanceTimersByTimeAsync(HOLD_MS)
+      expect(s.player.phase.value).toBe('challenge')
+      await vi.advanceTimersByTimeAsync(HINT_MS)
+      expect(s.player.highlight.value).toEqual([W2_TRAY.findIndex((i) => i.kind === 'motor')])
+    }
+  })
+})
+
+describe('nudgeKey', () => {
+  it('keeps the lamp wording for lights and uses a neutral one for buzzers and motors', async () => {
+    const { nudgeKey } = await import('../../composables/useProjectPlayer')
+    const es = (await import('../../locales/es.json')).default as { play: Record<string, string> }
+    const en = (await import('../../locales/en.json')).default as { play: Record<string, string> }
+    expect(nudgeKey({ type: 'nudge', control: 'switch', kind: 'lamp' })).toBe('play.nudgeSwitch')
+    expect(nudgeKey({ type: 'nudge', control: 'switch', kind: 'led' })).toBe('play.nudgeSwitch')
+    expect(nudgeKey({ type: 'nudge', control: 'switch', kind: 'motor' })).toBe('play.nudgeSwitchAny')
+    expect(nudgeKey({ type: 'nudge', control: 'switch', kind: 'buzzer' })).toBe('play.nudgeSwitchAny')
+    expect(nudgeKey({ type: 'nudge', control: 'button', kind: 'buzzer' })).toBe('play.nudgeButton')
+    expect(nudgeKey({ type: 'nudge', control: 'knob', kind: 'led' })).toBe('play.nudgeKnob')
+    for (const k of ['nudgeSwitch', 'nudgeSwitchAny', 'nudgeButton', 'nudgeKnob']) {
+      for (const text of [es.play[k], en.play[k]]) {
+        expect(text).toBeTruthy()
+        expect(text!.split(/\s+/).length).toBeLessThanOrEqual(25)
+      }
+    }
   })
 })

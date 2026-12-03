@@ -3,9 +3,9 @@
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
 import { evaluate as defaultEvaluate, findChecks, walkChecks } from '../lib/checks'
-import { UNTESTED, controlsIn, litCount, observe, tested } from '../lib/controlTest'
+import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
-import { isLit } from '../engine/derive'
+import { isActive, type OutputKind } from '../engine/derive'
 import type { Check, Project } from '../content/schema'
 import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
 import type { PartHealth } from '../engine/health'
@@ -19,14 +19,17 @@ export type PlayerEvent =
   | { type: 'hint'; n: number }
   | { type: 'done'; stars: Stars }
   | { type: 'firstLight' }
-  /** The switch/button circuit is right but the kid hasn't tried it both ways yet (not a hint). */
-  | { type: 'nudge'; control: 'switch' | 'button' }
+  /**
+   * The switch/button/knob circuit is right but the kid hasn't tried it yet (not a hint): both ways for a
+   * switch or button, from one side to the other for a knob. `kind` is the output it drives.
+   */
+  | { type: 'nudge'; control: 'switch' | 'button' | 'knob'; kind: OutputKind }
 
 /** A goal counts as met once it has stayed true this long without a break. */
 export const HOLD_MS = 500
 /** Hint n unlocks after HINT_MS × n in the challenge without the goal met. */
 export const HINT_MS = 40_000
-/** A right-but-untested switch/button circuit gets one nudge after this long (after the first-light cheer). */
+/** A right-but-untested switch/button/knob circuit gets one nudge after this long (after the first-light cheer). */
 export const NUDGE_MS = 4_000
 const EMPTY: CircuitDoc = { parts: [], wires: [] }
 
@@ -52,14 +55,24 @@ export interface PlayerOptions {
 
 const sameItem = (a: TrayItem, b: TrayItem) => a.kind === b.kind && JSON.stringify(a.params ?? {}) === JSON.stringify(b.params ?? {})
 
+/** The i18n key of a nudge's text: the lamp wording for a switch that drives lights, a neutral one otherwise. */
+export function nudgeKey(e: Extract<PlayerEvent, { type: 'nudge' }>): string {
+  if (e.control === 'knob') return 'play.nudgeKnob'
+  if (e.control === 'button') return 'play.nudgeButton'
+  return e.kind === 'lamp' || e.kind === 'led' ? 'play.nudgeSwitch' : 'play.nudgeSwitchAny'
+}
+
 /** The part kinds a check (or any check inside an allOf) asks to pop. */
 const poppedKinds = (c: Check | null | undefined): string[] => findChecks(c, 'popped').map((p) => p.kind)
 /** Does this check (or any check inside an allOf) ask for a popped part? */
 export const hasPop = (c: Check | null | undefined): boolean => poppedKinds(c).length > 0
 
-/** The kind a check is "about" (lights for lit/popped/controls/reversed), for hint highlights: its first leaf's. */
+/** The kind a check is "about" (the output for lit/popped/controls/knobControls, a motor for launched/spins), for hint highlights: its first leaf's. */
 function goalKind(c: Check): string {
-  for (const x of walkChecks(c)) if (x.type !== 'allOf') return x.kind
+  for (const x of walkChecks(c)) {
+    if (x.type === 'allOf') continue
+    return x.type === 'launched' || x.type === 'spins' ? 'motor' : x.kind
+  }
   return ''
 }
 
@@ -73,11 +86,11 @@ export function createProjectPlayer(opts: PlayerOptions) {
   let hold: ReturnType<typeof setTimeout> | null = null
   let hintTimers: Array<ReturnType<typeof setTimeout>> = []
   let sawLight = false
-  // Switch/button goals: what the kid has seen on the real circuit, and the once-per-goal nudge.
+  // Switch/button/knob goals: what the kid has done with the real circuit (per test check), and the once-per-goal nudge.
   let lastResult: SolveResult | null = null
   /** The netlist object `lastResult` answers, when known. */
   let lastNet: Netlist | null = null
-  let seen = UNTESTED
+  const seen = new Map<TestCheck, { state: TestState; passed: boolean }>()
   let nudged = false
   let nudge: ReturnType<typeof setTimeout> | null = null
 
@@ -117,14 +130,22 @@ export function createProjectPlayer(opts: PlayerOptions) {
   }
   /** A new goal: nothing seen yet, and it may nudge once. */
   function newGoal() {
-    seen = UNTESTED
+    seen.clear()
     nudged = false
     clearNudge()
   }
 
+  /** The first of the goal's tests the kid hasn't done yet, as a nudge. */
+  function nudgeFor(tests: TestCheck[]): PlayerEvent | null {
+    const t = tests.find((x) => !seen.get(x)?.passed)
+    return t ? { type: 'nudge', control: t.type === 'controls' ? t.control : 'knob', kind: t.kind } : null
+  }
+
   /**
    * Re-evaluate the current goal; start (or keep) the hold timer while true, drop it when false.
-   * A switch/button goal also needs the kid to have seen the lights on and off with the real circuit.
+   * Every switch/button/knob check in the goal also needs the kid to have tried it on the real circuit
+   * (lib/controlTest): each is tracked against its own structure, since the whole goal may be false
+   * meanwhile (allOf[controls switch motor, spins forward] is false while the switch is open).
    */
   function check() {
     const g = goal.value
@@ -132,20 +153,31 @@ export function createProjectPlayer(opts: PlayerOptions) {
     // The latest result spares a re-solve only when it answers the very netlist the store holds now.
     const fresh = lastNet !== null && lastNet === toRaw(store.netlist) ? lastResult : undefined
     const ok = check$(g, store.doc, store.health, fresh)
-    const ctl = controlsIn(g)
-    if (ctl) {
-      seen = observe(seen, ok, litCount(store.netlist, lastResult, ctl.kind), ctl.count ?? 1)
-      if (ok && !tested(seen)) {
+    const tests = testsIn(g)
+    if (tests.length) {
+      const look = { doc: store.doc, health: store.health, net: lastNet ?? store.netlist, result: lastResult, known: fresh, evaluate: check$ }
+      let built = true
+      let tried = true
+      for (const t of tests) {
+        // A goal that is just one controls check is its own structure: reuse its answer.
+        const r = lookAt(t, seen.get(t)?.state, look, t === g ? ok : undefined)
+        seen.set(t, { state: r.state, passed: r.passed })
+        built &&= r.structure
+        tried &&= r.passed
+      }
+      if (built && !tried) {
         if (!nudged && !nudge) {
           nudge = setTimeout(() => {
             nudge = null
             nudged = true
-            onEvent?.({ type: 'nudge', control: ctl.control })
+            const e = nudgeFor(testsIn(goal.value))
+            if (e) onEvent?.(e)
           }, NUDGE_MS)
         }
         return clearHold()
       }
       clearNudge()
+      if (!tried) return clearHold()
     }
     if (!ok) return clearHold()
     if (!hold) hold = setTimeout(met, HOLD_MS)
@@ -196,7 +228,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     lastResult = result
     lastNet = net
     if (!sawLight && result?.ok && phase.value !== 'intro') {
-      if (store.netlist.parts.some((p) => isLit(p, result))) {
+      if (store.netlist.parts.some((p) => isActive(p, result))) {
         sawLight = true
         onEvent?.({ type: 'firstLight' })
       }

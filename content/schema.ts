@@ -2,7 +2,8 @@
 import { z } from 'zod'
 import type { PlaceableKind, TrayItem } from '../lib/circuit/doc'
 import { BATTERY_VOLTAGES, type PartParams } from '../engine/types'
-import { LIGHT_KINDS, type LightKind } from '../engine/derive'
+import { OUTPUT_KINDS, type OutputKind } from '../engine/derive'
+import { KNOB_OHMS } from '../engine/models'
 
 /**
  * Text in both languages. Spanish is written first, directly in neutral Latin American
@@ -15,20 +16,29 @@ export type Localized = { es: string; en: string }
 
 /**
  * A goal stated as circuit behavior or topology, never pixel placement. See lib/checks.ts.
+ * `kind` in lit, popped, controls and knobControls is an output: a lamp or LED glows, a buzzer sounds, a motor
+ * spins. Its level (0..1) is the "brightness"; 0.05 or more counts as on. The doc and the store are never touched.
  * - hasPart: at least `count` (default 1) parts of `kind` on the workbench, popped ones included.
- * - lit: at least `count` (default 1) unpopped parts of `kind` glow with brightness in [min, max]
+ * - lit: at least `count` (default 1) unpopped parts of `kind` are on with a level in [min, max]
  *   (defaults 0.05 and 1).
  * - popped: some part of `kind` has popped.
- * - controls: with every `control` forced closed, at least `count` (default 1) of `kind` are lit;
- *   with every `control` forced open, none are. The doc and the store are never touched.
+ * - controls: with every `control` forced closed, at least `count` (default 1) of `kind` are on;
+ *   with every `control` forced open, none are.
+ * - knobControls: with every knob at 0.05 and then at 0.95, at least `count` (default 1) parts of `kind` change
+ *   level by `spread` (default 0.5) or more, and are on at one of the two.
+ * - launched: some motor has enough volts (7 V or more, either way round) to launch its propeller.
+ * - spins: at least `count` (default 1) motors turn in `direction`: V(+) − V(−) above 1 V (forward) or below −1 V.
  * - reversed: an unpopped LED is reverse-biased by more than 0.5 V inside a closed loop.
  * - allOf: every sub-check passes.
  */
 export type Check =
   | { type: 'hasPart'; kind: PlaceableKind; count?: number }
-  | { type: 'lit'; kind: LightKind; count?: number; min?: number; max?: number }
-  | { type: 'popped'; kind: LightKind }
-  | { type: 'controls'; control: 'switch' | 'button'; kind: LightKind; count?: number }
+  | { type: 'lit'; kind: OutputKind; count?: number; min?: number; max?: number }
+  | { type: 'popped'; kind: OutputKind }
+  | { type: 'controls'; control: 'switch' | 'button'; kind: OutputKind; count?: number }
+  | { type: 'knobControls'; kind: OutputKind; count?: number; spread?: number }
+  | { type: 'launched' }
+  | { type: 'spins'; direction: 'forward' | 'backward'; count?: number }
   | { type: 'reversed'; kind: 'led' }
   | { type: 'allOf'; checks: Check[] }
 
@@ -49,8 +59,8 @@ export interface Project {
 const nonEmpty = z.string().refine((s) => s.trim().length > 0, 'must not be empty')
 const LocalizedSchema: z.ZodType<Localized> = z.object({ es: nonEmpty, en: nonEmpty }).strict()
 
-const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button'])
-const LightKindSchema = z.enum(LIGHT_KINDS)
+const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button', 'knob', 'buzzer', 'motor'])
+const OutputKindSchema = z.enum(OUTPUT_KINDS)
 const ControlKindSchema = z.enum(['switch', 'button'])
 const count = z.number().int().positive().optional()
 const level = z.number().min(0).max(1).optional()
@@ -61,17 +71,27 @@ const PartParamsSchema: z.ZodType<PartParams> = z
     ohms: z.number().positive().optional(),
     color: z.enum(['red', 'yellow', 'green', 'blue']).optional(),
     closed: z.boolean().optional(),
+    position: z.number().min(0).max(1).optional(),
   })
   .strict()
 
-const TrayItemSchema: z.ZodType<TrayItem> = z.object({ kind: PlaceableKindSchema, params: PartParamsSchema.optional() }).strict()
+// A knob without its total resistance is an open circuit: a tray knob always says which one it is.
+const TrayItemSchema: z.ZodType<TrayItem> = z
+  .object({ kind: PlaceableKindSchema, params: PartParamsSchema.optional() })
+  .strict()
+  .refine((it) => it.kind !== 'knob' || (KNOB_OHMS as readonly number[]).includes(it.params?.ohms ?? Number.NaN), {
+    message: `a knob needs ohms: ${KNOB_OHMS.join(' or ')}`,
+  })
 
 export const CheckSchema: z.ZodType<Check> = z.lazy(() =>
   z.union([
     z.object({ type: z.literal('hasPart'), kind: PlaceableKindSchema, count }).strict(),
-    z.object({ type: z.literal('lit'), kind: LightKindSchema, count, min: level, max: level }).strict(),
-    z.object({ type: z.literal('popped'), kind: LightKindSchema }).strict(),
-    z.object({ type: z.literal('controls'), control: ControlKindSchema, kind: LightKindSchema, count }).strict(),
+    z.object({ type: z.literal('lit'), kind: OutputKindSchema, count, min: level, max: level }).strict(),
+    z.object({ type: z.literal('popped'), kind: OutputKindSchema }).strict(),
+    z.object({ type: z.literal('controls'), control: ControlKindSchema, kind: OutputKindSchema, count }).strict(),
+    z.object({ type: z.literal('knobControls'), kind: OutputKindSchema, count, spread: z.number().positive().max(1).optional() }).strict(),
+    z.object({ type: z.literal('launched') }).strict(),
+    z.object({ type: z.literal('spins'), direction: z.enum(['forward', 'backward']), count }).strict(),
     z.object({ type: z.literal('reversed'), kind: z.literal('led') }).strict(),
     z.object({ type: z.literal('allOf'), checks: z.array(CheckSchema).min(1) }).strict(),
   ]),

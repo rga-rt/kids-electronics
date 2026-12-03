@@ -170,6 +170,31 @@ describe('World 1 content', () => {
     expect(CheckSchema.safeParse({ type: 'allOf', checks: [{ type: 'hasPart', kind: 'lamp' }] }).success).toBe(true)
   })
 
+  it('CheckSchema takes the World 2 checks and every output kind', () => {
+    const ok = (c: unknown) => CheckSchema.safeParse(c).success
+    expect(ok({ type: 'knobControls', kind: 'led', count: 2, spread: 0.3 })).toBe(true)
+    expect(ok({ type: 'knobControls', kind: 'motor' })).toBe(true)
+    expect(ok({ type: 'knobControls', kind: 'knob' })).toBe(false)
+    expect(ok({ type: 'knobControls', kind: 'led', spread: 0 })).toBe(false)
+    expect(ok({ type: 'launched' })).toBe(true)
+    expect(ok({ type: 'launched', kind: 'motor' })).toBe(false)
+    expect(ok({ type: 'spins', direction: 'backward' })).toBe(true)
+    expect(ok({ type: 'spins', direction: 'up' })).toBe(false)
+    expect(ok({ type: 'controls', control: 'button', kind: 'buzzer' })).toBe(true)
+    expect(ok({ type: 'lit', kind: 'motor' })).toBe(true)
+    expect(ok({ type: 'hasPart', kind: 'knob' })).toBe(true)
+  })
+
+  it('ProjectSchema: a tray knob needs a total resistance, and a position stays in 0..1', () => {
+    const p = byId('w1-p1')
+    const withTray = (tray: unknown[]) => ProjectSchema.safeParse({ ...p, tray }).success
+    expect(withTray([{ kind: 'knob', params: { ohms: 50 } }, { kind: 'buzzer' }, { kind: 'motor' }])).toBe(true)
+    expect(withTray([{ kind: 'knob', params: { ohms: 1000, position: 1 } }])).toBe(true)
+    expect(withTray([{ kind: 'knob' }])).toBe(false)
+    expect(withTray([{ kind: 'knob', params: { ohms: 330 } }])).toBe(false)
+    expect(withTray([{ kind: 'knob', params: { ohms: 50, position: 1.5 } }])).toBe(false)
+  })
+
   it('ProjectSchema rejects a project with two hints or an empty translation', () => {
     const p = byId('w1-p1')
     expect(ProjectSchema.safeParse({ ...p, challenge: { ...p.challenge, hints: p.challenge.hints.slice(0, 2) } }).success).toBe(false)
