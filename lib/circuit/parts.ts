@@ -29,4 +29,6 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   button: INLINE,
   // Square, with the ends low on the sides and the slider ('w') at the bottom.
   knob: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, values: [...KNOB_OHMS].sort((a, b) => a - b).map((ohms) => ({ ohms })) },
+  buzzer: INLINE,
+  motor: { ...INLINE, poles: POLAR }, // a = '+', the red dot
 }

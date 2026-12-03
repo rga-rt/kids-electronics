@@ -8,7 +8,7 @@ describe('part models', () => {
   it('every model declares its pins', () => {
     expect(MODELS.battery.pins).toEqual(['a', 'b'])
     expect(MODELS.led.pins).toEqual(['a', 'b'])
-    for (const k of ['resistor', 'lamp', 'wire', 'switch', 'button'] as const) expect(MODELS[k].pins).toEqual(['a', 'b'])
+    for (const k of ['resistor', 'lamp', 'wire', 'switch', 'button', 'buzzer', 'motor'] as const) expect(MODELS[k].pins).toEqual(['a', 'b'])
   })
 
   it('the knob has a slider pin between its ends', () => {

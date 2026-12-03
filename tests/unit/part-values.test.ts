@@ -6,7 +6,7 @@ describe('part values', () => {
     expect(hasValue('battery')).toBe(true)
     expect(hasValue('resistor')).toBe(true)
     expect(hasValue('knob')).toBe(true)
-    for (const k of ['lamp', 'led', 'switch', 'button'] as const) expect(hasValue(k)).toBe(false)
+    for (const k of ['lamp', 'led', 'switch', 'button', 'buzzer', 'motor'] as const) expect(hasValue(k)).toBe(false)
   })
   it('cycles the battery 1.5 -> 3 -> 9 -> 1.5', () => {
     expect(nextValue('battery', { voltage: 1.5 })).toEqual({ voltage: 3 })

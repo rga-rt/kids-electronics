@@ -24,6 +24,16 @@ describe('PART_DEFS', () => {
     expect(PART_DEFS.knob.poles).toBeUndefined()
     expect(PART_DEFS.knob.values).toEqual([{ ohms: 50 }, { ohms: 1000 }])
   })
+  it('defines the buzzer and the motor: inline, no values, only the motor polarized (a = +)', () => {
+    for (const k of ['buzzer', 'motor'] as const) {
+      expect(PART_DEFS[k].size, k).toEqual({ w: 88, h: 44 })
+      expect(PART_DEFS[k].pins, k).toEqual({ a: { dx: -44, dy: 0 }, b: { dx: 44, dy: 0 } })
+      expect(PART_DEFS[k].values, k).toBeUndefined()
+    }
+    expect(PART_DEFS.buzzer.poles).toBeUndefined()
+    expect(PART_DEFS.motor.poles).toEqual({ a: 'plus', b: 'minus' })
+    expect([es.parts.buzzer, en.parts.buzzer, es.parts.motor, en.parts.motor]).toEqual(['Zumbador', 'Buzzer', 'Motor', 'Motor'])
+  })
   it('lists every values list in ascending order, each setting the same one param', () => {
     for (const k of kinds) {
       const values = PART_DEFS[k].values

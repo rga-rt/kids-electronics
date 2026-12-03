@@ -93,4 +93,36 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'It is measured in ohms (Ω). The 1 kΩ knob suits LEDs; the 50 Ω knob suits motors.',
     },
   },
+  buzzer: {
+    name: { es: 'Zumbador', en: 'Buzzer' },
+    what: { es: 'Un zumbador es una pieza que hace ruido cuando la corriente pasa por ella.', en: 'A buzzer is a part that makes a sound when current flows through it.' },
+    does: {
+      es: 'Con una pila más fuerte, el sonido sube de volumen y se hace más agudo. Si el camino se corta, se calla.',
+      en: 'A stronger battery makes it sound louder and higher. If the path is broken, it goes quiet.',
+    },
+    try: {
+      es: 'Prueba: conecta el zumbador con un botón y toca un ritmo. ¡Es tu propio timbre!',
+      en: 'Try: wire the buzzer to a button and tap out a rhythm. It is your very own doorbell!',
+    },
+    unitsNote: {
+      es: 'Su resistencia es de 300 ohmios (Ω). No tiene lado + ni −: suena igual en los dos sentidos.',
+      en: 'Its resistance is 300 ohms (Ω). It has no + or − side: it sounds the same either way round.',
+    },
+  },
+  motor: {
+    name: { es: 'Motor', en: 'Motor' },
+    what: { es: 'Un motor usa la corriente para girar. Este hace dar vueltas a una hélice.', en: 'A motor uses current to spin. This one turns a propeller round and round.' },
+    does: {
+      es: 'El punto rojo marca su lado +. Si cambias de lugar sus dos cables, gira al revés. Con más corriente, va más rápido.',
+      en: 'The red dot marks its + side. Swap its two wires and it spins backwards. More current makes it go faster.',
+    },
+    try: {
+      es: 'Prueba: conecta el punto rojo al + de la pila. Luego cambia los cables. ¿Hacia qué lado gira ahora?',
+      en: 'Try: connect the red dot to the battery’s + end. Then swap the wires. Which way does it spin now?',
+    },
+    unitsNote: {
+      es: 'Su resistencia es de solo 10 ohmios (Ω), así que pide mucha corriente. Aguanta hasta 12 voltios (V).',
+      en: 'Its resistance is only 10 ohms (Ω), so it draws lots of current. It can take up to 12 volts (V).',
+    },
+  },
 }

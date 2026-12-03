@@ -3,7 +3,7 @@ import { LAMP_R, WIRE_R, validOhms } from '../models'
 import { pinNode, type PartModel } from './types'
 
 /** A two-pin part that is just a conductance between `a` and `b`; 0 siemens means open. */
-function conductance(siemens: (p: NetPart) => number): PartModel {
+export function conductance(siemens: (p: NetPart) => number): PartModel {
   return {
     pins: ['a', 'b'],
     linear(p, s) {

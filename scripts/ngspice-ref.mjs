@@ -6,11 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIXTURES } from '../tests/engine/fixtures.ts'
-import { BATTERY_R_INT, WIRE_R, LAMP_R, POT_MIN_R, ledIs } from '../engine/models.ts'
+import { BATTERY_R_INT, WIRE_R, LAMP_R, BUZZER_R, MOTOR_R, POT_MIN_R, ledIs } from '../engine/models.ts'
 
 const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.url))
 const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
 const FLOOR = 1e-9 // currents below this are numerical noise; stored as 0
+/** The kinds written as a resistor of a fixed value (closed switches and buttons are wires). */
+const FIXED_R = { wire: WIRE_R, switch: WIRE_R, button: WIRE_R, lamp: LAMP_R, buzzer: BUZZER_R, motor: MOTOR_R }
 
 const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
 
@@ -54,8 +56,10 @@ function deck(name, net) {
       // falls through
       case 'wire':
       case 'resistor':
-      case 'lamp': {
-        const r = p.kind === 'resistor' ? p.params.ohms : p.kind === 'lamp' ? LAMP_R : WIRE_R
+      case 'lamp':
+      case 'buzzer':
+      case 'motor': {
+        const r = p.kind === 'resistor' ? p.params.ohms : FIXED_R[p.kind]
         lines.push(`r_${id} ${a} x_${id} ${r}`)
         break
       }

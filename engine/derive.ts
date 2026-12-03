@@ -1,19 +1,26 @@
 import type { NetPart, PartResult, SolveResult } from './types'
-import { LAMP_NOMINAL_W, LED_NOMINAL_A } from './models'
+import { BUZZER_ON_V, BUZZER_SPAN_V, LAMP_NOMINAL_W, LAUNCH_V, LED_NOMINAL_A, MOTOR_FULL_V, MOTOR_MAX_V } from './models'
 
-export interface PartVisual { lit: number; overloaded: boolean; hot: boolean } // lit 0..1
+// lit: the 0..1 activity level of an output (a light's glow, a buzzer's loudness, a motor's speed).
+// spin: which way a motor turns, 1 when V(a) > V(b); 0 when still. launchReady: enough volts to launch its propeller.
+export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean }
 
 export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, knobMaxW: 2, batteryHotA: 2 }
 
 /** Below these a light shows nothing at all. */
 const LIT_MIN_A = 0.0005 // LED current
 const LIT_MIN_W = 0.02 // lamp power
-/** The brightness (0..1) from which a light counts as "lit" for goals, cheers and flashes. */
+const MOTOR_NOISE_V = 1e-6 // motor volts: a motor with a loose leg reads solver noise, and must stand still
+/** The level (0..1) from which an output counts as on ("lit" for a light) for goals, cheers and flashes. */
 export const LIT_MIN = 0.05
 /** The part kinds that light up. */
 export const LIGHT_KINDS = ['lamp', 'led'] as const
 export type LightKind = (typeof LIGHT_KINDS)[number]
 const isLightKind = (k: string): k is LightKind => (LIGHT_KINDS as readonly string[]).includes(k)
+/** The part kinds that do something a kid can see or hear. */
+export const OUTPUT_KINDS = [...LIGHT_KINDS, 'buzzer', 'motor'] as const
+export type OutputKind = (typeof OUTPUT_KINDS)[number]
+const isOutputKind = (k: string): k is OutputKind => (OUTPUT_KINDS as readonly string[]).includes(k)
 
 // Moving current dots: still below DOT_MIN_A; speed (canvas units/s) ramps up to DOT_FULL_A.
 const DOT_MIN_A = 1e-4
@@ -21,42 +28,62 @@ const DOT_FULL_A = 0.05
 const DOT_BASE_SPEED = 40
 const DOT_EXTRA_SPEED = 400
 
-export const UNLIT: Readonly<PartVisual> = Object.freeze({ lit: 0, overloaded: false, hot: false })
+export const UNLIT: Readonly<PartVisual> = Object.freeze({ lit: 0, overloaded: false, hot: false, spin: 0, launchReady: false })
+
+const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 
 export function derive(part: NetPart, r: PartResult): PartVisual {
   const absI = Math.abs(r.current)
+  const absV = Math.abs(r.voltage)
   switch (part.kind) {
     case 'led': {
       // A reverse-biased LED (negative current) is never lit or overloaded.
       if (r.current < 0) return { ...UNLIT }
       return {
+        ...UNLIT,
         lit: r.current >= LIT_MIN_A ? Math.min(1, r.current / LED_NOMINAL_A) : 0,
         overloaded: r.current > RATINGS.ledMaxA,
-        hot: false,
       }
     }
     case 'lamp':
       return {
+        ...UNLIT,
         lit: r.power >= LIT_MIN_W ? Math.min(1, r.power / LAMP_NOMINAL_W) : 0,
         overloaded: r.power > RATINGS.lampMaxW,
-        hot: false,
       }
+    case 'buzzer':
+      return { ...UNLIT, lit: clamp01((absV - BUZZER_ON_V) / BUZZER_SPAN_V) }
+    case 'motor': {
+      const lit = absV < MOTOR_NOISE_V ? 0 : clamp01(absV / MOTOR_FULL_V)
+      return {
+        ...UNLIT,
+        lit,
+        overloaded: absV > MOTOR_MAX_V,
+        spin: lit === 0 ? 0 : r.voltage > 0 ? 1 : -1,
+        launchReady: absV >= LAUNCH_V,
+      }
+    }
     case 'resistor':
-      return { lit: 0, overloaded: r.power > RATINGS.resistorMaxW, hot: false }
+      return { ...UNLIT, overloaded: r.power > RATINGS.resistorMaxW }
     case 'knob':
       // Each section heats up on its own: near an end, a short one can burn while the total looks fine.
-      return { lit: 0, overloaded: r.sections?.some((w) => w > RATINGS.knobMaxW) ?? false, hot: false }
+      return { ...UNLIT, overloaded: r.sections?.some((w) => w > RATINGS.knobMaxW) ?? false }
     case 'battery':
-      return { lit: 0, overloaded: false, hot: absI > RATINGS.batteryHotA }
+      return { ...UNLIT, hot: absI > RATINGS.batteryHotA }
     default:
       return { ...UNLIT }
   }
 }
 
-/** Does this light glow (brightness LIT_MIN or more) in a solved circuit? False for non-lights and unsolved parts. */
-export function isLit(part: NetPart, result: Extract<SolveResult, { ok: true }>): boolean {
+/** Is this output on (level LIT_MIN or more) in a solved circuit? False for other parts and unsolved ones. */
+export function isActive(part: NetPart, result: Extract<SolveResult, { ok: true }>): boolean {
   const r = result.parts[part.id]
-  return isLightKind(part.kind) && r !== undefined && derive(part, r).lit >= LIT_MIN
+  return isOutputKind(part.kind) && r !== undefined && derive(part, r).lit >= LIT_MIN
+}
+
+/** `isActive` for lights only: does this lamp or LED glow? */
+export function isLit(part: NetPart, result: Extract<SolveResult, { ok: true }>): boolean {
+  return isLightKind(part.kind) && isActive(part, result)
 }
 
 export function dotSpeed(currentA: number): number {

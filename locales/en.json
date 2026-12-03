@@ -9,7 +9,9 @@
     "resistor": "Resistor",
     "switch": "Switch",
     "button": "Button",
-    "knob": "Dimmer knob"
+    "knob": "Dimmer knob",
+    "buzzer": "Buzzer",
+    "motor": "Motor"
   },
   "terminal": {
     "label": "{part} terminal {pole}",

@@ -6,8 +6,8 @@ import LedPart from './parts/LedPart.vue'
 import LampPart from './parts/LampPart.vue'
 import type { PartKind, PartParams } from '~/engine/types'
 
-// The knob borrows the resistor's art until its own dial is drawn.
-export const partArt = { battery: BatteryPart, switch: SwitchPart, button: ButtonPart, resistor: ResistorPart, led: LedPart, lamp: LampPart, knob: ResistorPart }
+// The knob, buzzer and motor borrow the resistor's art until their own is drawn.
+export const partArt = { battery: BatteryPart, switch: SwitchPart, button: ButtonPart, resistor: ResistorPart, led: LedPart, lamp: LampPart, knob: ResistorPart, buzzer: ResistorPart, motor: ResistorPart }
 
 /** Extra art props by kind: only the LED takes a colour (the other parts render fragments, so no stray attrs). */
 export const artExtras = (kind: PartKind, params?: PartParams) => (kind === 'led' ? { color: params?.color } : {})

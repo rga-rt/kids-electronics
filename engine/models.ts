@@ -3,6 +3,14 @@ import type { BatteryVoltage, LedColor, NetPart } from './types'
 export const BATTERY_R_INT: Record<BatteryVoltage, number> = { 1.5: 0.5, 3: 1, 9: 2 } // ohms
 export const WIRE_R = 1e-3 // wires and closed switches/buttons
 export const LAMP_R = 10 // ohms
+export const BUZZER_R = 300 // ohms
+export const BUZZER_ON_V = 1 // volts, either way round, below which the buzzer is silent
+export const BUZZER_SPAN_V = 8 // volts above BUZZER_ON_V that take it to full level
+export const MOTOR_R = 10 // ohms
+export const MOTOR_FULL_V = 6 // volts, either way round, for full speed
+export const MOTOR_MAX_V = 12 // volts above which the motor is overloaded
+export const LAUNCH_V = 7 // volts from which the motor launches its propeller
+export const SPIN_V = 1 // volts, with a sign, beyond which a motor counts as spinning that way
 export const KNOB_OHMS = [1000, 50] as const // the total resistances a knob comes in
 export const POT_MIN_R = 1 // ohms: a knob section never drops below this, even with the slider at an end
 export const LAMP_NOMINAL_W = 0.9 // the lamp's rated power: full brightness

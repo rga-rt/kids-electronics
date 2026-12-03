@@ -417,6 +417,27 @@ describe('the knob', () => {
   })
 })
 
+describe('the buzzer and the motor', () => {
+  const doc: CircuitDoc = {
+    parts: [
+      { id: 'z1', kind: 'buzzer', x: 300, y: 200, rotation: 0, params: {} },
+      { id: 'm1', kind: 'motor', x: 600, y: 200, rotation: 0, params: {} },
+    ],
+    wires: [],
+  }
+  it('render with named terminals, the motor ones by pole, and no value button', async () => {
+    const { w, store } = await render(doc)
+    const labels = (id: string) => w.findAll(`[data-terminal^="${id}:"]`).map((t) => t.attributes('aria-label'))
+    expect(labels('z1')).toEqual(['Terminal A de Zumbador', 'Terminal B de Zumbador'])
+    expect(labels('m1')).toEqual(['Terminal + de Motor', 'Terminal − de Motor'])
+    for (const id of ['z1', 'm1']) {
+      store.selectedId = id
+      await flushPromises()
+      expect(w.find('[data-action="value"]').exists()).toBe(false)
+    }
+  })
+})
+
 describe('value button', () => {
   const doc: CircuitDoc = {
     parts: [

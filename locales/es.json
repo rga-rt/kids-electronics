@@ -9,7 +9,9 @@
     "resistor": "Resistencia",
     "switch": "Interruptor",
     "button": "Botón",
-    "knob": "Perilla"
+    "knob": "Perilla",
+    "buzzer": "Zumbador",
+    "motor": "Motor"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",

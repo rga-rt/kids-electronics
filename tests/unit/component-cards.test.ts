@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { COMPONENT_CARDS } from '../../content/components'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
-const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button', 'knob'] as const
+const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button', 'knob', 'buzzer', 'motor'] as const
 
 describe('component cards', () => {
   it('covers every placeable component', () => {
@@ -36,6 +36,19 @@ describe('component cards', () => {
       expect(COMPONENT_CARDS.knob.unitsNote?.[locale]).toContain('1 kΩ')
       expect(COMPONENT_CARDS.knob.unitsNote?.[locale]).toContain('50 Ω')
     }
+  })
+
+  it('says the buzzer makes sound when current flows', () => {
+    expect(COMPONENT_CARDS.buzzer.what.es).toMatch(/ruido.*corriente|sonido.*corriente/)
+    expect(COMPONENT_CARDS.buzzer.what.en).toMatch(/sound.*current/)
+  })
+
+  it('explains the motor red + dot, and that swapping its wires reverses the spin', () => {
+    const { does } = COMPONENT_CARDS.motor
+    expect(does.es).toMatch(/punto rojo.*\+/)
+    expect(does.es).toMatch(/cables.*al revés/)
+    expect(does.en).toMatch(/red dot.*\+/)
+    expect(does.en).toMatch(/wires.*backwards/)
   })
 
   it('uses the brief LED examples', () => {

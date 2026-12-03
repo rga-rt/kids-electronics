@@ -27,7 +27,7 @@ const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick:
 // Part art is drawn around (0, 0); this box fits every kind.
 const ART_VIEWBOX = '-60 -66 120 132'
 // Static class names so Tailwind can see them.
-const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow' }
+const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow', buzzer: 'border-lime', motor: 'border-yellow' }
 
 const root = ref<HTMLElement | null>(null)
 const ghost = ref<{ item: TrayItem; x: number; y: number } | null>(null)

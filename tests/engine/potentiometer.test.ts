@@ -95,7 +95,7 @@ describe('potentiometer model', () => {
   it('is overloaded only when a section is above knobMaxW, whatever the sum', () => {
     const part = knob('a', 'w', 'b', 50)
     const r = (sections: [number, number]): PartResult => ({ current: 0, voltage: 0, power: sections[0] + sections[1], sections })
-    expect(derive(part, r([2, 2]))).toEqual({ lit: 0, overloaded: false, hot: false })
+    expect(derive(part, r([2, 2]))).toEqual({ lit: 0, overloaded: false, hot: false, spin: 0, launchReady: false })
     expect(derive(part, r([2.01, 0])).overloaded).toBe(true)
     expect(derive(part, r([0, 2.01])).overloaded).toBe(true)
   })
