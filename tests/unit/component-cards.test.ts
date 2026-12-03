@@ -51,6 +51,32 @@ describe('component cards', () => {
     expect(does.en).toMatch(/wires.*backwards/)
   })
 
+  it('writes short sentences: no semicolons in any card', () => {
+    for (const kind of kinds) {
+      for (const field of ['name', 'what', 'does', 'try', 'unitsNote'] as const) {
+        for (const locale of ['es', 'en'] as const) expect(COMPONENT_CARDS[kind][field]?.[locale] ?? '', `${kind}.${field}.${locale}`).not.toContain(';')
+      }
+    }
+  })
+
+  it('names the knob’s middle leg and the other two in the same words in both places', () => {
+    const { does, try: tryIt } = COMPONENT_CARDS.knob
+    for (const t of [does.es, tryIt.es]) {
+      expect(t).toContain('pata central')
+      expect(t).toContain('otras dos')
+    }
+    for (const t of [does.en, tryIt.en]) expect(t).toContain('middle leg')
+  })
+
+  it('has the motor try wiring the red dot to + and the other side to −, then swapping the wires', () => {
+    const t = COMPONENT_CARDS.motor.try
+    expect(t.es).toMatch(/punto rojo.*\+.*−/)
+    expect(t.es).toContain('intercambia los cables')
+    expect(t.es).not.toMatch(/\bcambia los cables/)
+    expect(t.en).toMatch(/red dot.*\+.*−/)
+    expect(t.en).toContain('swap the wires')
+  })
+
   it('uses the brief LED examples', () => {
     expect(COMPONENT_CARDS.led.what.es).toBe('Una lucecita que brilla cuando la corriente pasa por ella.')
     expect(COMPONENT_CARDS.led.try.es).toBe('Prueba: quita la resistencia. ¿Qué le pasa al LED?')

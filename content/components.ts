@@ -81,16 +81,16 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
     name: { es: 'Perilla', en: 'Dimmer knob' },
     what: { es: 'Una perilla es una resistencia que puedes cambiar al girarla.', en: 'A dimmer knob is a resistor you can change by turning it.' },
     does: {
-      es: 'Al girarla, cambia la resistencia entre la pata central y las otras. Con más resistencia pasa menos corriente.',
-      en: 'Turning it changes the resistance between the middle leg and each end. More resistance lets less current through.',
+      es: 'Al girarla, cambia la resistencia entre la pata central y las otras dos. Con más resistencia, pasa menos corriente.',
+      en: 'Turning it changes the resistance between the middle leg and the other two. More resistance lets less current through.',
     },
     try: {
-      es: 'Prueba: conecta la perilla a un LED con su resistencia y gírala despacio. ¿Cuándo brilla más?',
-      en: 'Try: wire the knob to an LED and its resistor, then turn it slowly. When is it brightest?',
+      es: 'Prueba: conecta la pata central y una de las otras dos a un LED con su resistencia. Luego gírala despacio. ¿Cuándo brilla más?',
+      en: 'Try: wire the middle leg and one of the other two to an LED and its resistor. Then turn it slowly. When is it brightest?',
     },
     unitsNote: {
-      es: 'Se mide en ohmios (Ω). La perilla de 1 kΩ va bien con los LED; la de 50 Ω, con los motores.',
-      en: 'It is measured in ohms (Ω). The 1 kΩ knob suits LEDs; the 50 Ω knob suits motors.',
+      es: 'Se mide en ohmios (Ω). La perilla de 1 kΩ va bien con los LED. La de 50 Ω va bien con los motores.',
+      en: 'It is measured in ohms (Ω). The 1 kΩ knob suits LEDs. The 50 Ω knob suits motors.',
     },
   },
   buzzer: {
@@ -102,7 +102,7 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
     },
     try: {
       es: 'Prueba: conecta el zumbador con un botón y toca un ritmo. ¡Es tu propio timbre!',
-      en: 'Try: wire the buzzer to a button and tap out a rhythm. It is your very own doorbell!',
+      en: 'Try: wire the buzzer to a button and tap out a rhythm. It’s your very own doorbell!',
     },
     unitsNote: {
       es: 'Su resistencia es de 300 ohmios (Ω). No tiene lado + ni −: suena igual en los dos sentidos.',
@@ -113,12 +113,12 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
     name: { es: 'Motor', en: 'Motor' },
     what: { es: 'Un motor usa la corriente para girar. Este hace dar vueltas a una hélice.', en: 'A motor uses current to spin. This one turns a propeller round and round.' },
     does: {
-      es: 'El punto rojo marca su lado +. Si cambias de lugar sus dos cables, gira al revés. Con más corriente, va más rápido.',
+      es: 'El punto rojo marca su lado +. Si intercambias sus dos cables, gira al revés. Con más corriente, va más rápido.',
       en: 'The red dot marks its + side. Swap its two wires and it spins backwards. More current makes it go faster.',
     },
     try: {
-      es: 'Prueba: conecta el punto rojo al + de la pila. Luego cambia los cables. ¿Hacia qué lado gira ahora?',
-      en: 'Try: connect the red dot to the battery’s + end. Then swap the wires. Which way does it spin now?',
+      es: 'Prueba: conecta el punto rojo al + de la pila y la otra punta al −. Luego intercambia los cables. ¿Hacia dónde gira ahora?',
+      en: 'Try: connect the red dot to the battery’s + and the other end to the −. Then swap the wires. Which way does it spin?',
     },
     unitsNote: {
       es: 'Su resistencia es de solo 10 ohmios (Ω), así que pide mucha corriente. Aguanta hasta 12 voltios (V).',

@@ -2,9 +2,13 @@ import { describe, it, expect } from 'vitest'
 import { ProjectSchema, CheckSchema } from '../../content/schema'
 import type { Check, Localized, Project } from '../../content/schema'
 import { WORLD_1 } from '../../content/world-1'
+import { WORLD_2 } from '../../content/world-2'
+import { ALL_PROJECTS, WORLDS, findProject, nextProject } from '../../content/worlds'
+import { FREE_PLAY_TRAY } from '../../content/parts'
 import { evaluate } from '../../lib/checks'
 import type { CircuitDoc } from '../../lib/circuit/doc'
-import { SOLUTIONS, bat, healthy, led, loop, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
+import { SOLUTIONS, bat, btn, healthy, led, loop, part, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
+import { SOLUTIONS_2, buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
 const byId = (id: string) => WORLD_1.find((p) => p.id === id)!
@@ -201,3 +205,274 @@ describe('World 1 content', () => {
     expect(ProjectSchema.safeParse({ ...p, learned: { es: p.learned.es, en: ' ' } }).success).toBe(false)
   })
 })
+
+const byId2 = (id: string) => WORLD_2.find((p) => p.id === id)!
+const volts = (tray: Project['tray']) => tray.filter((i) => i.kind === 'battery').map((i) => i.params?.voltage)
+const knobOhms = (tray: Project['tray']) => tray.filter((i) => i.kind === 'knob').map((i) => i.params?.ohms)
+
+/**
+ * The circuit a kid builds by doing exactly what the last hint says, starting from the guided build.
+ * Spelled out separately from SOLUTIONS_2 so a hint that drifts from its circuit shows up here.
+ */
+const LAST_HINT_DOCS: Record<string, () => CircuitDoc> = {
+  // "Borra el cable que llega al −. Une el primer LED con el segundo, y el segundo con el −."
+  'w2-p1': () => rheo(bat(9), knob(1000), [res(330), led('l1'), led('l2')]),
+  // "Borra los cables. Une una punta de cada foco con el +, y la otra punta con el −."
+  'w2-p2': () => parallel(bat(3), lamp('l1'), lamp('l2')),
+  // "Usa la pila de 3 V. Une el botón con el zumbador y con el foco. Une sus otras puntas con el −."
+  'w2-p3': () => controlFanOut(bat(3), btn(), buzzer(), lamp('l1')),
+  // "Une el interruptor con la punta sin punto rojo, y el punto rojo con el −. Toca el interruptor."
+  'w2-p4': () => switchedMotor(3, 'backward', true),
+  // "Cambia la pila de 3 V por la de 9 V. Une su + con el punto rojo, y su − con la otra punta."
+  'w2-p5': () => loop(bat(9), motor()),
+  // "Borra el cable del + de la pila. Une el + con el interruptor, y el interruptor con la perilla."
+  'w2-p6': () => rheo(bat(9), knob(50), [motor()], [part('sw', 'switch', { closed: true })]),
+}
+
+describe('World 2 content', () => {
+  it('has six projects with unique ids, world 2, ordered 1..6', () => {
+    expect(WORLD_2.map((p) => p.id)).toEqual(['w2-p1', 'w2-p2', 'w2-p3', 'w2-p4', 'w2-p5', 'w2-p6'])
+    expect(WORLD_2.map((p) => p.order)).toEqual([1, 2, 3, 4, 5, 6])
+    for (const p of WORLD_2) expect(p.world).toBe(2)
+  })
+
+  it('uses the spec titles and challenge goals', () => {
+    expect(WORLD_2.map((p) => p.title.es)).toEqual([
+      'La perilla mágica',
+      'En fila o lado a lado',
+      'El timbre',
+      'El ventilador',
+      'El platillo volador',
+      'Control total',
+    ])
+    expect(WORLD_2.map((p) => p.challenge.goal.es)).toEqual([
+      'Que la perilla controle dos LEDs a la vez.',
+      'Haz que dos focos brillen tan fuerte como uno solo.',
+      'Un timbre que también prende una luz.',
+      'Haz que el ventilador gire al revés.',
+      '¡Haz que la hélice despegue!',
+      'Ventilador con perilla y un interruptor para apagarlo.',
+    ])
+  })
+
+  it('ends each guided build with the spec check', () => {
+    const last = (id: string) => lastGuided(byId2(id))
+    expect(last('w2-p1')).toEqual({ type: 'knobControls', kind: 'led' })
+    expect(last('w2-p2')).toEqual({ type: 'lit', kind: 'lamp', count: 2, max: 0.4 })
+    expect(last('w2-p3')).toEqual({ type: 'controls', control: 'button', kind: 'buzzer' })
+    expect(last('w2-p4')).toEqual({ type: 'allOf', checks: [{ type: 'controls', control: 'switch', kind: 'motor' }, { type: 'spins', direction: 'forward' }] })
+    expect(last('w2-p5')).toEqual({ type: 'lit', kind: 'motor' })
+    expect(last('w2-p6')).toEqual({ type: 'knobControls', kind: 'motor' })
+  })
+
+  it('uses the spec challenge checks', () => {
+    const ch = (id: string) => byId2(id).challenge.check
+    expect(ch('w2-p1')).toEqual({ type: 'knobControls', kind: 'led', count: 2, spread: 0.3 })
+    expect(ch('w2-p2')).toEqual({ type: 'lit', kind: 'lamp', count: 2, min: 0.6 })
+    expect(ch('w2-p3')).toEqual({ type: 'allOf', checks: [{ type: 'controls', control: 'button', kind: 'buzzer' }, { type: 'controls', control: 'button', kind: 'lamp' }] })
+    expect(ch('w2-p4')).toEqual({ type: 'spins', direction: 'backward' })
+    expect(ch('w2-p5')).toEqual({ type: 'launched' })
+    expect(ch('w2-p6')).toEqual({ type: 'allOf', checks: [{ type: 'knobControls', kind: 'motor' }, { type: 'controls', control: 'switch', kind: 'motor' }] })
+  })
+
+  it('gives each tray the voltages and knobs its circuits need', () => {
+    const p1 = byId2('w2-p1')
+    expect(volts(p1.tray)).toEqual([9])
+    expect(knobOhms(p1.tray)).toEqual([1000])
+    expect(p1.tray.filter((i) => i.kind === 'resistor').map((i) => i.params?.ohms)).toEqual([330])
+    expect(volts(byId2('w2-p2').tray)).toEqual([3])
+    expect(volts(byId2('w2-p2').challenge.tray)).toEqual([3])
+    expect(volts(byId2('w2-p3').tray)).toEqual([9])
+    expect(volts(byId2('w2-p3').challenge.tray)).toEqual([3]) // a lamp pops at 9 V
+    expect(volts(byId2('w2-p4').tray)).toEqual([3])
+    expect(volts(byId2('w2-p4').challenge.tray)).toEqual([3])
+    expect(volts(byId2('w2-p5').tray)).toEqual([3])
+    expect(volts(byId2('w2-p5').challenge.tray)).toEqual([3, 9])
+    const p6 = byId2('w2-p6')
+    expect(knobOhms(p6.tray)).toEqual([50])
+    expect(knobOhms(p6.challenge.tray)).toEqual([50])
+    expect(p6.challenge.tray.map((i) => i.kind)).toContain('switch')
+  })
+
+  it('says in w2-p4 to connect the motor’s + (red dot) toward the battery’s +', () => {
+    const text = byId2('w2-p4').guided.map((s) => s.text)
+    expect(text.some((t) => /punto rojo/.test(t.es) && /\+/.test(t.es))).toBe(true)
+    expect(text.some((t) => /red dot/.test(t.en) && /\+/.test(t.en))).toBe(true)
+  })
+
+  it('invites turning the knob in knob steps, and trying both ways in switch and button steps', () => {
+    for (const p of WORLD_2) {
+      for (const s of p.guided) {
+        const types = findAllTypes(s.check)
+        if (types.has('knobControls')) {
+          expect(s.text.es, p.id).toMatch(/[Gg]ira/)
+          expect(s.text.en, p.id).toMatch(/[Tt]urn/)
+        }
+        if (types.has('controls')) {
+          expect(s.text.es, p.id).toMatch(/[Tt]oca|[Mm]antén/)
+          expect(s.text.en, p.id).toMatch(/[Tt]ap|[Hh]old/)
+        }
+      }
+    }
+  })
+
+  for (const p of WORLD_2) {
+    describe(p.id, () => {
+      it('parses with ProjectSchema', () => {
+        expect(ProjectSchema.parse(p)).toEqual(p)
+      })
+
+      it('has every localized field non-empty in both languages, English written separately', () => {
+        for (const [field, l] of localizedFields(p)) {
+          expect(l.es.trim(), `${field}.es`).not.toBe('')
+          expect(l.en.trim(), `${field}.en`).not.toBe('')
+          expect(l.es, field).not.toBe(l.en)
+        }
+      })
+
+      it('has 3 hints, the first with the kid’s name, and nothing but {name} as a placeholder', () => {
+        expect(p.challenge.hints).toHaveLength(3)
+        expect(p.challenge.hints[0].es).toContain('{name}')
+        expect(p.challenge.hints[0].en).toContain('{name}')
+        for (const [field, l] of localizedFields(p)) {
+          for (const locale of ['es', 'en'] as const) {
+            for (const ph of l[locale].match(/\{[^}]*\}/g) ?? []) expect(ph, `${field}.${locale}`).toBe('{name}')
+          }
+        }
+      })
+
+      it('keeps guided steps and hints at 25 words or fewer, with no semicolons', () => {
+        for (const l of [...p.guided.map((s) => s.text), ...p.challenge.hints]) {
+          for (const locale of ['es', 'en'] as const) {
+            expect(words(l[locale]), l[locale]).toBeLessThanOrEqual(25)
+            expect(l[locale], l[locale]).not.toContain(';')
+          }
+        }
+      })
+
+      const sol = SOLUTIONS_2[p.id as keyof typeof SOLUTIONS_2]
+      it('passes every guided step and the final guided check with the hand-built solution', () => {
+        const doc = sol.guided()
+        for (const step of p.guided) expect(evaluate(step.check, doc, healthy), step.text.en).toBe(true)
+      })
+
+      it('passes the challenge check with the hand-built solution and with the last hint’s circuit', () => {
+        expect(evaluate(p.challenge.check, sol.challenge(), healthy)).toBe(true)
+        expect(evaluate(p.challenge.check, LAST_HINT_DOCS[p.id]!(), healthy)).toBe(true)
+      })
+
+      it('does not meet the challenge with the guided build alone', () => {
+        expect(evaluate(p.challenge.check, sol.guided(), healthy)).toBe(false)
+      })
+
+      it('fails the final guided check and the challenge on an empty workbench', () => {
+        const empty: CircuitDoc = { parts: [], wires: [] }
+        expect(evaluate(lastGuided(p), empty, healthy)).toBe(false)
+        expect(evaluate(p.challenge.check, empty, healthy)).toBe(false)
+      })
+
+      it('only needs parts (and values) that its trays offer', () => {
+        const offered = (tray: Project['tray'], doc: CircuitDoc) => {
+          for (const x of doc.parts) {
+            const match = tray.some((i) => i.kind === x.kind
+              && (x.kind !== 'battery' || i.params?.voltage === x.params.voltage)
+              && (x.kind !== 'knob' || i.params?.ohms === x.params.ohms)
+              && (x.kind !== 'resistor' || i.params?.ohms === x.params.ohms))
+            expect(match, `${p.id}: ${x.kind} ${JSON.stringify(x.params)}`).toBe(true)
+          }
+        }
+        offered(p.tray, sol.guided())
+        offered(p.challenge.tray, sol.challenge())
+        offered(p.challenge.tray, LAST_HINT_DOCS[p.id]!())
+      })
+    })
+  }
+
+  describe('wrong circuits', () => {
+    it('w2-p1: one LED does not meet the two-LED challenge, and a knob wired by its two ends controls nothing', () => {
+      const p = byId2('w2-p1')
+      expect(evaluate(p.challenge.check, SOLUTIONS_2['w2-p1'].guided(), healthy)).toBe(false)
+      // battery + → knob a, knob b (not the slider) → resistor → LED → battery −
+      const ends = rheo(bat(9), knob(1000), [res(330), led()])
+      ends.wires = ends.wires.map((w) => (w.from === 'k:w' ? { ...w, from: 'k:b' } : w))
+      expect(evaluate(lastGuided(p), ends, healthy)).toBe(false)
+    })
+
+    it('w2-p2: side by side is too bright for the guided goal, in a row too dim for the challenge', () => {
+      const p = byId2('w2-p2')
+      expect(evaluate(lastGuided(p), parallel(bat(3), lamp('l1'), lamp('l2')), healthy)).toBe(false)
+      expect(evaluate(p.challenge.check, loop(bat(3), lamp('l1'), lamp('l2')), healthy)).toBe(false)
+    })
+
+    it('w2-p3: with the 9 V battery the lamp pops, and a lamp in a row with the buzzer stays dark', () => {
+      const p = byId2('w2-p3')
+      expect(evaluate(p.challenge.check, controlFanOut(bat(9), btn(), buzzer(), lamp('l1')), poppedHealth('l1'))).toBe(false)
+      expect(evaluate(p.challenge.check, loop(bat(3), btn(), buzzer(), lamp('l1')), healthy)).toBe(false)
+    })
+
+    it('w2-p4: the switch bypassed fails, and so does the fan wired backwards in the guided build', () => {
+      const p = byId2('w2-p4')
+      const bypassed = switchedMotor(3, 'forward', false)
+      bypassed.wires.push(wire('sw:a', 'sw:b'))
+      expect(evaluate(lastGuided(p), bypassed, healthy)).toBe(false)
+      expect(evaluate(lastGuided(p), switchedMotor(3, 'backward', true), healthy)).toBe(false)
+      expect(evaluate(p.challenge.check, switchedMotor(3, 'forward', true), healthy)).toBe(false)
+      expect(evaluate(p.challenge.check, switchedMotor(3, 'backward', false), healthy)).toBe(false)
+    })
+
+    it('w2-p5: 3 V spins the motor but does not launch it', () => {
+      const p = byId2('w2-p5')
+      expect(evaluate(lastGuided(p), loop(bat(3), motor()), healthy)).toBe(true)
+      expect(evaluate(p.challenge.check, loop(bat(3), motor()), healthy)).toBe(false)
+    })
+
+    it('w2-p6: the 1 kΩ knob cannot control the motor, and a switch bypassed fails the challenge', () => {
+      const p = byId2('w2-p6')
+      expect(evaluate(lastGuided(p), rheo(bat(9), knob(1000), [motor()]), healthy)).toBe(false)
+      expect(evaluate(p.challenge.check, rheo(bat(9), knob(1000), [motor()], [part('sw', 'switch', { closed: true })]), healthy)).toBe(false)
+      const bypassed = rheo(bat(9), knob(50), [motor()], [part('sw', 'switch', { closed: false })])
+      bypassed.wires.push(wire('sw:a', 'sw:b'))
+      expect(evaluate(p.challenge.check, bypassed, healthy)).toBe(false)
+      expect(evaluate(p.challenge.check, rheo(bat(9), knob(50), [motor()]), healthy)).toBe(false)
+    })
+  })
+})
+
+describe('worlds', () => {
+  it('lists World 1 then World 2, and every project once in path order', () => {
+    expect(WORLDS).toEqual([WORLD_1, WORLD_2])
+    expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2].map((p) => p.id))
+    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(11)
+  })
+
+  it('finds projects by id', () => {
+    expect(findProject('w2-p3')?.title.es).toBe('El timbre')
+    expect(findProject('w1-p1')?.id).toBe('w1-p1')
+    expect(findProject('w9-p9')).toBeUndefined()
+  })
+
+  it('goes on to the next project across the world boundary, and stops at the last', () => {
+    expect(nextProject('w1-p4')?.id).toBe('w1-p5')
+    expect(nextProject('w1-p5')?.id).toBe('w2-p1')
+    expect(nextProject('w2-p5')?.id).toBe('w2-p6')
+    expect(nextProject('w2-p6')).toBeUndefined()
+    expect(nextProject('nope')).toBeUndefined()
+  })
+})
+
+describe('free play tray', () => {
+  it('offers every World 1 and World 2 part, both knobs included', () => {
+    expect(FREE_PLAY_TRAY).toHaveLength(16)
+    expect(knobOhms(FREE_PLAY_TRAY)).toEqual([50, 1000])
+    for (const k of ['buzzer', 'motor'] as const) expect(FREE_PLAY_TRAY.filter((i) => i.kind === k)).toHaveLength(1)
+    for (const p of ALL_PROJECTS) {
+      for (const it of [...p.tray, ...p.challenge.tray]) {
+        expect(FREE_PLAY_TRAY.some((f) => f.kind === it.kind && JSON.stringify(f.params ?? {}) === JSON.stringify(it.params ?? {})), `${p.id}: ${JSON.stringify(it)}`).toBe(true)
+      }
+    }
+  })
+})
+
+function findAllTypes(c: Check): Set<string> {
+  return new Set(c.type === 'allOf' ? c.checks.flatMap((x) => [...findAllTypes(x)]) : [c.type])
+}

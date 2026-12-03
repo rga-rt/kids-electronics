@@ -1,16 +1,17 @@
-// Writes the Spanish World 1 text to docs/content-review/world-1-es.md for review.
+// Writes the Spanish text of each world to docs/content-review/world-<n>-es.md for review.
 // Run with: npx tsx scripts/export-content.ts
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WORLD_1 } from '../content/world-1'
+import { WORLD_2 } from '../content/world-2'
+import type { Project } from '../content/schema'
 import { COMPONENT_CARDS } from '../content/components'
 import type { TrayItem } from '../lib/circuit/doc'
 import { valueLabel } from '../lib/circuit/values'
 import es from '../locales/es.json'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const out = resolve(root, 'docs/content-review/world-1-es.md')
 
 // Just enough of vue-i18n for the value tags: "units.volts" with {value}, from the Spanish messages.
 const t = (key: string, named: Record<string, unknown> = {}): string => {
@@ -28,42 +29,48 @@ function trayLine(tray: TrayItem[]): string {
     .join(', ')
 }
 
-const lines: string[] = [
-  '# Mundo 1: El circuito (texto en español para revisión)',
-  '',
-  '`{name}` se reemplaza por el nombre del niño o la niña.',
-  '',
-]
+function exportWorld(n: number, title: string, projects: Project[]) {
+  const out = resolve(root, `docs/content-review/world-${n}-es.md`)
+  const lines: string[] = [
+    `# Mundo ${n}: ${title} (texto en español para revisión)`,
+    '',
+    '`{name}` se reemplaza por el nombre del niño o la niña.',
+    '',
+  ]
 
-for (const p of WORLD_1) {
-  lines.push(
-    `## ${p.order}. ${p.title.es}`,
-    '',
-    p.intro.es,
-    '',
-    `**Piezas:** ${trayLine(p.tray)}`,
-    '',
-    '### Paso a paso',
-    '',
-    ...p.guided.map((s, i) => `${i + 1}. ${s.text.es}`),
-    '',
-    '### Reto',
-    '',
-    `**${p.challenge.goal.es}**`,
-    '',
-    `**Piezas:** ${trayLine(p.challenge.tray)}`,
-    '',
-    '### Pistas',
-    '',
-    ...p.challenge.hints.map((h, i) => `${i + 1}. ${h.es}`),
-    '',
-    '### Lo que aprendiste',
-    '',
-    p.learned.es,
-    '',
-  )
+  for (const p of projects) {
+    lines.push(
+      `## ${p.order}. ${p.title.es}`,
+      '',
+      p.intro.es,
+      '',
+      `**Piezas:** ${trayLine(p.tray)}`,
+      '',
+      '### Paso a paso',
+      '',
+      ...p.guided.map((s, i) => `${i + 1}. ${s.text.es}`),
+      '',
+      '### Reto',
+      '',
+      `**${p.challenge.goal.es}**`,
+      '',
+      `**Piezas:** ${trayLine(p.challenge.tray)}`,
+      '',
+      '### Pistas',
+      '',
+      ...p.challenge.hints.map((h, i) => `${i + 1}. ${h.es}`),
+      '',
+      '### Lo que aprendiste',
+      '',
+      p.learned.es,
+      '',
+    )
+  }
+
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, lines.join('\n'))
+  console.log(`Wrote ${out}`)
 }
 
-mkdirSync(dirname(out), { recursive: true })
-writeFileSync(out, lines.join('\n'))
-console.log(`Wrote ${out}`)
+exportWorld(1, 'El circuito', WORLD_1)
+exportWorld(2, 'Control', WORLD_2)

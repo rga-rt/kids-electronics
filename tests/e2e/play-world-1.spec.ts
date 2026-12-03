@@ -62,11 +62,11 @@ test('onboard as Sofi, play w1-p1 to the end by touch, keep playing, and see the
   await touchDrag(cdp, await terminal(page, lamp2, 'b'), await terminal(page, bat, 'b'))
   await expect(player).toHaveAttribute('data-phase', 'done')
 
-  // The banner shows, nothing blocks the bench, and the tray now offers every World 1 part.
+  // The banner shows, nothing blocks the bench, and the tray now offers every World 1 and World 2 part.
   const banner = page.locator('[data-done]')
   await expect(banner).toBeVisible()
   await expect(banner).toContainText('¡Reto logrado, Sofi!')
-  await expect(page.locator('[data-tray-item]')).toHaveCount(12)
+  await expect(page.locator('[data-tray-item]')).toHaveCount(16)
   await dropFromTray(page, cdp, 'switch', 0.2, 0.2)
   await expect(page.locator('[data-part-id]')).toHaveCount(4)
   await expect(page.locator('[data-part-id][data-kind="switch"]')).toHaveCount(1)
