@@ -22,6 +22,7 @@
     "w": "central"
   },
   "workbench": {
+    "knobSlider": "Posición de la perilla",
     "repair": "Reparar",
     "batteryHot": "¡La pila se está calentando! Falta algo en el circuito.",
     "simConfused": "Este circuito me confundió. Prueba moviendo un cable."

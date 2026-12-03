@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { touchDrag, dropFromTray, terminal, partId } from './helpers'
+import { touchDrag, touchArc, centre, dropFromTray, terminal, partId } from './helpers'
 
 // Portrait phone: the workbench gets a portrait viewBox, so parts stay big enough to wire by touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'es-MX' })
@@ -40,4 +40,46 @@ test('390×844: place a battery and a lamp by touch, wire them, and the lamp lig
     .poll(async () => Number(await page.locator(`[data-part-id="${lamp}"]`).getAttribute('data-lit')))
     .toBeGreaterThan(0.5)
   await expect(player).toHaveAttribute('data-phase', 'challenge')
+})
+
+test('390×844: a kid turns the knob by touch, taps it, and uses its slider', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page)
+  await page.goto('/dev/workbench?demo=knob')
+  const knob = page.locator('[data-part-id="knob"]')
+  const led = page.locator('[data-part-id="led"]')
+  const lit = async () => Number(await led.getAttribute('data-lit'))
+  await expect.poll(lit).toBeGreaterThan(0.05)
+  const where = await knob.getAttribute('transform')
+  const cap = (await knob.locator('[data-knob-cap]').boundingBox())!
+  expect(cap.width).toBeGreaterThanOrEqual(43.9)
+  const c = { x: cap.x + cap.width / 2, y: cap.y + cap.height / 2 }
+
+  // Turning around the cap: to the top is the middle, then past the right end. The part stays put.
+  await touchArc(cdp, c, 14, -80, 0)
+  await expect(knob).toHaveAttribute('data-position', '0.5')
+  const middle = await lit()
+  await touchArc(cdp, c, 14, 0, 200)
+  await expect(knob).toHaveAttribute('data-position', '1')
+  await expect.poll(lit).toBeLessThan(middle)
+  await expect(knob).toHaveAttribute('transform', where!)
+
+  // A tap on the cap selects it; the slider is a full touch target and sets the position.
+  await page.touchscreen.tap(c.x, c.y)
+  const slider = page.locator('[data-knob-slider]')
+  await expect(slider).toBeVisible()
+  const hit = (await slider.locator('[data-hit]').boundingBox())!
+  expect(hit.height).toBeGreaterThanOrEqual(43.9)
+  expect(hit.x).toBeGreaterThanOrEqual(0)
+  expect(hit.x + hit.width).toBeLessThanOrEqual(390)
+  const track = (await slider.locator('[data-knob-track]').boundingBox())!
+  const y = hit.y + hit.height / 2
+  await touchDrag(cdp, await centre(page, '[data-knob-slider] [data-hit]'), { x: track.x - 40, y })
+  await expect(knob).toHaveAttribute('data-position', '0')
+  await expect(knob).toHaveAttribute('transform', where!)
+
+  // Real keys: one press on the focused slider is one 0.05 step.
+  await slider.press('ArrowRight')
+  await expect(knob).toHaveAttribute('data-position', '0.05')
+  await knob.press('ArrowRight')
+  await expect(knob).toHaveAttribute('data-position', '0.1')
 })

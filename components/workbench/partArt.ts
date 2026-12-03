@@ -4,10 +4,16 @@ import ButtonPart from './parts/ButtonPart.vue'
 import ResistorPart from './parts/ResistorPart.vue'
 import LedPart from './parts/LedPart.vue'
 import LampPart from './parts/LampPart.vue'
+import KnobPart from './parts/KnobPart.vue'
+import { knobPosition } from '~/engine/parts/potentiometer'
 import type { PartKind, PartParams } from '~/engine/types'
 
-// The knob, buzzer and motor borrow the resistor's art until their own is drawn.
-export const partArt = { battery: BatteryPart, switch: SwitchPart, button: ButtonPart, resistor: ResistorPart, led: LedPart, lamp: LampPart, knob: ResistorPart, buzzer: ResistorPart, motor: ResistorPart }
+// The buzzer and motor borrow the resistor's art until their own is drawn.
+export const partArt = { battery: BatteryPart, switch: SwitchPart, button: ButtonPart, resistor: ResistorPart, led: LedPart, lamp: LampPart, knob: KnobPart, buzzer: ResistorPart, motor: ResistorPart }
 
-/** Extra art props by kind: only the LED takes a colour (the other parts render fragments, so no stray attrs). */
-export const artExtras = (kind: PartKind, params?: PartParams) => (kind === 'led' ? { color: params?.color } : {})
+/** Extra art props by kind: the LED takes a colour, the knob its position (the other parts render fragments, so no stray attrs). */
+export function artExtras(kind: PartKind, params: PartParams = {}) {
+  if (kind === 'led') return { color: params.color }
+  if (kind === 'knob') return { position: knobPosition({ params }) }
+  return {}
+}

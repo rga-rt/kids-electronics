@@ -7,6 +7,8 @@ import { useMotion } from '~/composables/useMotion'
 import { derive, UNLIT } from '~/engine/derive'
 import { pinOf, terminalOf, terminalsOf } from '~/lib/circuit/geometry'
 import { PART_DEFS } from '~/lib/circuit/parts'
+import { knobStep } from '~/lib/circuit/knob'
+import { knobPosition } from '~/engine/parts/potentiometer'
 import { playSound } from '~/lib/sound'
 import { pointInEl } from '~/lib/dom'
 import { useHealthTicker } from '~/composables/useHealthTicker'
@@ -59,6 +61,15 @@ const stopActions = store.$onAction(({ name, args, after }) => {
       })
     })
   } else if (name === 'toggleSwitch') playSound('click', props.muted)
+  else if (name === 'setPosition') {
+    // A soft click each time a knob crosses a step.
+    const step = () => {
+      const p = store.partsById.get(args[0] as string)
+      return p && knobStep(knobPosition(p))
+    }
+    const before = step()
+    after(() => { if (step() !== before) playSound('tick', props.muted) })
+  }
 })
 const drag = usePointerDrag({
   store,
@@ -243,6 +254,7 @@ function wireCurrent(id: string) {
           :selected="store.selectedId === p.id"
           :reduced="reduced"
           :flash="racing"
+          :cap-r="view.capR.value"
         />
         <path
           v-if="drag.draft.value"
@@ -273,6 +285,8 @@ function wireCurrent(id: string) {
           :vr="view.visR.value"
           :side="side"
           :popped="store.health[selectedPart.id]?.popped === true"
+          :bounds="view.visible.value"
+          :to-canvas="view.toCanvas"
           @repair="store.repair(selectedPart.id)"
           @rotate="store.rotatePart(selectedPart.id)"
           @cycle="store.cycleValue(selectedPart.id)"

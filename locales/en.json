@@ -22,6 +22,7 @@
     "w": "middle"
   },
   "workbench": {
+    "knobSlider": "Knob position",
     "repair": "Fix it",
     "batteryHot": "The battery is getting hot! Something is missing in the circuit.",
     "simConfused": "This circuit confused me. Try moving a wire."

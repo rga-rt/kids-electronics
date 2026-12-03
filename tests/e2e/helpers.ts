@@ -18,6 +18,14 @@ export async function touchDrag(cdp: CDPSession, from: Pt, to: Pt) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
+/** A real finger drag along an arc around `c`: degrees clockwise from straight up. */
+export async function touchArc(cdp: CDPSession, c: Pt, radius: number, from: number, to: number) {
+  const at = (deg: number) => ({ x: c.x + radius * Math.sin((deg * Math.PI) / 180), y: c.y - radius * Math.cos((deg * Math.PI) / 180) })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(from)] })
+  for (let i = 1; i <= 16; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(from + ((to - from) * i) / 16)] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
 export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx: number, fy: number) {
   const svg = (await page.locator('[data-workbench]').boundingBox())!
   await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })

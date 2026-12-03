@@ -1,4 +1,5 @@
 import { computed, nextTick, ref, type Ref } from 'vue'
+import { CAP_R } from '../lib/circuit/knob'
 
 const ZOOM_MIN = 0.5
 const ZOOM_MAX = 2
@@ -75,12 +76,18 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
   // Drawn size of the selection buttons: 32 px across on screen (always inside the 44 px hit target).
   const visR = computed(() => 16 / (scale.value * zoom.value))
   const snapR = computed(() => unitsFor(22, 28))
+  const capR = computed(() => unitsFor(22, CAP_R))
 
   const transform = computed(() => `translate(${pan.value.x} ${pan.value.y}) scale(${zoom.value})`)
 
   // The viewBox follows the SVG's own aspect ratio (see fitViewBox).
   const box = ref<Box>(BASE)
   const viewBox = computed(() => `${box.value.x} ${box.value.y} ${box.value.w} ${box.value.h}`)
+  /** The viewBox's area in canvas units (what's on screen at the current pan and zoom). */
+  const visible = computed<Box>(() => {
+    const b = box.value, z = zoom.value, p = pan.value
+    return { x: (b.x - p.x) / z, y: (b.y - p.y) / z, w: b.w / z, h: b.h / z }
+  })
   /** Visible area centre in view units: where tapped tray items land. */
   const centre = computed<Pt>(() => ({ x: box.value.x + box.value.w / 2, y: box.value.y + box.value.h / 2 }))
   async function measure() {
@@ -115,5 +122,5 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
     pan.value = { x: c.x - zoom.value * (minX + maxX) / 2, y: c.y - zoom.value * (minY + maxY) / 2 }
   }
 
-  return { pan, zoom, scale, refreshScale, hitR, visR, snapR, transform, clientToView, toCanvas, anchorTo, setZoomAt, box, viewBox, centre, measure, fitContent }
+  return { pan, zoom, scale, refreshScale, hitR, visR, snapR, capR, visible, transform, clientToView, toCanvas, anchorTo, setZoomAt, box, viewBox, centre, measure, fitContent }
 }

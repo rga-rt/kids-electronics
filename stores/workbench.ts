@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { Netlist, PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
+import { knobPosition } from '../engine/parts/potentiometer'
 import { toNetlist, partIdOf, poppedKeyOf } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
 import { terminalOf } from '../lib/circuit/geometry'
@@ -104,6 +105,30 @@ export const useWorkbenchStore = defineStore('workbench', {
       if (!p) return
       this.record()
       p.params = { ...p.params, ...params }
+    },
+    /**
+     * Turn a knob. Live; a whole turn is one history entry, recorded on commit with the pre-turn snapshot
+     * (like movePart), and none if it ends where it began.
+     */
+    setPosition(id: string, position: number, commit: boolean) {
+      const p = this.partsById.get(id)
+      if (p?.kind !== 'knob') return
+      if (!Number.isNaN(position)) {
+        // Rounded so repeated 0.05 steps don't drift.
+        const next = Math.round(Math.min(1, Math.max(0, position)) * 1e6) / 1e6
+        if (next !== knobPosition(p)) {
+          this.dragStart ??= clone(this.doc)
+          p.params.position = next
+        }
+      }
+      if (!commit || !this.dragStart) return
+      const before = this.dragStart.parts.find((q) => q.id === id)
+      if (before && knobPosition(before) !== knobPosition(p)) this.record(this.dragStart)
+      this.dragStart = null
+    },
+    /** The turn is over (finger lifted, key released): record it. */
+    commitPosition(id: string) {
+      this.setPosition(id, Number.NaN, true)
     },
     /** One tap on the value button: battery 1.5/3/9 V, resistor 330 Ω / 1 kΩ. An ordinary undoable edit. */
     cycleValue(id: string) {

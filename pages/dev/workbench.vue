@@ -7,9 +7,11 @@ import { useWorkbenchStore } from '~/stores/workbench'
 const store = useWorkbenchStore()
 const route = useRoute()
 const empty = route.query.empty === '1'
+const knobDemo = route.query.demo === 'knob'
 const tray: TrayItem[] = empty
   ? [{ kind: 'battery', params: { voltage: 3 } }, { kind: 'lamp' }]
   : [{ kind: 'battery', params: { voltage: 9 } }, { kind: 'switch' }, { kind: 'button' }, { kind: 'resistor', params: { ohms: 330 } }, { kind: 'led', params: { color: 'red' } }, { kind: 'lamp' }]
+if (knobDemo) tray.push({ kind: 'knob', params: { ohms: 1000 } })
 // ?select=<part id> opens that part's card (used for screenshots).
 const pop = route.query.demo === 'pop'
 const lampDemo = route.query.demo === 'lamp'
@@ -39,7 +41,24 @@ function perf50Doc(): CircuitDoc {
 }
 // ?demo=pop: 9 V straight into a red LED with no resistor, so the LED overloads and pops.
 // ?demo=lamp: a 3 V battery lighting a lamp (to switch the battery's voltage by hand).
-store.loadDoc(perf50 ? perf50Doc() : lampDemo ? {
+// ?demo=knob: 9 V, 330 Ω and a 1 kΩ knob dimming a red LED (laid out to fit a portrait phone too).
+function knobDoc(): CircuitDoc {
+  return {
+    parts: [
+      { id: 'bat', kind: 'battery', x: 330, y: 330, rotation: 0, params: { voltage: 9 } },
+      { id: 'res', kind: 'resistor', x: 390, y: 90, rotation: 0, params: { ohms: 330 } },
+      { id: 'knob', kind: 'knob', x: 520, y: 330, rotation: 0, params: { ohms: 1000, position: 0.3 } },
+      { id: 'led', kind: 'led', x: 725, y: 360, rotation: 0, params: { color: 'red' } },
+    ],
+    wires: [
+      { id: 'w1', from: 'bat:a', to: 'res:a' },
+      { id: 'w2', from: 'res:b', to: 'knob:a' },
+      { id: 'w3', from: 'knob:w', to: 'led:a' },
+      { id: 'w4', from: 'led:b', to: 'bat:b' },
+    ],
+  }
+}
+store.loadDoc(perf50 ? perf50Doc() : knobDemo ? knobDoc() : lampDemo ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
     { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },

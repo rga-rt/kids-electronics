@@ -1,4 +1,4 @@
-export type SoundName = 'zap' | 'ding' | 'pop' | 'cheer' | 'click'
+export type SoundName = 'zap' | 'ding' | 'pop' | 'cheer' | 'click' | 'tick'
 
 interface Note { type: OscillatorType; from: number; to: number; at: number; dur: number; vol: number }
 
@@ -19,6 +19,8 @@ const RECIPES: Record<SoundName, Note[]> = {
     { type: 'triangle', from: 784, to: 784, at: 0.2, dur: 0.2, vol: 0.14 },
   ],
   click: [{ type: 'square', from: 700, to: 500, at: 0, dur: 0.04, vol: 0.07 }],
+  // The knob's soft detent: short and quiet, since a quick turn plays many in a row.
+  tick: [{ type: 'triangle', from: 1900, to: 1300, at: 0, dur: 0.02, vol: 0.06 }],
 }
 
 let ctx: AudioContext | null = null
