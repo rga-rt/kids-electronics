@@ -44,9 +44,11 @@ const tapped = new WeakMap<HTMLElement, Tapped>()
 
 // The browser's click for a handled tap can land on whatever the tap just put under the finger (the next
 // step's button, say), not on the button that was tapped. One document-level guard drops that click: the
-// first click within CLICK_AFTER_TAP_MS of the tap, at the tap's spot.
+// first click within CLICK_AFTER_TAP_MS of the tap, at the tap's spot. Any new pointerdown disarms it: the
+// browser's synthesized click never comes with one, so a new press is always a real new tap.
 let lastTap: { x: number; y: number; t: number } | null = null
 let guarding = false
+const disarmGhostGuard = () => { lastTap = null }
 function dropGhostClick(e: MouseEvent) {
   const g = lastTap
   if (!g) return
@@ -63,7 +65,11 @@ function dropGhostClick(e: MouseEvent) {
  */
 export const vTap: Directive<HTMLElement, () => void> = {
   mounted(el, binding) {
-    if (!guarding) { document.addEventListener('click', dropGhostClick, true); guarding = true }
+    if (!guarding) {
+      document.addEventListener('click', dropGhostClick, true)
+      document.addEventListener('pointerdown', disarmGhostGuard, true)
+      guarding = true
+    }
     const state: Tapped = { fn: binding.value, listeners: [] }
     let lifting: PointerEvent | null = null
     const h = tap(() => {

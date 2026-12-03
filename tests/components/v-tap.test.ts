@@ -81,4 +81,21 @@ describe('v-tap: the click that follows a tap', () => {
     expect(plain).toHaveBeenCalledTimes(2)
     other.remove()
   })
+
+  it('never eats a real next tap when the browser skipped its click (a new press disarms the guard)', () => {
+    const first = vi.fn(), plain = vi.fn()
+    const a = mountButton(first)
+    const trayItem = document.createElement('button') // a click-only control, e.g. a tray item
+    trayItem.addEventListener('click', plain)
+    document.body.append(trayItem, a.el)
+    a.el.dispatchEvent(touch('pointerdown'))
+    a.el.dispatchEvent(touch('pointerup'))
+    expect(first).toHaveBeenCalledTimes(1)
+    // No synthesized click arrives (busy page). The kid taps the control now under the finger.
+    trayItem.dispatchEvent(touch('pointerdown'))
+    trayItem.dispatchEvent(touch('pointerup'))
+    trayItem.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }))
+    expect(plain).toHaveBeenCalledTimes(1)
+    trayItem.remove()
+  })
 })
