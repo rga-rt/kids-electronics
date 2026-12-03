@@ -1,10 +1,10 @@
 import { onScopeDispose, ref, getCurrentScope, type Ref } from 'vue'
+import { reducedMotionQuery } from '~/lib/motion'
 
 export function useMotion(): { reduced: Ref<boolean> } {
-  const reduced = ref(false)
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    reduced.value = mq.matches
+  const mq = reducedMotionQuery()
+  const reduced = ref(mq?.matches === true)
+  if (mq) {
     const onChange = (e: MediaQueryListEvent) => { reduced.value = e.matches }
     mq.addEventListener?.('change', onChange)
     if (getCurrentScope()) onScopeDispose(() => mq.removeEventListener?.('change', onChange))

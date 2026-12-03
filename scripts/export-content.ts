@@ -6,17 +6,24 @@ import { fileURLToPath } from 'node:url'
 import { WORLD_1 } from '../content/world-1'
 import { COMPONENT_CARDS } from '../content/components'
 import type { TrayItem } from '../lib/circuit/doc'
+import { valueLabel } from '../lib/circuit/values'
+import es from '../locales/es.json'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const out = resolve(root, 'docs/content-review/world-1-es.md')
+
+// Just enough of vue-i18n for the value tags: "units.volts" with {value}, from the Spanish messages.
+const t = (key: string, named: Record<string, unknown> = {}): string => {
+  const msg = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], es)
+  return String(msg).replace(/\{(\w+)\}/g, (_, n: string) => String(named[n]))
+}
 
 function trayLine(tray: TrayItem[]): string {
   return tray
     .map((i) => {
       const name = COMPONENT_CARDS[i.kind].name.es
-      if (i.params?.voltage !== undefined) return `${name} (${i.params.voltage} V)`
-      if (i.params?.ohms !== undefined) return `${name} (${i.params.ohms} Ω)`
-      return name
+      const value = valueLabel(t, 'es', i.kind, i.params ?? {})
+      return value ? `${name} (${value})` : name
     })
     .join(', ')
 }

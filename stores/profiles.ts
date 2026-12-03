@@ -90,7 +90,7 @@ export const useProfilesStore = defineStore('profiles', {
       if (!better) return
       progress.projects[projectId] = { stars, hintsUsed, completedAt: Date.now() }
       this.progress = progress
-      await st.saveProgress(JSON.parse(JSON.stringify(progress)))
+      await st.saveProgress(progress) // storage keeps its own copy
       this.storageOk = st.persistent
     },
     async setMuted(muted: boolean) {
@@ -98,7 +98,7 @@ export const useProfilesStore = defineStore('profiles', {
       if (!p) return
       p.muted = muted
       const st = await this.store()
-      await st.saveProfile(JSON.parse(JSON.stringify(p)))
+      await st.saveProfile(p)
       this.storageOk = st.persistent
     },
   },

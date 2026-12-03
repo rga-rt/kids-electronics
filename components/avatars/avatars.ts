@@ -1,4 +1,5 @@
 import type { AvatarId } from '../../lib/storage'
+import { localized } from '../../lib/locale'
 
 export type { AvatarId }
 export type Reaction = 'idle' | 'cheer' | 'curious' | 'oops' | 'wave'
@@ -22,13 +23,13 @@ export const AVATARS: Record<AvatarId, AvatarInfo> = {
   zum: { id: 'zum', color: '#5CFFC0', name: { es: 'Zum', en: 'Zum' }, what: { es: 'un colibrí rápido como la corriente', en: 'a hummingbird as quick as a current' } },
 }
 
-export const avatarName = (id: AvatarId, locale: string) => AVATARS[id].name[locale === 'en' ? 'en' : 'es']
-export const avatarWhat = (id: AvatarId, locale: string) => AVATARS[id].what[locale === 'en' ? 'en' : 'es']
+export const avatarName = (id: AvatarId, locale: string) => localized(AVATARS[id].name, locale)
+export const avatarWhat = (id: AvatarId, locale: string) => localized(AVATARS[id].what, locale)
 
 const NIGHT = '#17164A'
 
 /** Shared glow filters; ids are made unique per instance with `u`. */
-export const avatarDefs = (u: string) => `<defs>
+const avatarDefs = (u: string) => `<defs>
   <filter id="ng-${u}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
   <filter id="halo-${u}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="8"/></filter>
 </defs>`

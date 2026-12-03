@@ -7,6 +7,7 @@ import { AVATAR_IDS, AVATARS, avatarName, avatarWhat } from '~/components/avatar
 import type { AvatarId, Reaction } from '~/components/avatars/avatars'
 import LanguageSwitch from '~/components/LanguageSwitch.vue'
 import { sanitizeName } from '~/lib/name'
+import { vTap } from '~/lib/tap'
 import { useProfilesStore } from '~/stores/profiles'
 
 const { t, locale } = useI18n()
@@ -111,7 +112,7 @@ async function go() {
                 :aria-pressed="age === a"
                 class="min-h-11 min-w-11 rounded-2xl border-2 px-3 text-lg font-extrabold transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white"
                 :class="age === a ? 'border-lime bg-lime text-night shadow-[0_0_16px_-2px_var(--color-lime)]' : 'border-edge text-mist'"
-                @click="chooseAge(a)"
+                v-tap="() => chooseAge(a)"
               >{{ ageLabel(a) }}</button>
             </div>
           </div>
@@ -127,7 +128,7 @@ async function go() {
                 :aria-label="avatarName(id, locale)"
                 class="grid aspect-square place-items-center rounded-full border-[3px] bg-panel transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white"
                 :class="avatar === id ? 'border-magenta shadow-[0_0_14px_-2px_var(--color-magenta)]' : 'border-transparent'"
-                @click="avatar = id"
+                v-tap="() => { avatar = id }"
               >
                 <span class="block size-[86%]"><AvatarArt :id="id" :reaction="avatar === id ? 'cheer' : 'idle'" /></span>
               </button>
@@ -155,7 +156,7 @@ async function go() {
           data-testid="next"
           :disabled="!canNext"
           class="min-h-12 flex-1 rounded-2xl bg-lime px-5 text-xl font-extrabold text-night shadow-[0_5px_0_var(--color-lime-deep)] transition-transform active:translate-y-1 disabled:opacity-40 disabled:shadow-none focus-visible:outline-3 focus-visible:outline-white"
-          @click="next"
+          v-tap="next"
         >{{ t('onboarding.next') }}</button>
         <button
           v-else
@@ -163,7 +164,7 @@ async function go() {
           data-testid="go"
           :disabled="saving"
           class="min-h-14 flex-1 rounded-2xl bg-yellow px-5 text-xl font-extrabold text-night shadow-[0_6px_0_var(--color-yellow-deep),0_0_24px_-6px_var(--color-yellow)] transition-transform active:translate-y-1 disabled:opacity-60 focus-visible:outline-3 focus-visible:outline-white"
-          @click="go"
+          v-tap="go"
         >{{ t('onboarding.go', { name }) }}</button>
       </div>
     </section>

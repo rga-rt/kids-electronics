@@ -1,31 +1,23 @@
 // "Did the kid test it?" bookkeeping for switch and button goals. The pure `evaluate` proves the
 // structure (forcing the control closed and open on a copy); this tracks what the kid actually saw
 // on the real circuit: the lights on (at least `count` lit) and off (none lit), in any order.
-import { derive } from '../engine/derive'
+import { isLit, type LightKind } from '../engine/derive'
 import type { Netlist, SolveResult } from '../engine/types'
 import type { Check } from '../content/schema'
+import { findChecks } from './checks'
 
 export type ControlsCheck = Extract<Check, { type: 'controls' }>
 export interface ControlTest { readonly sawOn: boolean; readonly sawOff: boolean }
 
 export const UNTESTED: ControlTest = Object.freeze({ sawOn: false, sawOff: false })
-const LIT = 0.05
 
 /** The controls check a goal asks for (itself, or inside an allOf), if any. */
-export function controlsIn(c: Check | null | undefined): ControlsCheck | null {
-  if (!c) return null
-  if (c.type === 'controls') return c
-  if (c.type === 'allOf') for (const sub of c.checks) { const found = controlsIn(sub); if (found) return found }
-  return null
-}
+export const controlsIn = (c: Check | null | undefined): ControlsCheck | null => findChecks(c, 'controls')[0] ?? null
 
 /** How many lights of `kind` glow in a real simulation result; null when there is no usable result. */
-export function litCount(net: Netlist, result: SolveResult | null, kind: 'lamp' | 'led'): number | null {
+export function litCount(net: Netlist, result: SolveResult | null, kind: LightKind): number | null {
   if (!result?.ok) return null
-  return net.parts.filter((p) => {
-    const r = p.kind === kind ? result.parts[p.id] : undefined
-    return r !== undefined && derive(p, r).lit >= LIT
-  }).length
+  return net.parts.filter((p) => p.kind === kind && isLit(p, result)).length
 }
 
 /**

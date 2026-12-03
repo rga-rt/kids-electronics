@@ -1,7 +1,7 @@
 import { computed, nextTick, ref, type Ref } from 'vue'
 
-export const ZOOM_MIN = 0.5
-export const ZOOM_MAX = 2
+const ZOOM_MIN = 0.5
+const ZOOM_MAX = 2
 export type Pt = { x: number; y: number }
 export type Box = { x: number; y: number; w: number; h: number }
 
@@ -96,10 +96,16 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
    * If some of `pts` (± margin) fall outside the visible area, zoom out (never in) and recentre to show them all.
    * `bottomInset` (view units) is covered from below (a docked banner) and doesn't count as visible.
    */
-  function fitContent(pts: Pt[], margin = 70, bottomInset = 0) {
+  function fitContent(pts: readonly Pt[], margin = 70, bottomInset = 0) {
     if (!pts.length) return
-    const minX = Math.min(...pts.map((p) => p.x)) - margin, maxX = Math.max(...pts.map((p) => p.x)) + margin
-    const minY = Math.min(...pts.map((p) => p.y)) - margin, maxY = Math.max(...pts.map((p) => p.y)) + margin
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+    for (const pt of pts) {
+      if (pt.x < minX) minX = pt.x
+      if (pt.x > maxX) maxX = pt.x
+      if (pt.y < minY) minY = pt.y
+      if (pt.y > maxY) maxY = pt.y
+    }
+    minX -= margin; maxX += margin; minY -= margin; maxY += margin
     const full = box.value, z = zoom.value, p = pan.value
     const b = { ...full, h: Math.max(full.h / 2, full.h - bottomInset) }
     const inside = p.x + z * minX >= b.x && p.x + z * maxX <= b.x + b.w && p.y + z * minY >= b.y && p.y + z * maxY <= b.y + b.h

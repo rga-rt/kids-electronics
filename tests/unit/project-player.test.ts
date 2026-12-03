@@ -3,7 +3,7 @@ import { effectScope, nextTick, reactive } from 'vue'
 import { createProjectPlayer, HOLD_MS, HINT_MS, NUDGE_MS, type PlayerStore } from '../../composables/useProjectPlayer'
 import { WORLD_1 } from '../../content/world-1'
 import { FREE_PLAY_TRAY } from '../../content/parts'
-import { toNetlist } from '../../lib/circuit/doc'
+import { poppedKeyOf, toNetlist } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import type { Check } from '../../content/schema'
@@ -17,6 +17,7 @@ function fakeStore(): PlayerStore {
     doc: { parts: [], wires: [] } as CircuitDoc,
     health: {} as PlayerStore['health'],
     get netlist() { return toNetlist(s.doc, s.health) },
+    get poppedKey() { return poppedKeyOf(s.health) },
     loadDoc(d: CircuitDoc) { s.doc = structuredClone(d); s.health = {} },
     repair(id: string) { if (s.health[id]) s.health[id] = { overloadedMs: 0, popped: false } },
     unwire(id: string) {
@@ -328,5 +329,33 @@ describe('useProjectPlayer: the kid tests switches and buttons', () => {
     show(s, switchLoop(true))
     await vi.advanceTimersByTimeAsync(NUDGE_MS * 2)
     expect(s.events.some((e) => e.startsWith('nudge'))).toBe(false)
+  })
+})
+
+describe('useProjectPlayer: reusing the simulation result', () => {
+  it('passes the latest result to the checks only while it answers the store netlist', async () => {
+    const { setActivePinia, createPinia } = await import('pinia')
+    const { useWorkbenchStore } = await import('../../stores/workbench')
+    setActivePinia(createPinia())
+    const store = useWorkbenchStore()
+    const seen: Array<unknown> = []
+    const scope = effectScope()
+    const player = scope.run(() => createProjectPlayer({
+      project: p1, store, record: () => {},
+      evaluate: (_c, _d, _h, result) => { seen.push(result); return false },
+    }))!
+    player.start()
+    store.loadDoc(litLoop)
+    const res = solve(store.netlist)
+    player.onResult(res, store.netlist)
+    expect(seen.at(-1)).toBe(res)
+    // The circuit changed since: the old result must not stand in for it.
+    store.setParam('bat', { voltage: 9 })
+    player.check()
+    expect(seen.at(-1)).toBeUndefined()
+    // A result without its netlist is never reused.
+    player.onResult(solve(store.netlist))
+    expect(seen.at(-1)).toBeUndefined()
+    scope.stop()
   })
 })

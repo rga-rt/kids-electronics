@@ -1,7 +1,8 @@
 // Shared content types and their runtime schemas.
 import { z } from 'zod'
 import type { PlaceableKind, TrayItem } from '../lib/circuit/doc'
-import type { PartParams } from '../engine/types'
+import { BATTERY_VOLTAGES, type PartParams } from '../engine/types'
+import { LIGHT_KINDS, type LightKind } from '../engine/derive'
 
 /**
  * Text in both languages. Spanish is written first, directly in neutral Latin American
@@ -25,9 +26,9 @@ export type Localized = { es: string; en: string }
  */
 export type Check =
   | { type: 'hasPart'; kind: PlaceableKind; count?: number }
-  | { type: 'lit'; kind: 'lamp' | 'led'; count?: number; min?: number; max?: number }
-  | { type: 'popped'; kind: 'lamp' | 'led' }
-  | { type: 'controls'; control: 'switch' | 'button'; kind: 'lamp' | 'led'; count?: number }
+  | { type: 'lit'; kind: LightKind; count?: number; min?: number; max?: number }
+  | { type: 'popped'; kind: LightKind }
+  | { type: 'controls'; control: 'switch' | 'button'; kind: LightKind; count?: number }
   | { type: 'reversed'; kind: 'led' }
   | { type: 'allOf'; checks: Check[] }
 
@@ -46,17 +47,17 @@ export interface Project {
 }
 
 const nonEmpty = z.string().refine((s) => s.trim().length > 0, 'must not be empty')
-export const LocalizedSchema: z.ZodType<Localized> = z.object({ es: nonEmpty, en: nonEmpty }).strict()
+const LocalizedSchema: z.ZodType<Localized> = z.object({ es: nonEmpty, en: nonEmpty }).strict()
 
 const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button'])
-const LightKindSchema = z.enum(['lamp', 'led'])
+const LightKindSchema = z.enum(LIGHT_KINDS)
 const ControlKindSchema = z.enum(['switch', 'button'])
 const count = z.number().int().positive().optional()
 const level = z.number().min(0).max(1).optional()
 
 const PartParamsSchema: z.ZodType<PartParams> = z
   .object({
-    voltage: z.union([z.literal(1.5), z.literal(3), z.literal(9)]).optional(),
+    voltage: z.literal(BATTERY_VOLTAGES).optional(),
     ohms: z.number().positive().optional(),
     color: z.enum(['red', 'yellow', 'green', 'blue']).optional(),
     closed: z.boolean().optional(),

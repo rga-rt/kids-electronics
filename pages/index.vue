@@ -6,7 +6,9 @@ import AvatarArt from '~/components/avatars/AvatarArt.vue'
 import { AVATARS, avatarName } from '~/components/avatars/avatars'
 import ConfirmDialog from '~/components/ConfirmDialog.vue'
 import LanguageSwitch from '~/components/LanguageSwitch.vue'
-import { prefersReducedMotion, setFlightOrigin } from '~/lib/flight'
+import { setFlightOrigin } from '~/lib/flight'
+import { prefersReducedMotion } from '~/lib/motion'
+import { vTap } from '~/lib/tap'
 import type { Profile } from '~/lib/storage'
 import { useProfilesStore } from '~/stores/profiles'
 
@@ -58,7 +60,7 @@ async function confirmRemove() {
           type="button"
           :aria-label="t('picker.play', { name: p.name })"
           class="group flex w-full flex-col items-center gap-1 rounded-3xl p-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
-          @click="pick(p)"
+          v-tap="() => pick(p)"
         >
           <span
             :ref="(el) => (tiles[p.id] = el as HTMLElement | null)"
@@ -84,7 +86,7 @@ async function confirmRemove() {
           type="button"
           data-testid="new-player"
           class="flex w-full flex-col items-center gap-1 rounded-3xl p-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
-          @click="router.push('/bienvenida')"
+          v-tap="() => router.push('/bienvenida')"
         >
           <span class="grid aspect-square w-full max-w-36 place-items-center rounded-full border-4 border-dashed border-lime/60 text-6xl font-extrabold leading-none text-lime" aria-hidden="true">+</span>
           <span class="text-xl font-extrabold text-lime">{{ t('picker.add') }}</span>

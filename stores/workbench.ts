@@ -1,20 +1,22 @@
 import { defineStore } from 'pinia'
-import { toRaw } from 'vue'
-import type { PartParams } from '../engine/types'
+import type { Netlist, PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
-import { toNetlist, partIdOf } from '../lib/circuit/doc'
+import { toNetlist, partIdOf, poppedKeyOf } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
 import { nextValue } from '../lib/circuit/values'
 import { shortId as newId } from '../lib/id'
 
 const MAX_HISTORY = 50
+// A plain structural copy (parts, their params and wires hold only primitives).
 // Buttons are momentary: snapshots never carry a press.
-// JSON, not structuredClone: filtered reactive arrays hold nested proxies, which structuredClone rejects.
-const clone = (d: CircuitDoc): CircuitDoc => {
-  const c = JSON.parse(JSON.stringify(toRaw(d))) as CircuitDoc
-  for (const p of c.parts) if (p.kind === 'button' && p.params.closed) p.params.closed = false
-  return c
-}
+const clone = (d: CircuitDoc): CircuitDoc => ({
+  parts: d.parts.map((p) => {
+    const params = { ...p.params }
+    if (p.kind === 'button' && params.closed) params.closed = false
+    return { ...p, params }
+  }),
+  wires: d.wires.map((w) => ({ ...w })),
+})
 
 export const useWorkbenchStore = defineStore('workbench', {
   state: () => ({
@@ -28,7 +30,17 @@ export const useWorkbenchStore = defineStore('workbench', {
   getters: {
     canUndo: (s) => s.undoStack.length > 0,
     canRedo: (s) => s.redoStack.length > 0,
-    netlist: (s) => toNetlist(s.doc, s.health),
+    /** Health ticks replace `health` every frame while something is overloaded; this only changes on a pop or repair. */
+    poppedKey: (s) => poppedKeyOf(s.health),
+    /** Depends on the doc and the popped set only, so health ticks don't rebuild it. */
+    netlist(): Netlist {
+      return toNetlist(this.doc, new Set(this.poppedKey ? this.poppedKey.split(',') : []))
+    },
+    /** The netlist's content as a string: watch this to re-solve only when the circuit really changed. */
+    netlistKey(): string {
+      return JSON.stringify(this.netlist)
+    },
+    partsById: (s) => new Map(s.doc.parts.map((p) => [p.id, p])),
   },
   actions: {
     // Call before every recorded edit.
@@ -45,7 +57,7 @@ export const useWorkbenchStore = defineStore('workbench', {
       return id
     },
     movePart(id: string, x: number, y: number, commit: boolean) {
-      const p = this.doc.parts.find((q) => q.id === id)
+      const p = this.partsById.get(id)
       if (!p) return
       if (!this.dragStart) this.dragStart = clone(this.doc)
       p.x = x
@@ -56,7 +68,7 @@ export const useWorkbenchStore = defineStore('workbench', {
       }
     },
     rotatePart(id: string) {
-      const p = this.doc.parts.find((q) => q.id === id)
+      const p = this.partsById.get(id)
       if (!p) return
       this.record()
       p.rotation = ((p.rotation + 90) % 360) as 0 | 90 | 180 | 270
@@ -87,14 +99,14 @@ export const useWorkbenchStore = defineStore('workbench', {
       this.doc.wires = this.doc.wires.filter((w) => w.id !== id)
     },
     setParam(id: string, params: PartParams) {
-      const p = this.doc.parts.find((q) => q.id === id)
+      const p = this.partsById.get(id)
       if (!p) return
       this.record()
       p.params = { ...p.params, ...params }
     },
     /** One tap on the value button: battery 1.5/3/9 V, resistor 330 Ω / 1 kΩ. An ordinary undoable edit. */
     cycleValue(id: string) {
-      const p = this.doc.parts.find((q) => q.id === id)
+      const p = this.partsById.get(id)
       const next = p && nextValue(p.kind, p.params)
       if (next) this.setParam(id, next)
     },
@@ -122,14 +134,14 @@ export const useWorkbenchStore = defineStore('workbench', {
       const prev = this.undoStack.pop()
       if (!prev) return
       this.redoStack.push(clone(this.doc))
-      this.doc = clone(prev)
+      this.doc = prev // snapshots are private copies: no need to copy again
       this.dragStart = null
     },
     redo() {
       const next = this.redoStack.pop()
       if (!next) return
       this.undoStack.push(clone(this.doc))
-      this.doc = clone(next)
+      this.doc = next
       this.dragStart = null
     },
     loadDoc(doc: CircuitDoc) {

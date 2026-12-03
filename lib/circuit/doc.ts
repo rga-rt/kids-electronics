@@ -12,9 +12,14 @@ export function partIdOf(t: string): string {
   return t.slice(0, t.lastIndexOf(':'))
 }
 
-// Node id = terminal id. Popped parts (and wires touching them) are omitted.
-export function toNetlist(doc: CircuitDoc, health: Record<string, PartHealth>): Netlist {
-  const popped = (id: string) => health[id]?.popped === true
+/** The ids of the popped parts, sorted and comma-joined: changes only when a part pops or is repaired. */
+export const poppedKeyOf = (health: Record<string, PartHealth>): string =>
+  Object.entries(health).filter(([, h]) => h.popped).map(([id]) => id).sort().join(',')
+
+// Node id = terminal id. Popped parts (and wires touching them) are omitted; pass the health record or
+// the set of popped ids.
+export function toNetlist(doc: CircuitDoc, health: Record<string, PartHealth> | ReadonlySet<string>): Netlist {
+  const popped = health instanceof Set ? (id: string) => health.has(id) : (id: string) => (health as Record<string, PartHealth>)[id]?.popped === true
   const parts: NetPart[] = []
   for (const p of doc.parts) {
     if (popped(p.id)) continue

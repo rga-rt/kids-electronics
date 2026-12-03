@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { derive, dotSpeed, RATINGS } from '../../engine/derive'
+import { derive, dotSpeed, isLit, LIT_MIN, RATINGS, UNLIT } from '../../engine/derive'
 import type { NetPart, PartResult } from '../../engine/types'
 
 const part = (kind: NetPart['kind']): NetPart => ({ id: 'p', kind, a: 'a', b: 'b', params: {} })
@@ -72,5 +72,22 @@ describe('derive', () => {
     expect(dotSpeed(0.025)).toBe(240)
     expect(dotSpeed(1)).toBe(440)
     expect(dotSpeed(-0.025)).toBe(240)
+  })
+})
+
+describe('isLit', () => {
+  const solved = (r: PartResult) => ({ ok: true as const, parts: { p: r }, iterations: 1 })
+  it('a light at LIT_MIN brightness or more is lit, below it is not', () => {
+    expect(isLit(part('led'), solved(res(0.02 * LIT_MIN * 1.1)))).toBe(true)
+    expect(isLit(part('led'), solved(res(0.02 * LIT_MIN * 0.9)))).toBe(false)
+    expect(isLit(part('lamp'), solved(res(0.3, 0.9)))).toBe(true)
+  })
+  it('non-lights and parts missing from the result are never lit', () => {
+    expect(isLit(part('resistor'), solved(res(1, 1)))).toBe(false)
+    expect(isLit({ ...part('led'), id: 'other' }, solved(res(0.02)))).toBe(false)
+  })
+  it('UNLIT is frozen', () => {
+    expect(Object.isFrozen(UNLIT)).toBe(true)
+    expect(UNLIT).toEqual({ lit: 0, overloaded: false, hot: false })
   })
 })

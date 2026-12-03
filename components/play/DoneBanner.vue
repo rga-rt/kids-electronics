@@ -2,11 +2,12 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StarRow from '~/components/celebrate/StarRow.vue'
-import { tapListeners } from '~/lib/tap'
+import { vTap } from '~/lib/tap'
 
 // Challenge met: a small banner docked above the tray. It never blocks the workbench: the kid keeps
 // building, testing and playing around it. × folds it into a pill that still offers the next project.
 // Focus: the heading takes focus only when the kid isn't busy on the canvas or the tray.
+// Buttons act on the finger lifting, not on Chrome's synthesized click (v-tap, see lib/tap.ts).
 // Layout follows the dock's width (container queries): one row on a wide canvas; on a narrow one the
 // title and the small round buttons share the first row and the two big buttons the second.
 const props = defineProps<{ name: string; stars: number; hasNext: boolean; muted: boolean; reduced: boolean; busy: boolean }>()
@@ -14,12 +15,6 @@ const emit = defineEmits<{ next: []; map: []; again: [] }>()
 const { t } = useI18n()
 
 const collapsed = ref(false)
-// Act on the finger lifting, not on Chrome's synthesized click (see lib/tap.ts).
-const onNext = tapListeners(() => emit('next'))
-const onMap = tapListeners(() => emit('map'))
-const onAgain = tapListeners(() => emit('again'))
-const onCollapse = tapListeners(() => { void fold(true) })
-const onExpand = tapListeners(() => { void fold(false) })
 const heading = ref<HTMLElement | null>(null)
 const root = ref<HTMLElement | null>(null)
 
@@ -35,6 +30,9 @@ async function fold(c: boolean) {
 }
 
 const btn = 'min-h-12 shrink-0 rounded-2xl px-4 text-base font-extrabold leading-tight transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white'
+// The next and map buttons look the same expanded and collapsed.
+const nextBtn = `${btn} bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]`
+const mapBtn = `${btn} border-2 border-cyan bg-night text-cyan`
 const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white'
 </script>
 
@@ -58,30 +56,30 @@ const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist t
           <h3 id="done-title" ref="heading" tabindex="-1" class="text-center text-xl font-extrabold leading-tight text-lime outline-none">{{ t('play.doneTitle', { name }) }}</h3>
         </div>
         <div class="order-3 flex basis-full items-center justify-center gap-2 @min-[40rem]:order-2 @min-[40rem]:basis-auto">
-          <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" v-on="onNext">
+          <button v-if="hasNext" type="button" data-action="next" :class="nextBtn" v-tap="() => emit('next')">
             {{ t('play.next') }}
           </button>
-          <button type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" v-on="onMap">
+          <button type="button" data-action="map" :class="mapBtn" v-tap="() => emit('map')">
             {{ t('play.map') }}
           </button>
         </div>
         <div class="order-2 flex items-center gap-1 @min-[40rem]:order-3">
-          <button type="button" data-action="again" :aria-label="t('play.again')" :title="t('play.again')" :class="round" class="border-2 border-edge bg-night" v-on="onAgain">
+          <button type="button" data-action="again" :aria-label="t('play.again')" :title="t('play.again')" :class="round" class="border-2 border-edge bg-night" v-tap="() => emit('again')">
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" /></svg>
           </button>
-          <button type="button" data-action="collapse" :aria-label="t('play.collapse')" :title="t('play.collapse')" :class="round" class="text-2xl leading-none" v-on="onCollapse">×</button>
+          <button type="button" data-action="collapse" :aria-label="t('play.collapse')" :title="t('play.collapse')" :class="round" class="text-2xl leading-none" v-tap="() => fold(true)">×</button>
         </div>
       </template>
       <template v-else>
         <h3 id="done-title" class="sr-only">{{ t('play.doneTitle', { name }) }}</h3>
-        <button type="button" data-action="expand" :aria-label="t('play.expand')" class="flex min-h-12 shrink-0 items-center gap-1 rounded-2xl px-2 transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white" v-on="onExpand">
+        <button type="button" data-action="expand" :aria-label="t('play.expand')" class="flex min-h-12 shrink-0 items-center gap-1 rounded-2xl px-2 transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white" v-tap="() => fold(false)">
           <StarRow :stars="stars" :muted="true" :reduced="reduced" small skip />
           <svg viewBox="0 0 24 24" class="size-5 text-mist" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
         </button>
-        <button v-if="hasNext" type="button" data-action="next" :class="btn" class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]" v-on="onNext">
+        <button v-if="hasNext" type="button" data-action="next" :class="nextBtn" v-tap="() => emit('next')">
           {{ t('play.next') }}
         </button>
-        <button v-else type="button" data-action="map" :class="btn" class="border-2 border-cyan bg-night text-cyan" v-on="onMap">
+        <button v-else type="button" data-action="map" :class="mapBtn" v-tap="() => emit('map')">
           {{ t('play.map') }}
         </button>
       </template>

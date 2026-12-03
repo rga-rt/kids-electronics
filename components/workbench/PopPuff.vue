@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onMounted } from 'vue'
+import { useTimers } from '~/composables/useTimers'
 
 // One-shot puff over a part that just popped: scale + fade for 400 ms (reduced motion: fade only).
 const props = defineProps<{ reduced: boolean }>()
 const emit = defineEmits<{ done: [] }>()
-let timer: ReturnType<typeof setTimeout> | null = null
-onMounted(() => { timer = setTimeout(() => emit('done'), 400) })
-onBeforeUnmount(() => { if (timer) clearTimeout(timer) })
+const { later } = useTimers()
+onMounted(() => { later(400, () => emit('done')) })
 </script>
 
 <template>

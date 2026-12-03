@@ -25,7 +25,6 @@
   "actions": {
     "rotate": "Rotate",
     "delete": "Delete",
-    "close": "Close",
     "voltage": "Change voltage: now {value}",
     "resistance": "Change resistance: now {value}",
     "deleteWire": "Delete wire"
@@ -37,9 +36,6 @@
   },
   "tray": {
     "label": "Parts"
-  },
-  "wire": {
-    "label": "Wire"
   },
   "onboarding": {
     "greet": "Hi! I'm Chispa. Let's build things that glow.",

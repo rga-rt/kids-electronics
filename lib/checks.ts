@@ -1,30 +1,43 @@
 // Goal checks for guided steps and challenges. Everything here is pure: the doc and the
 // health record are only read (toNetlist copies part params, so forcing controls edits a copy).
 import { solve } from '../engine/solve'
-import { derive } from '../engine/derive'
+import { derive, LIT_MIN, type LightKind } from '../engine/derive'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, SolveResult } from '../engine/types'
 import { toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
 import type { Check } from '../content/schema'
 
-type Light = 'lamp' | 'led'
 type Solved = Extract<SolveResult, { ok: true }>
 
-const DEFAULT_MIN = 0.05
+const DEFAULT_MIN = LIT_MIN
 const DEFAULT_MAX = 1
 const REVERSE_V = -0.5 // volts across an LED (anode − cathode) that count as "connected backwards"
 const PROBE_OHMS = 1000 // stand-in for the LED when checking that it sits in a closed loop
 const PROBE_MIN_A = 1e-4 // 0.1 mA: a real loop with any World 1 source carries far more
+
+/** Every check in the tree (depth-first, the root first): the check itself and everything inside its allOf. */
+export function walkChecks(c: Check | null | undefined): Check[] {
+  if (!c) return []
+  return c.type === 'allOf' ? [c, ...c.checks.flatMap(walkChecks)] : [c]
+}
+
+/** The checks of `type` in the tree, in depth-first order. */
+export function findChecks<T extends Check['type']>(c: Check | null | undefined, type: T): Extract<Check, { type: T }>[] {
+  return walkChecks(c).filter((x): x is Extract<Check, { type: T }> => x.type === type)
+}
 
 function brightness(res: Solved, part: NetPart): number {
   const r = res.parts[part.id]
   return r ? derive(part, r).lit : 0
 }
 
+/** `known` when it is a solved result for exactly `net`, else a fresh solve. */
+const solved = (net: Netlist, known?: SolveResult | null): SolveResult => (known?.ok ? known : solve(net))
+
 /** Brightness of every unpopped light of `kind`, or null when the circuit doesn't solve. */
-function lights(net: Netlist, kind: Light): number[] | null {
-  const res = solve(net)
+function lights(net: Netlist, kind: LightKind, known?: SolveResult | null): number[] | null {
+  const res = solved(net, known)
   if (!res.ok) return null
   return net.parts.filter((p) => p.kind === kind).map((p) => brightness(res, p))
 }
@@ -41,8 +54,8 @@ function withControls(net: Netlist, control: 'switch' | 'button', closed: boolea
  * cathode → anode (negative a→b current) through the stand-in means a source drives it backwards
  * through a closed path.
  */
-function hasReversedLed(net: Netlist): boolean {
-  const res = solve(net)
+function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
+  const res = solved(net, known)
   if (!res.ok) return false
   for (const led of net.parts.filter((p) => p.kind === 'led')) {
     const v = res.parts[led.id]?.voltage ?? 0
@@ -56,7 +69,12 @@ function hasReversedLed(net: Netlist): boolean {
   return false
 }
 
-export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>): boolean {
+/**
+ * Is the check met by this doc and health? `result`, when given, must be the solve of exactly
+ * toNetlist(doc, health) (the simulation's latest answer for the current circuit): it then saves re-solving
+ * that same circuit. Results that aren't ok are ignored, and the circuit is solved here instead.
+ */
+export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null): boolean {
   switch (check.type) {
     case 'hasPart':
       return doc.parts.filter((p) => p.kind === check.kind).length >= (check.count ?? 1)
@@ -65,7 +83,7 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       return doc.parts.some((p) => p.kind === check.kind && health[p.id]?.popped === true)
 
     case 'lit': {
-      const lit = lights(toNetlist(doc, health), check.kind)
+      const lit = lights(toNetlist(doc, health), check.kind, result)
       if (!lit) return false
       const min = check.min ?? DEFAULT_MIN
       const max = check.max ?? DEFAULT_MAX
@@ -74,17 +92,20 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
 
     case 'controls': {
       const net = toNetlist(doc, health)
-      if (!net.parts.some((p) => p.kind === check.control)) return false
-      const closed = lights(withControls(net, check.control, true), check.kind)
-      if (!closed || closed.filter((b) => b >= DEFAULT_MIN).length < (check.count ?? 1)) return false
-      const open = lights(withControls(net, check.control, false), check.kind)
+      const controls = net.parts.filter((p) => p.kind === check.control)
+      if (!controls.length) return false
+      // The known result already answers for whichever state the controls are in right now.
+      const now = (closed: boolean) => (controls.every((p) => (p.params.closed === true) === closed) ? result : undefined)
+      const closed = lights(withControls(net, check.control, true), check.kind, now(true))
+      if (!closed || closed.filter((b) => b >= LIT_MIN).length < (check.count ?? 1)) return false
+      const open = lights(withControls(net, check.control, false), check.kind, now(false))
       return open !== null && open.every((b) => b === 0)
     }
 
     case 'reversed':
-      return hasReversedLed(toNetlist(doc, health))
+      return hasReversedLed(toNetlist(doc, health), result)
 
     case 'allOf':
-      return check.checks.every((c) => evaluate(c, doc, health))
+      return check.checks.every((c) => evaluate(c, doc, health, result))
   }
 }

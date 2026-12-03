@@ -2,7 +2,6 @@ import { getCurrentScope, onScopeDispose, watch } from 'vue'
 import type { Ref } from 'vue'
 import type { useWorkbenchStore } from '~/stores/workbench'
 import type { SolveResult } from '~/engine/types'
-import { derive } from '~/engine/derive'
 import { stepHealth } from '~/engine/health'
 
 // A backgrounded tab delivers one huge frame; never let it pop parts instantly.
@@ -23,15 +22,13 @@ export function useHealthTicker(opts: {
     const r = result.value
     return r && r.ok ? r : null
   }
+  /** Is anything in the circuit overloaded right now? (A zero-length step changes nothing that is overloaded.) */
   function anyOverloaded(): boolean {
     const r = okResult()
-    if (!r) return false
-    return store.netlist.parts.some((p) => {
-      const res = r.parts[p.id]
-      return res !== undefined && derive(p, res).overloaded
-    })
+    return r !== null && stepHealth(store.health, store.netlist, r, 0).overloaded
   }
-  function step(dt: number) {
+  /** Advances health by `dt` ms; true while something is still overloaded afterwards. */
+  function step(dt: number): boolean {
     const r = okResult()
     const prev = store.health
     if (!r) {
@@ -43,19 +40,21 @@ export function useHealthTicker(opts: {
         else cleared[id] = h
       }
       if (dirty) store.health = cleared
-      return
+      return false
     }
-    const next = stepHealth(prev, store.netlist, r, dt)
-    store.health = next
-    for (const [id, h] of Object.entries(next)) if (h.popped && !prev[id]?.popped) onPop(id)
+    const { health: next, overloaded, changed } = stepHealth(prev, store.netlist, r, dt)
+    if (changed) {
+      store.health = next
+      for (const [id, h] of Object.entries(next)) if (h.popped && !prev[id]?.popped) onPop(id)
+    }
+    return overloaded
   }
   function frame() {
     handle = null
     const now = performance.now()
     const dt = Math.min(MAX_DT_MS, Math.max(0, now - last))
     last = now
-    step(dt)
-    if (anyOverloaded()) handle = globalThis.requestAnimationFrame(frame)
+    if (step(dt)) handle = globalThis.requestAnimationFrame(frame)
     else step(0)
   }
   function start() {
@@ -69,7 +68,7 @@ export function useHealthTicker(opts: {
   }
 
   watch(
-    [result, () => JSON.stringify(store.netlist)],
+    [result, () => store.netlistKey],
     () => {
       if (anyOverloaded()) start()
       else if (handle !== null) { stop(); step(0) }

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Phase } from '~/composables/useProjectPlayer'
+import { vTap } from '~/lib/tap'
 
 // The project's words: intro, the guided steps (done ones ticked), the challenge goal, or (once it's
 // met) what the kid learned and an invitation to keep playing with every part.
@@ -41,7 +42,7 @@ watch(
         type="button"
         data-action="start"
         class="mt-1 min-h-14 rounded-2xl bg-lime px-6 text-2xl font-extrabold text-night shadow-[0_5px_0_var(--lime-deep)] transition-transform duration-150 active:translate-y-1 active:shadow-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
-        @click="emit('start')"
+        v-tap="() => emit('start')"
       >{{ t('play.start') }}</button>
     </template>
 
@@ -80,7 +81,7 @@ watch(
         type="button"
         data-action="show-hint"
         class="flex min-h-12 items-center gap-2 self-start rounded-2xl border-2 border-yellow px-4 text-lg font-bold text-yellow focus-visible:outline-3 focus-visible:outline-white"
-        @click="emit('hint')"
+        v-tap="() => emit('hint')"
       >
         <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
           <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z" fill="currentColor" fill-opacity=".25" />

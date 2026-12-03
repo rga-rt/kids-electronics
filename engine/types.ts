@@ -1,6 +1,8 @@
 export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'wire'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
-export type BatteryVoltage = 1.5 | 3 | 9
+/** The batteries a kid can use (spec §6: fixed, kid-friendly values). */
+export const BATTERY_VOLTAGES = [1.5, 3, 9] as const
+export type BatteryVoltage = (typeof BATTERY_VOLTAGES)[number]
 export interface PartParams { voltage?: BatteryVoltage; ohms?: number; color?: LedColor; closed?: boolean }
 export interface NetPart { id: string; kind: PartKind; a: string; b: string; params: PartParams }
 // a/b are node ids. Battery: a = '+', b = '−'. LED: a = anode, b = cathode.

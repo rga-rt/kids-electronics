@@ -1,11 +1,25 @@
 const SINGULAR_EPS = 1e-18
 
 // Solves A x = b for an n x n row-major matrix A using Gaussian elimination
-// with partial pivoting. Inputs are copied, never mutated.
+// with partial pivoting. Inputs are copied, never mutated: into fresh arrays, or into `scratch`
+// (n*n and n long) when given, so a Newton loop can reuse two buffers. The result is `scratch.x` then.
 // Returns null when the chosen pivot magnitude falls below SINGULAR_EPS.
-export function luSolve(A: Float64Array, b: Float64Array, n: number): Float64Array | null {
-  const a = A.slice()
-  const x = b.slice()
+export function luSolve(
+  A: Float64Array,
+  b: Float64Array,
+  n: number,
+  scratch?: { a: Float64Array; x: Float64Array },
+): Float64Array | null {
+  let a: Float64Array, x: Float64Array
+  if (scratch) {
+    a = scratch.a
+    x = scratch.x
+    a.set(A)
+    x.set(b)
+  } else {
+    a = A.slice()
+    x = b.slice()
+  }
 
   for (let k = 0; k < n; k++) {
     // Partial pivot: pick the row with the largest magnitude in column k.
