@@ -4,8 +4,8 @@ export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 export const BATTERY_VOLTAGES = [1.5, 3, 9] as const
 export type BatteryVoltage = (typeof BATTERY_VOLTAGES)[number]
 export interface PartParams { voltage?: BatteryVoltage; ohms?: number; color?: LedColor; closed?: boolean }
-export interface NetPart { id: string; kind: PartKind; a: string; b: string; params: PartParams }
-// a/b are node ids. Battery: a = '+', b = '−'. LED: a = anode, b = cathode.
+export interface NetPart { id: string; kind: PartKind; nodes: Record<string, string>; params: PartParams }
+// nodes: pin name -> node id. Battery: a = '+', b = '−'. LED: a = anode, b = cathode.
 export interface Netlist { parts: NetPart[] }
 export interface PartResult { current: number; voltage: number; power: number }
 // current: amps flowing through the part from a to b (negative for a battery that is delivering).

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { derive, dotSpeed, isLit, LIT_MIN, RATINGS, UNLIT } from '../../engine/derive'
 import type { NetPart, PartResult } from '../../engine/types'
 
-const part = (kind: NetPart['kind']): NetPart => ({ id: 'p', kind, a: 'a', b: 'b', params: {} })
+const part = (kind: NetPart['kind']): NetPart => ({ id: 'p', kind, nodes: { a: 'a', b: 'b' }, params: {} })
 const res = (current: number, power = 0, voltage = 0): PartResult => ({ current, voltage, power })
 
 describe('derive', () => {

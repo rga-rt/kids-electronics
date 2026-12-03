@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { solve } from '../../engine/solve'
 import type { LedColor, NetPart, Netlist, SolveResult } from '../../engine/types'
 
-const bat = (voltage: 1.5 | 3 | 9): NetPart => ({ id: 'B', kind: 'battery', a: 'p', b: 'n', params: { voltage } })
-const res = (a: string, b: string, ohms = 330): NetPart => ({ id: 'R', kind: 'resistor', a, b, params: { ohms } })
-const led = (a: string, b: string, color?: LedColor): NetPart => ({ id: 'D', kind: 'led', a, b, params: color ? { color } : {} })
-const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', a, b, params: {} })
+const bat = (voltage: 1.5 | 3 | 9): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage } })
+const res = (a: string, b: string, ohms = 330): NetPart => ({ id: 'R', kind: 'resistor', nodes: { a, b }, params: { ohms } })
+const led = (a: string, b: string, color?: LedColor): NetPart => ({ id: 'D', kind: 'led', nodes: { a, b }, params: color ? { color } : {} })
+const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', nodes: { a, b }, params: {} })
 
 // battery + -> R -> LED anode ... LED cathode -> battery -
 const series = (v: 1.5 | 3 | 9, color: LedColor, reversed = false): Netlist => ({
@@ -15,7 +15,7 @@ const series = (v: 1.5 | 3 | 9, color: LedColor, reversed = false): Netlist => (
     res('r1', 'x'),
     reversed ? led('y', 'x', color) : led('x', 'y', color),
     wire('w2', 'y', 'n'),
-  ].map((p) => (p.id === 'r1' ? { ...p, a: 'r1', b: 'x' } : p)),
+  ].map((p) => (p.id === 'r1' ? { ...p, nodes: { a: 'r1', b: 'x' } } : p)),
 })
 
 function ok(r: SolveResult) {
@@ -68,7 +68,7 @@ describe('LED Newton-Raphson', () => {
 
   it('missing or unknown color behaves as red', () => {
     const red = ok(solve(series(9, 'red'))).parts.D
-    const none = ok(solve({ parts: series(9, 'red').parts.map((p) => (p.kind === 'led' ? led(p.a, p.b) : p)) })).parts.D
+    const none = ok(solve({ parts: series(9, 'red').parts.map((p) => (p.kind === 'led' ? led(p.nodes.a!, p.nodes.b!) : p)) })).parts.D
     const bogus = ok(solve({ parts: series(9, 'red').parts.map((p) => (p.kind === 'led' ? { ...p, params: { color: 'pink' as LedColor } } : p)) })).parts.D
     expect(none.current).toBeCloseTo(red.current, 12)
     expect(bogus.current).toBeCloseTo(red.current, 12)

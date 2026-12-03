@@ -6,8 +6,8 @@ export interface Topology {
   refs: Set<string>
 }
 
-// Groups nodes into islands (connected components over every part's a/b edge,
-// open switches included) and picks the lexicographically smallest node of each
+// Groups nodes into islands (connected components, every part joining all of its pin
+// nodes, open switches included) and picks the lexicographically smallest node of each
 // island as its reference. Every other node gets a matrix row 0..size-1, assigned
 // in sorted node-id order so the result does not depend on part order.
 export function buildTopology(net: Netlist): Topology {
@@ -27,10 +27,17 @@ export function buildTopology(net: Netlist): Topology {
   }
 
   for (const p of net.parts) {
-    for (const n of [p.a, p.b]) if (!parent.has(n)) parent.set(n, n)
-    const ra = find(p.a)
-    const rb = find(p.b)
-    if (ra !== rb) parent.set(ra, rb)
+    let first: string | undefined
+    for (const n of Object.values(p.nodes)) {
+      if (!parent.has(n)) parent.set(n, n)
+      if (first === undefined) {
+        first = n
+        continue
+      }
+      const ra = find(first)
+      const rb = find(n)
+      if (ra !== rb) parent.set(ra, rb)
+    }
   }
 
   // Smallest node id per island root.

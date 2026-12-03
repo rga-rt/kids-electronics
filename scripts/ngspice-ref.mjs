@@ -22,15 +22,15 @@ const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
  */
 function deck(name, net) {
   const bat = net.parts.find((p) => p.kind === 'battery')
-  const gnd = bat.b
+  const gnd = bat.nodes.b
   const nd = (n) => (n === gnd ? '0' : `n_${n}`)
   const lines = [`* ${name}`, '.options TEMP=27 reltol=1e-6 abstol=1e-15 vntol=1e-9']
   const models = new Set()
   const sensed = []
   for (const p of net.parts) {
     const id = p.id.toLowerCase()
-    const a = nd(p.a)
-    const b = nd(p.b)
+    const a = nd(p.nodes.a)
+    const b = nd(p.nodes.b)
     switch (p.kind) {
       case 'battery':
         lines.push(`r_${id} ${a} i_${id} ${BATTERY_R_INT[p.params.voltage]}`)

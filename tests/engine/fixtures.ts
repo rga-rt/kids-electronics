@@ -1,19 +1,18 @@
 import type { LedColor, NetPart, Netlist } from '../../engine/types'
 
 // Single source of truth for the World 1 circuits. Used by reference.test.ts and scripts/ngspice-ref.mjs.
-// Ground node for ngspice is the battery's b ('−') node, i.e. 'n' in every fixture.
+// Ground node for ngspice is the node on the battery's pin b ('−'), i.e. 'n' in every fixture.
 type V = 1.5 | 3 | 9
 
-const bat = (voltage: V): NetPart => ({ id: 'B', kind: 'battery', a: 'p', b: 'n', params: { voltage } })
-const lamp = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', a, b, params: {} })
-const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', a, b, params: { ohms } })
-const led = (id: string, a: string, b: string, color: LedColor): NetPart => ({ id, kind: 'led', a, b, params: { color } })
-const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', a, b, params: {} })
+const bat = (voltage: V): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage } })
+const lamp = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', nodes: { a, b }, params: {} })
+const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
+const led = (id: string, a: string, b: string, color: LedColor): NetPart => ({ id, kind: 'led', nodes: { a, b }, params: { color } })
+const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', nodes: { a, b }, params: {} })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
   id,
   kind,
-  a,
-  b,
+  nodes: { a, b },
   params: { closed },
 })
 

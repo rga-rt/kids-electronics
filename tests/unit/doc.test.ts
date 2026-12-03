@@ -30,8 +30,8 @@ describe('toNetlist', () => {
   }
   it('maps parts and wires with terminal ids as nodes', () => {
     const n = toNetlist(doc, {})
-    expect(n.parts).toContainEqual({ id: 'r1', kind: 'resistor', a: 'r1:a', b: 'r1:b', params: { ohms: 100 } })
-    expect(n.parts).toContainEqual({ id: 'w1', kind: 'wire', a: 'r1:b', b: 'l1:a', params: {} })
+    expect(n.parts).toContainEqual({ id: 'r1', kind: 'resistor', nodes: { a: 'r1:a', b: 'r1:b' }, params: { ohms: 100 } })
+    expect(n.parts).toContainEqual({ id: 'w1', kind: 'wire', nodes: { a: 'r1:b', b: 'l1:a' }, params: {} })
   })
   it('omits popped parts and their wires', () => {
     const n = toNetlist(doc, { l1: { overloadedMs: 999, popped: true } })

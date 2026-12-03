@@ -23,11 +23,11 @@ export function toNetlist(doc: CircuitDoc, health: Record<string, PartHealth> | 
   const parts: NetPart[] = []
   for (const p of doc.parts) {
     if (popped(p.id)) continue
-    parts.push({ id: p.id, kind: p.kind, a: `${p.id}:a`, b: `${p.id}:b`, params: { ...p.params } })
+    parts.push({ id: p.id, kind: p.kind, nodes: { a: `${p.id}:a`, b: `${p.id}:b` }, params: { ...p.params } })
   }
   for (const w of doc.wires) {
     if (popped(partIdOf(w.from)) || popped(partIdOf(w.to))) continue
-    parts.push({ id: w.id, kind: 'wire', a: w.from, b: w.to, params: {} })
+    parts.push({ id: w.id, kind: 'wire', nodes: { a: w.from, b: w.to }, params: {} })
   }
   return { parts }
 }

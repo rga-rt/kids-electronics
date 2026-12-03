@@ -14,25 +14,6 @@ export function batteryNorton(p: NetPart): { v: number; r: number } | null {
   return { v, r: BATTERY_R_INT[v] }
 }
 
-/** Linear conductance of a part in siemens; 0 means it contributes nothing. Batteries are handled separately. */
-export function linearConductance(p: NetPart): number {
-  switch (p.kind) {
-    case 'resistor': {
-      const o = p.params.ohms
-      return typeof o === 'number' && Number.isFinite(o) && o > 0 ? 1 / o : 0
-    }
-    case 'lamp':
-      return 1 / LAMP_R
-    case 'wire':
-      return 1 / WIRE_R
-    case 'switch':
-    case 'button':
-      return p.params.closed === true ? 1 / WIRE_R : 0
-    default:
-      return 0
-  }
-}
-
 export const LED_N_VT = 2 * 0.025852 // emission coefficient x thermal voltage
 const LED_VF_AT_20MA: Record<LedColor, number> = { red: 1.8, yellow: 2.0, green: 2.1, blue: 3.0 }
 
