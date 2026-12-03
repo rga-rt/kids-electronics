@@ -128,6 +128,12 @@ describe('potentiometer model', () => {
     expect(at(0)).not.toEqual(at(1))
   })
 
+  it('a position that is not a number at all (a damaged saved doc) is treated as the middle', () => {
+    const at = (p: unknown) => knobOf({ parts: [bat, knob('p', 'm', 'n', 1000, p as number), res('L', 'm', 'n', 1000)] })
+    // JSON turns NaN into null.
+    for (const bad of [null, '0.9', 'x']) expect(at(bad), String(bad)).toEqual(at(0.5))
+  })
+
   it('a knob without a valid total resistance is open', () => {
     for (const ohms of [0, -50, Number.NaN]) {
       const k = knobOf({ parts: [bat, knob('p', 'm', 'n', ohms, 0.5)] })

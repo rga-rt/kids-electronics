@@ -4,13 +4,13 @@ import { pinNode, type PartModel } from './types'
 
 /**
  * The ohms of the two sections, a–w and w–b, or null (open) when the total resistance is invalid.
- * `position` is where the slider sits, from a (0) to b (1); missing or NaN means the middle.
+ * `position` is where the slider sits, from a (0) to b (1); missing, NaN or not a number means the middle.
  */
 function sectionOhms(p: NetPart): [number, number] | null {
   const total = validOhms(p)
   if (total === null) return null
   const raw = p.params.position
-  const pos = raw === undefined || Number.isNaN(raw) ? 0.5 : Math.min(1, Math.max(0, raw))
+  const pos = typeof raw !== 'number' || Number.isNaN(raw) ? 0.5 : Math.min(1, Math.max(0, raw))
   return [Math.max(POT_MIN_R, total * pos), Math.max(POT_MIN_R, total * (1 - pos))]
 }
 
