@@ -83,3 +83,24 @@ test('390×844: a kid turns the knob by touch, taps it, and uses its slider', as
   await knob.press('ArrowRight')
   await expect(knob).toHaveAttribute('data-position', '0.1')
 })
+
+test('390×844: zoomed far out, a finger on the knob body still moves it, without turning it', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page)
+  await page.goto('/dev/workbench?demo=knob')
+  const knob = page.locator('[data-part-id="knob"]')
+  await expect.poll(async () => Number(await page.locator('[data-part-id="led"]').getAttribute('data-lit'))).toBeGreaterThan(0.05)
+  // Wheel out to the minimum zoom (0.5): about 0.33 px per canvas unit.
+  const at = await centre(page, '[data-knob-cap]')
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.wheel(0, 2000)
+  await expect(page.locator('[data-canvas-layer]')).toHaveAttribute('transform', /scale\(0\.5\)/)
+  await expect(knob.locator('[data-knob-cap]')).toHaveAttribute('r', '34')
+  const cap = (await knob.locator('[data-knob-cap]').boundingBox())!
+  const grab = (await knob.locator('[data-knob-grab]').boundingBox())!
+  // A real hit test: halfway between the top of the cap and the top of the grab area.
+  const from = { x: cap.x + cap.width / 2, y: (grab.y + cap.y) / 2 }
+  const where = (await knob.getAttribute('transform'))!
+  await touchDrag(cdp, from, { x: from.x + 50, y: from.y - 60 })
+  await expect(knob).not.toHaveAttribute('transform', where)
+  await expect(knob).toHaveAttribute('data-position', '0.3')
+})

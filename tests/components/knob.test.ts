@@ -390,6 +390,39 @@ describe('touch targets', () => {
     expect(Number(phone.cap().attributes('r')) * 2 * 0.65).toBeGreaterThanOrEqual(44)
   })
 
+  it('at the phone base scale (0.65) the cap is at least 44 CSS px across', async () => {
+    scaled(0.65)
+    const { cap } = await render(lone())
+    expect(Number(cap().attributes('r')) * 2 * 0.65).toBeGreaterThanOrEqual(44)
+    expect(Number(cap().attributes('r'))).toBeLessThanOrEqual(34)
+  })
+
+  it('zoomed out (0.35) the cap stops at 34 units, and a drag on the body outside it moves the knob without turning it', async () => {
+    scaled(0.35)
+    const { w, store, svg, cap, part } = await render(lone())
+    const r = Number(cap().attributes('r'))
+    expect(r).toBe(34)
+    const grab = w.find('[data-part-id="k1"] [data-knob-grab]')
+    const half = Number(grab.attributes('width')) / 2
+    expect(half).toBe(50)
+    expect(Number(grab.attributes('x'))).toBe(-half)
+    // 45 units above the centre: outside the cap, inside the grab area. Client px are canvas units × 0.35.
+    const px = (x: number, y: number) => ptr(x * 0.35, y * 0.35)
+    await grab.trigger('pointerdown', px(KX, KY - 45))
+    await svg.trigger('pointermove', px(KX + 100, KY + 55))
+    await svg.trigger('pointerup', px(KX + 100, KY + 55))
+    expect(part().x).toBeCloseTo(KX + 100)
+    expect(part().y).toBeCloseTo(KY + 100)
+    expect(part().params.position).toBe(0.5)
+    expect(store.undoStack).toHaveLength(1)
+  })
+
+  it('the body grab area is the 88 square while the cap is small', async () => {
+    scaled(2)
+    const { w } = await render(lone())
+    expect(w.find('[data-part-id="k1"] [data-knob-grab]').attributes('width')).toBe('88')
+  })
+
   it('terminals paint after the cap, so they win where they overlap', async () => {
     const { w, cap } = await render(lone())
     for (const t of w.findAll('[data-terminal^="k1:"]')) {

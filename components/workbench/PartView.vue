@@ -5,7 +5,7 @@ import type { PlacedPart } from '~/lib/circuit/doc'
 import { PART_DEFS } from '~/lib/circuit/parts'
 import { LIT_MIN } from '~/engine/derive'
 import { knobPosition } from '~/engine/parts/potentiometer'
-import { CAP_R } from '~/lib/circuit/knob'
+import { CAP_R, grabHalf } from '~/lib/circuit/knob'
 import { partArt as art, artExtras } from './partArt'
 
 const props = defineProps<{
@@ -25,6 +25,7 @@ const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
 const transform = computed(() => `translate(${props.part.x} ${props.part.y}) rotate(${props.part.rotation})`)
 const size = computed(() => PART_DEFS[props.part.kind].size)
 const isKnob = computed(() => props.part.kind === 'knob')
+const grab = computed(() => grabHalf(props.capR ?? CAP_R))
 const position = computed(() => (isKnob.value ? Number(knobPosition(props.part).toFixed(2)).toString() : undefined))
 // Corner radius of the overload tints: the knob's dial is round.
 const tintRx = computed(() => (isKnob.value ? size.value.w / 2 : 22))
@@ -60,6 +61,8 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     :transform="transform"
     :opacity="baseOpacity"
   >
+    <!-- The knob's round dial leaves its corners empty: this grabs the whole square, and grows with the cap. -->
+    <rect v-if="isKnob" data-knob-grab :x="-grab" :y="-grab" :width="2 * grab" :height="2 * grab" rx="22" fill="transparent" />
     <!-- Lift shadow and glow: mounted only while lifted (blurs are costly), fading in and out over 150 ms. -->
     <Transition enter-from-class="opacity-0" leave-to-class="opacity-0" enter-active-class="transition-opacity duration-150" leave-active-class="transition-opacity duration-150">
       <g v-if="lifted" class="pointer-events-none">

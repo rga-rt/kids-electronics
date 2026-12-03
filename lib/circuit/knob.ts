@@ -5,6 +5,13 @@
 export const DIAL_END = 135
 /** Radius of the drawn turning cap, and the least its touch area gets (canvas units). */
 export const CAP_R = 22
+/**
+ * The most the cap's touch area gets: still 44 px across at a phone's base scale (0.65). Zoomed further out it
+ * is smaller than that on screen, and the selected knob's slider is the full-size turning control.
+ */
+export const CAP_MAX_R = 34
+/** Half the side of the square that grabs the knob to move it: the body, always leaving a ring outside the cap. */
+export const grabHalf = (capR: number): number => Math.max(44, capR + 16)
 /** What one arrow press turns, and what each tick sound marks. */
 export const KNOB_STEP = 0.05
 /** Closer to the centre than this (canvas units) a pointer has no usable angle. */

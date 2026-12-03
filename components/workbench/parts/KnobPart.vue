@@ -16,8 +16,6 @@ const angle = computed(() => dialAngle(props.position))
 </script>
 
 <template>
-  <!-- The whole square grabs the part, corners included (the turning cap's touch area sits on top, in PartView). -->
-  <rect x="-44" y="-44" width="88" height="88" rx="22" fill="transparent" />
   <path d="M-33 16.5 L-44 22 M33 16.5 L44 22 M0 36 L0 44" fill="none" stroke="var(--yellow)" stroke-width="7" stroke-linecap="round" />
   <circle r="38" fill="var(--yellow)" fill-opacity=".38" stroke="var(--yellow)" stroke-width="4" filter="url(#neon)" />
   <path :d="ring(DIAL_END)" fill="none" stroke="var(--night-3)" stroke-width="8" stroke-linecap="round" />

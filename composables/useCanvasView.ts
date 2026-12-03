@@ -1,5 +1,5 @@
 import { computed, nextTick, ref, type Ref } from 'vue'
-import { CAP_R } from '../lib/circuit/knob'
+import { CAP_MAX_R, CAP_R } from '../lib/circuit/knob'
 
 const ZOOM_MIN = 0.5
 const ZOOM_MAX = 2
@@ -76,7 +76,7 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
   // Drawn size of the selection buttons: 32 px across on screen (always inside the 44 px hit target).
   const visR = computed(() => 16 / (scale.value * zoom.value))
   const snapR = computed(() => unitsFor(22, 28))
-  const capR = computed(() => unitsFor(22, CAP_R))
+  const capR = computed(() => Math.min(CAP_MAX_R, unitsFor(22, CAP_R)))
 
   const transform = computed(() => `translate(${pan.value.x} ${pan.value.y}) scale(${zoom.value})`)
 
