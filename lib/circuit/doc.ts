@@ -1,8 +1,10 @@
 import type { Netlist, NetPart, PartKind, PartParams } from '../../engine/types'
 import type { PartHealth } from '../../engine/health'
+import { PART_DEFS } from './parts'
 
 export type PlaceableKind = Exclude<PartKind, 'wire'>
-export type TerminalId = `${string}:a` | `${string}:b`
+/** "<part id>:<pin name>"; the pins each kind has are in PART_DEFS. */
+export type TerminalId = `${string}:${string}`
 export interface PlacedPart { id: string; kind: PlaceableKind; x: number; y: number; rotation: 0 | 90 | 180 | 270; params: PartParams }
 export interface Wire { id: string; from: TerminalId; to: TerminalId }
 export interface CircuitDoc { parts: PlacedPart[]; wires: Wire[] }
@@ -23,7 +25,8 @@ export function toNetlist(doc: CircuitDoc, health: Record<string, PartHealth> | 
   const parts: NetPart[] = []
   for (const p of doc.parts) {
     if (popped(p.id)) continue
-    parts.push({ id: p.id, kind: p.kind, nodes: { a: `${p.id}:a`, b: `${p.id}:b` }, params: { ...p.params } })
+    const nodes = Object.fromEntries(Object.keys(PART_DEFS[p.kind].pins).map((pin) => [pin, `${p.id}:${pin}`]))
+    parts.push({ id: p.id, kind: p.kind, nodes, params: { ...p.params } })
   }
   for (const w of doc.wires) {
     if (popped(partIdOf(w.from)) || popped(partIdOf(w.to))) continue

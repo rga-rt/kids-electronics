@@ -1,7 +1,7 @@
 import { ref, type Ref } from 'vue'
 import type { useWorkbenchStore } from '~/stores/workbench'
 import type { useCanvasView, Pt } from '~/composables/useCanvasView'
-import { terminalOf, terminalPosition } from '~/lib/circuit/geometry'
+import { pinOf, terminalOf, terminalPosition, terminalsOf } from '~/lib/circuit/geometry'
 import type { TerminalId } from '~/lib/circuit/doc'
 
 export const TAP_THRESHOLD = 6
@@ -57,10 +57,9 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     let best = view.snapR.value
     const close = new Set<string>()
     for (const p of store.doc.parts) {
-      for (const t of ['a', 'b'] as const) {
-        const id = `${p.id}:${t}` as TerminalId
+      for (const id of terminalsOf(p)) {
         if (id === from) continue
-        const pos = terminalPosition(p, t)
+        const pos = terminalPosition(p, pinOf(id))
         const d = dist(pos, c)
         if (d <= NEAR_RADIUS) close.add(id)
         if (d <= best) { best = d; snap = id }

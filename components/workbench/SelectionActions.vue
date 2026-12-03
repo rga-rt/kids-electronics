@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
-import { PART_SIZE } from '~/lib/circuit/geometry'
+import { PART_DEFS } from '~/lib/circuit/parts'
 import { hasValue, valueLabel } from '~/lib/circuit/values'
 
 // Rotate / value / delete buttons floating beside the selected part, on the canvas (so they follow pan and zoom).
@@ -18,7 +18,10 @@ const k = computed(() => props.vr / 16)
 
 // Value pill: drawn 52 px wide, hit target at least that wide and 44 px tall.
 const pillHitHalf = computed(() => Math.max(props.r, 26 * k.value))
-const half = computed(() => Math.max(PART_SIZE[props.part.kind].w, PART_SIZE[props.part.kind].h) / 2)
+const half = computed(() => {
+  const { w, h } = PART_DEFS[props.part.kind].size
+  return Math.max(w, h) / 2
+})
 // Hit areas never overlap the part's terminal hit circles (they reach `half + r` from the centre).
 const cx = computed(() => props.part.x + (props.side === 'right' ? 1 : -1) * (half.value + props.r + pillHitHalf.value + 4))
 const pitch = computed(() => 2 * props.r + 2)

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import PopPuff from './PopPuff.vue'
 import type { PlacedPart } from '~/lib/circuit/doc'
-import { PART_SIZE } from '~/lib/circuit/geometry'
+import { PART_DEFS } from '~/lib/circuit/parts'
 import { LIT_MIN } from '~/engine/derive'
 import { partArt as art, artExtras } from './partArt'
 
@@ -19,7 +19,7 @@ const props = defineProps<{
 
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
 const transform = computed(() => `translate(${props.part.x} ${props.part.y}) rotate(${props.part.rotation})`)
-const size = computed(() => PART_SIZE[props.part.kind])
+const size = computed(() => PART_DEFS[props.part.kind].size)
 // Lift: scale 1.08 over 150 ms; settle: spring over 300 ms. Reduced motion: fade/highlight only.
 const bodyClass = computed(() => {
   if (props.reduced) return props.lifted ? 'opacity-80' : ''

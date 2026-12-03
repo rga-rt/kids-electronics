@@ -6,6 +6,7 @@ import Workbench from '~/components/workbench/Workbench.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { solve } from '~/engine/solve'
 import type { CircuitDoc, TrayItem } from '~/lib/circuit/doc'
+import { PART_DEFS } from '~/lib/circuit/parts'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
@@ -373,6 +374,31 @@ describe('Workbench interaction', () => {
       await svg.trigger('pointerup', ptr(248, 100))
       expect(store.doc.wires).toHaveLength(1)
     })
+  })
+})
+
+describe('a part with a third pin', () => {
+  const original = PART_DEFS.lamp
+  beforeEach(() => { PART_DEFS.lamp = { ...original, pins: { ...original.pins, w: { dx: 0, dy: 30 } }, poles: { w: 'plus' } } })
+  afterEach(() => { PART_DEFS.lamp = original })
+
+  it('gets a named, focusable terminal for every declared pin, in order', async () => {
+    const { w } = await render(two)
+    const terms = w.findAll('[data-terminal^="l1:"]')
+    expect(terms.map((t) => t.attributes('data-terminal'))).toEqual(['l1:a', 'l1:b', 'l1:w'])
+    expect(terms[2]!.attributes('tabindex')).toBe('0')
+    expect(terms[2]!.attributes('aria-label')).toBe('Terminal + de Foco')
+  })
+
+  it('snaps a dragged wire to it and draws the wire', async () => {
+    const { w, store, svg } = await render(two)
+    await w.find('[data-terminal="b1:a"]').trigger('pointerdown', ptr(200, 150))
+    await svg.trigger('pointermove', ptr(400, 300))
+    await svg.trigger('pointermove', ptr(500, 240)) // l1:w is at (500, 230)
+    await svg.trigger('pointerup', ptr(500, 240))
+    expect(store.doc.wires[0]).toMatchObject({ from: 'b1:a', to: 'l1:w' })
+    await flushPromises()
+    expect(w.find(`[data-wire-id="${store.doc.wires[0]!.id}"] path`).attributes('d')).toMatch(/ 500 230$/)
   })
 })
 

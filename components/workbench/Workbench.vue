@@ -5,11 +5,12 @@ import { useWorkbenchStore } from '~/stores/workbench'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
 import { derive, UNLIT } from '~/engine/derive'
-import { terminalOf } from '~/lib/circuit/geometry'
+import { pinOf, terminalOf, terminalsOf } from '~/lib/circuit/geometry'
+import { PART_DEFS } from '~/lib/circuit/parts'
 import { playSound } from '~/lib/sound'
 import { pointInEl } from '~/lib/dom'
 import { useHealthTicker } from '~/composables/useHealthTicker'
-import type { TrayItem, PlacedPart } from '~/lib/circuit/doc'
+import type { TrayItem, PlacedPart, TerminalId, Wire } from '~/lib/circuit/doc'
 import type { Netlist, SolveResult } from '~/engine/types'
 import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
@@ -160,8 +161,8 @@ function visual(p: PlacedPart) {
   return { lit: v.lit, state } as const
 }
 
-function wireGeom(wire: { from: string; to: string }) {
-  const end = (tid: string) => {
+function wireGeom(wire: Wire) {
+  const end = (tid: TerminalId) => {
     const t = terminalOf(store.partsById, tid)
     if (!t) return null
     const { part: p, pos } = t
@@ -172,7 +173,7 @@ function wireGeom(wire: { from: string; to: string }) {
   const a = end(wire.from), b = end(wire.to)
   return a && b ? { from: a.pos, to: b.pos, fromDir: a.dir, toDir: b.dir } : null
 }
-// Each wire's geometry, computed once per change (wires whose part is gone are skipped).
+// Each wire's geometry, computed once per change (wires whose part or pin is gone are skipped).
 const wires = computed(() => store.doc.wires.flatMap((w) => {
   const geom = wireGeom(w)
   return geom ? [{ id: w.id, geom }] : []
@@ -180,9 +181,9 @@ const wires = computed(() => store.doc.wires.flatMap((w) => {
 
 // Terminal labels for screen readers ("plus of the battery"), built here once instead of per terminal.
 const { t: tr } = useI18n()
-function terminalLabel(p: PlacedPart, side: 'a' | 'b') {
-  const polar = p.kind === 'battery' || p.kind === 'led'
-  const pole = tr(polar ? (side === 'a' ? 'terminal.plus' : 'terminal.minus') : `terminal.${side}`)
+function terminalLabel(p: PlacedPart, tid: TerminalId) {
+  const pin = pinOf(tid)
+  const pole = tr(`terminal.${PART_DEFS[p.kind].poles?.[pin] ?? pin}`)
   return tr('terminal.label', { pole, part: tr(`parts.${p.kind}`) })
 }
 
@@ -253,14 +254,14 @@ function wireCurrent(id: string) {
         <!-- Terminals sit in their own layer after the parts so Tab visits parts first, then terminals. -->
         <template v-for="p in store.doc.parts" :key="p.id">
           <TerminalView
-            v-for="t in (['a', 'b'] as const)"
-            :key="t"
+            v-for="tid in terminalsOf(p)"
+            :key="tid"
             :part="p"
-            :t="t"
-            :label="terminalLabel(p, t)"
-            :near="drag.near.value.has(`${p.id}:${t}`)"
-            :pending="keys.pending.value === `${p.id}:${t}`"
-            :flash="flash.has(`${p.id}:${t}`)"
+            :tid="tid"
+            :label="terminalLabel(p, tid)"
+            :near="drag.near.value.has(tid)"
+            :pending="keys.pending.value === tid"
+            :flash="flash.has(tid)"
             :reduced="reduced"
             :hit-r="view.hitR.value"
           />

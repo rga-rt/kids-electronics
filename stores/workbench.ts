@@ -3,6 +3,7 @@ import type { Netlist, PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
 import { toNetlist, partIdOf, poppedKeyOf } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
+import { terminalOf } from '../lib/circuit/geometry'
 import { nextValue } from '../lib/circuit/values'
 import { shortId as newId } from '../lib/id'
 
@@ -85,8 +86,8 @@ export const useWorkbenchStore = defineStore('workbench', {
     },
     connect(from: TerminalId, to: TerminalId): string | null {
       if (from === to) return null
-      const exists = (t: string) => this.doc.parts.some((p) => p.id === partIdOf(t))
-      if (!exists(from) || !exists(to)) return null
+      // Both ends must be pins that parts on the bench actually have.
+      if (!terminalOf(this.partsById, from) || !terminalOf(this.partsById, to)) return null
       if (this.doc.wires.some((w) => (w.from === from && w.to === to) || (w.from === to && w.to === from))) return null
       this.record()
       const id = newId()
