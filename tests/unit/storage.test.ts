@@ -112,20 +112,6 @@ describe('openStorage with a hung open', () => {
     await s.saveProfile(profile)
     expect(await s.listProfiles()).toEqual([profile])
   })
-
-  it('falls back when the open is blocked', async () => {
-    const real = new IDBFactory()
-    g.indexedDB = {
-      open(name: string, v: number) {
-        const req = real.open(name, v)
-        queueMicrotask(() => req.onblocked?.(new Event('blocked') as never))
-        return req
-      },
-    }
-    // Opening on a fresh factory succeeds quickly; blocked just must not hang or throw.
-    const s = await openStorage(500)
-    expect(typeof s.persistent).toBe('boolean')
-  })
 })
 
 describe('upgrading a Release 0 device (IndexedDB v1)', () => {
@@ -147,11 +133,22 @@ describe('upgrading a Release 0 device (IndexedDB v1)', () => {
     expect(await again.listCircuits('p1')).toEqual([circuit('c1')])
   })
 
-  it('falls back to memory while a Release 0 tab holds the database, and loses nothing', async () => {
+  it('waits out an old connection that is about to close, as when tabs reload together after an update', async () => {
+    g.indexedDB = new IDBFactory()
+    const oldTab = await openRelease0()
+    setTimeout(() => oldTab.close(), 100)
+
+    const s = await openStorage()
+    expect(s.persistent).toBe(true)
+    expect(await s.listProfiles()).toEqual([profile])
+    expect(await s.getProgress('p1')).toEqual(progress)
+  })
+
+  it('falls back to memory when the open is still blocked at the timeout, and loses nothing', async () => {
     g.indexedDB = new IDBFactory()
     const oldTab = await openRelease0() // like Release 0, it ignores versionchange
 
-    const s = await openStorage(500)
+    const s = await openStorage(100)
     expect(s.persistent).toBe(false)
     await s.saveCircuit(circuit('c1'))
     expect(await s.listCircuits('p1')).toEqual([circuit('c1')])
