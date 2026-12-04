@@ -8,7 +8,7 @@ export default defineConfig({
   // On failure keep a trace (DOM snapshots, console, network) and a screenshot; CI uploads test-results/.
   use: { trace: 'retain-on-failure', screenshot: 'only-on-failure' },
   projects: [
-    { name: 'dev', testMatch: ['workbench.spec.ts', 'onboarding.spec.ts', 'play-world-1.spec.ts', 'phone.spec.ts'], use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3100' } },
+    { name: 'dev', testMatch: ['workbench.spec.ts', 'onboarding.spec.ts', 'map.spec.ts', 'play-world-1.spec.ts', 'phone.spec.ts'], use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3100' } },
     { name: 'offline', testMatch: 'offline.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3200' } },
     { name: 'perf', testMatch: 'perf.spec.ts', use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:3300' } },
   ],

@@ -1,5 +1,5 @@
 import tailwindcss from '@tailwindcss/vite'
-import { WORLD_1 } from './content/world-1'
+import { ALL_PROJECTS } from './content/worlds'
 
 export default defineNuxtConfig({
   compatibilityDate: '2025-01-01',
@@ -51,7 +51,7 @@ export default defineNuxtConfig({
     // Always the plain static preset, also on Netlify: the netlify-static preset writes to dist/ and the PWA module then
     // misses the crawled HTML (/, /bienvenida, /mapa) in the precache, which crashes the service worker on install.
     preset: 'static',
-    prerender: { routes: WORLD_1.map(p => `/proyecto/${p.id}`) },
+    prerender: { routes: ALL_PROJECTS.map(p => `/proyecto/${p.id}`) },
     ...(process.env.CHISPA_OUT_DIR ? { output: { dir: process.env.CHISPA_OUT_DIR } } : {}),
   },
   css: [

@@ -6,6 +6,12 @@ import { setActivePinia } from 'pinia'
 import App from '~/app.vue'
 import { useProfilesStore } from '~/stores/profiles'
 
+// Happy-dom has no Worker, and the project page opens a workbench.
+vi.mock('~/composables/useSimulation', async () => {
+  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
+  return { useSimulation: () => createSimulation(() => {}) }
+})
+
 async function until(fn: () => boolean) {
   for (let i = 0; i < 60 && !fn(); i++) {
     await new Promise((r) => setTimeout(r, 20))
@@ -43,14 +49,43 @@ describe('route guards', () => {
     w.unmount()
   })
 
-  it('the map shows five project nodes for the active profile', async () => {
+  it('the map shows the eleven project nodes of both worlds for the active profile', async () => {
     await useProfilesStore().create('Sofi', 10, 'lumi')
     const router = useRouter()
     await router.push('/mapa')
     const w = await mountSuspended(App, { route: '/mapa' })
-    await until(() => w.findAll('[data-node]').length === 5)
-    expect(w.findAll('[data-node]')).toHaveLength(5)
+    await until(() => w.findAll('[data-node]').length === 11)
+    expect(w.findAll('[data-node]')).toHaveLength(11)
     expect(w.find('[data-node="w1-p1"]').attributes('data-recommended')).toBe('true')
+    w.unmount()
+  })
+
+  it('the map offers the Taller libre above the scrolling map, linking to /taller', async () => {
+    await useProfilesStore().create('Sofi', 10, 'lumi')
+    const router = useRouter()
+    await router.push('/mapa')
+    const w = await mountSuspended(App, { route: '/mapa' })
+    await until(() => w.findAll('[data-node]').length === 11)
+    const links = w.findAll('[data-action="sandbox"]')
+    expect(links).toHaveLength(1)
+    expect(links[0]!.element.tagName).toBe('A')
+    expect(links[0]!.attributes('href')).toBe('/taller')
+    expect(links[0]!.text()).toBe('Taller libre')
+    // In the top bar, outside the part of the page that scrolls: always visible.
+    expect(links[0]!.element.closest('header')).not.toBeNull()
+    expect(links[0]!.element.closest('main')).toBeNull()
+    w.unmount()
+  })
+
+  it('/proyecto/w2-p3 loads the doorbell project', async () => {
+    await useProfilesStore().create('Sofi', 10, 'lumi')
+    const router = useRouter()
+    await router.push('/proyecto/w2-p3')
+    const w = await mountSuspended(App, { route: '/proyecto/w2-p3' })
+    await until(() => w.text().includes('El timbre'))
+    expect(router.currentRoute.value.path).toBe('/proyecto/w2-p3')
+    expect(w.find('[data-phase="intro"]').exists()).toBe(true)
+    expect(w.text()).toContain('El timbre')
     w.unmount()
   })
 })

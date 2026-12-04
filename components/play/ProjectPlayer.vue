@@ -14,7 +14,7 @@ import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
-import { WORLD_1 } from '~/content/world-1'
+import { nextProject } from '~/content/worlds'
 import type { Localized, Project } from '~/content/schema'
 import { playSound } from '~/lib/sound'
 import { localized } from '~/lib/locale'
@@ -34,7 +34,7 @@ const showUnits = computed(() => (profiles.active?.age ?? 0) >= 11)
 /** Localized content in the UI language, with `{name}` filled in. */
 const L = (x: Localized) => localized(x, locale.value).replaceAll('{name}', name.value)
 const steps = computed(() => props.project.guided.map((s) => L(s.text)))
-const next = computed(() => WORLD_1[WORLD_1.findIndex((p) => p.id === props.project.id) + 1] ?? null)
+const next = computed(() => nextProject(props.project.id) ?? null)
 
 // Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated
 // on render, so a language switch updates an open bubble. Cheers fade out on their own; hints wait for a tap.

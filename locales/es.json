@@ -69,6 +69,8 @@
   "map": {
     "hello": "¡Hola, {name}!",
     "title": "Mundo 1: El circuito",
+    "world2": "Mundo 2: Control",
+    "sandbox": "Taller libre",
     "node": "Proyecto {n}: {title}",
     "starsOf": "{n} de 3 estrellas",
     "next": "¡Sigue aquí!"

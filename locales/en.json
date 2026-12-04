@@ -69,6 +69,8 @@
   "map": {
     "hello": "Hi, {name}!",
     "title": "World 1: The circuit",
+    "world2": "World 2: Control",
+    "sandbox": "Free workshop",
     "node": "Project {n}: {title}",
     "starsOf": "{n} of 3 stars",
     "next": "Keep going here!"
