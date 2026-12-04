@@ -70,7 +70,7 @@ export const SOLUTIONS_2 = {
     challenge: () => parallel(bat(3), lamp('l1'), lamp('l2')),
   },
   'w2-p3': {
-    guided: () => loop(bat(9), btn(), buzzer()),
+    guided: () => loop(bat(3), btn(), buzzer()),
     challenge: () => controlFanOut(bat(3), btn(), buzzer(), lamp('l1')),
   },
   'w2-p4': {

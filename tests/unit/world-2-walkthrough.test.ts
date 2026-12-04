@@ -1,5 +1,6 @@
 // Plays every World 2 project through the real player the way a kid following the text would: each guided
-// step's circuit (trying switches, buttons and knobs as the step says), then the circuit of the last hint.
+// step's circuit (trying switches, buttons and knobs as the step says), then the guided build edited as the
+// last hint says.
 // It also proves no step is already met when it starts, so none is skipped before the kid reads it.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope, reactive } from 'vue'
@@ -8,8 +9,9 @@ import { WORLD_2 } from '../../content/world-2'
 import { poppedKeyOf, toNetlist } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { CircuitDoc } from '../../lib/circuit/doc'
-import { bat, btn, lamp, led, loop, part, res } from './fixtures/world1-docs'
-import { buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
+import { bat, lamp, loop, res, led } from './fixtures/world1-docs'
+import { motor } from './fixtures/world2-docs'
+import { GUIDED_BUILDS, afterLastHint, edit } from './fixtures/world2-hints'
 
 function fakeStore(): PlayerStore {
   const s = reactive({
@@ -39,42 +41,39 @@ const toggling = (doc: CircuitDoc, id: string, endOn = true) => {
 
 /** For each project: the circuits the kid shows during each guided step, then during the challenge. */
 const PLAYS: Record<string, { steps: CircuitDoc[][]; challenge: CircuitDoc[] }> = (() => {
-  const p1 = rheo(bat(9), knob(1000), [res(330), led()])
-  const p1c = rheo(bat(9), knob(1000), [res(330), led('l1'), led('l2')])
-  const p3 = loop(bat(9), btn(), buzzer())
-  const p3c = controlFanOut(bat(3, 'bat3'), btn(), buzzer(), lamp('l1'))
-  const p4 = switchedMotor(3, 'forward', true)
-  const p6 = rheo(bat(9), knob(50), [motor()])
-  const p6c = rheo(bat(9), knob(50), [motor()], [part('sw', 'switch', { closed: true })])
+  const g = (id: string) => GUIDED_BUILDS[id]!()
+  const h = afterLastHint
+  // The hint's circuit before the kid tries it: switches as they come from the tray (open).
+  const untried = (id: string) => edit(h(id), { set: { sw: { closed: false } } })
   return {
     'w2-p1': {
-      steps: [[partsOnly(loop(bat(9), res(330), led()))], [partsOnly(p1)], [p1], turning(p1)],
-      challenge: turning(p1c),
+      steps: [[partsOnly(loop(bat(9), res(330), led()))], [partsOnly(g('w2-p1'))], [g('w2-p1')], turning(g('w2-p1'))],
+      challenge: turning(h('w2-p1')),
     },
     'w2-p2': {
-      steps: [[{ parts: [bat(3)], wires: [] }], [partsOnly(loop(bat(3), lamp('l1'), lamp('l2')))], [loop(bat(3), lamp('l1'), lamp('l2'))]],
-      challenge: [parallel(bat(3), lamp('l1'), lamp('l2'))],
+      steps: [[{ parts: [bat(3)], wires: [] }], [partsOnly(loop(bat(3), lamp('l1'), lamp('l2')))], [g('w2-p2')]],
+      challenge: [h('w2-p2')],
     },
     'w2-p3': {
-      steps: [[partsOnly(loop(bat(9), buzzer()))], [partsOnly(p3)], toggling(p3, 'btn', false)],
-      challenge: toggling(p3c, 'btn', false),
+      steps: [[partsOnly(edit(g('w2-p3'), { dropParts: ['btn'] }))], [partsOnly(g('w2-p3'))], toggling(g('w2-p3'), 'btn', false)],
+      challenge: toggling(h('w2-p3'), 'btn', false),
     },
     'w2-p4': {
       steps: [
         [partsOnly(loop(bat(3), motor()))],
-        [partsOnly(p4)],
-        [set(p4, 'sw', { closed: false }), p4],
-        toggling(p4, 'sw'),
+        [partsOnly(g('w2-p4'))],
+        [set(g('w2-p4'), 'sw', { closed: false }), g('w2-p4')],
+        toggling(g('w2-p4'), 'sw'),
       ],
-      challenge: [switchedMotor(3, 'backward', true)],
+      challenge: [h('w2-p4')],
     },
     'w2-p5': {
-      steps: [[{ parts: [bat(3)], wires: [] }], [partsOnly(loop(bat(3), motor()))], [loop(bat(3), motor())]],
-      challenge: [loop(bat(9), motor())],
+      steps: [[{ parts: [bat(3)], wires: [] }], [partsOnly(g('w2-p5'))], [g('w2-p5')]],
+      challenge: [h('w2-p5')],
     },
     'w2-p6': {
-      steps: [[partsOnly(loop(bat(9), motor()))], [partsOnly(p6)], [p6], turning(p6)],
-      challenge: [...toggling(p6c, 'sw'), ...turning(p6c)],
+      steps: [[partsOnly(loop(bat(9), motor()))], [partsOnly(g('w2-p6'))], [g('w2-p6')], turning(g('w2-p6'))],
+      challenge: [untried('w2-p6'), ...toggling(h('w2-p6'), 'sw'), ...turning(h('w2-p6'))],
     },
   }
 })()

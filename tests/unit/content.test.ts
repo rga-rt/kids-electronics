@@ -9,6 +9,7 @@ import { evaluate } from '../../lib/checks'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { SOLUTIONS, bat, btn, healthy, led, loop, part, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
+import { GUIDED_BUILDS, LAST_HINT_EDITS, afterLastHint, dangers, edit } from './fixtures/world2-hints'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
 const byId = (id: string) => WORLD_1.find((p) => p.id === id)!
@@ -210,25 +211,6 @@ const byId2 = (id: string) => WORLD_2.find((p) => p.id === id)!
 const volts = (tray: Project['tray']) => tray.filter((i) => i.kind === 'battery').map((i) => i.params?.voltage)
 const knobOhms = (tray: Project['tray']) => tray.filter((i) => i.kind === 'knob').map((i) => i.params?.ohms)
 
-/**
- * The circuit a kid builds by doing exactly what the last hint says, starting from the guided build.
- * Spelled out separately from SOLUTIONS_2 so a hint that drifts from its circuit shows up here.
- */
-const LAST_HINT_DOCS: Record<string, () => CircuitDoc> = {
-  // "Borra el cable que llega al −. Une el primer LED con el segundo, y el segundo con el −."
-  'w2-p1': () => rheo(bat(9), knob(1000), [res(330), led('l1'), led('l2')]),
-  // "Borra los cables. Une una punta de cada foco con el +, y la otra punta con el −."
-  'w2-p2': () => parallel(bat(3), lamp('l1'), lamp('l2')),
-  // "Usa la pila de 3 V. Une el botón con el zumbador y con el foco. Une sus otras puntas con el −."
-  'w2-p3': () => controlFanOut(bat(3), btn(), buzzer(), lamp('l1')),
-  // "Une el interruptor con la punta sin punto rojo, y el punto rojo con el −. Toca el interruptor."
-  'w2-p4': () => switchedMotor(3, 'backward', true),
-  // "Cambia la pila de 3 V por la de 9 V. Une su + con el punto rojo, y su − con la otra punta."
-  'w2-p5': () => loop(bat(9), motor()),
-  // "Borra el cable del + de la pila. Une el + con el interruptor, y el interruptor con la perilla."
-  'w2-p6': () => rheo(bat(9), knob(50), [motor()], [part('sw', 'switch', { closed: true })]),
-}
-
 describe('World 2 content', () => {
   it('has six projects with unique ids, world 2, ordered 1..6', () => {
     expect(WORLD_2.map((p) => p.id)).toEqual(['w2-p1', 'w2-p2', 'w2-p3', 'w2-p4', 'w2-p5', 'w2-p6'])
@@ -282,8 +264,9 @@ describe('World 2 content', () => {
     expect(p1.tray.filter((i) => i.kind === 'resistor').map((i) => i.params?.ohms)).toEqual([330])
     expect(volts(byId2('w2-p2').tray)).toEqual([3])
     expect(volts(byId2('w2-p2').challenge.tray)).toEqual([3])
-    expect(volts(byId2('w2-p3').tray)).toEqual([9])
-    expect(volts(byId2('w2-p3').challenge.tray)).toEqual([3]) // a lamp pops at 9 V
+    // 3 V in both: a lamp pops at 9 V, and the doorbell carries over into the challenge.
+    expect(volts(byId2('w2-p3').tray)).toEqual([3])
+    expect(volts(byId2('w2-p3').challenge.tray)).toEqual([3])
     expect(volts(byId2('w2-p4').tray)).toEqual([3])
     expect(volts(byId2('w2-p4').challenge.tray)).toEqual([3])
     expect(volts(byId2('w2-p5').tray)).toEqual([3])
@@ -314,6 +297,21 @@ describe('World 2 content', () => {
         }
       }
     }
+  })
+
+  it('tells a kid whose knob changes nothing to move a wire to the middle leg, in the turn step itself', () => {
+    for (const id of ['w2-p1', 'w2-p6']) {
+      const turn = lastGuided(byId2(id)).type === 'knobControls' ? byId2(id).guided.at(-1)!.text : null
+      expect(turn?.es).toMatch(/no cambia\?.*pata central/)
+      expect(turn?.en).toMatch(/middle leg/)
+    }
+  })
+
+  it('says which way the LED goes in w2-p1: its + leg toward the battery’s + side', () => {
+    const wiring = byId2('w2-p1').guided.find((s) => s.check.type === 'lit')!.text
+    expect(wiring.es).toContain('pata + del LED')
+    expect(wiring.en).toContain('LED’s + leg')
+    expect(byId2('w2-p1').challenge.hints[2].es).toContain('+ del segundo')
   })
 
   for (const p of WORLD_2) {
@@ -356,9 +354,16 @@ describe('World 2 content', () => {
         for (const step of p.guided) expect(evaluate(step.check, doc, healthy), step.text.en).toBe(true)
       })
 
-      it('passes the challenge check with the hand-built solution and with the last hint’s circuit', () => {
+      it('passes the challenge check with the hand-built solution', () => {
         expect(evaluate(p.challenge.check, sol.challenge(), healthy)).toBe(true)
-        expect(evaluate(p.challenge.check, LAST_HINT_DOCS[p.id]!(), healthy)).toBe(true)
+      })
+
+      it('meets the challenge, safely, when the kid edits the guided build exactly as the last hint says', () => {
+        expect(p.challenge.hints[2].es).toBe(LAST_HINT_EDITS[p.id]!.quote)
+        const doc = afterLastHint(p.id)
+        expect(evaluate(p.challenge.check, doc, healthy)).toBe(true)
+        expect(dangers(doc)).toEqual([])
+        expect(dangers(GUIDED_BUILDS[p.id]!())).toEqual([])
       })
 
       it('does not meet the challenge with the guided build alone', () => {
@@ -383,7 +388,7 @@ describe('World 2 content', () => {
         }
         offered(p.tray, sol.guided())
         offered(p.challenge.tray, sol.challenge())
-        offered(p.challenge.tray, LAST_HINT_DOCS[p.id]!())
+        offered(p.challenge.tray, afterLastHint(p.id))
       })
     })
   }
@@ -404,7 +409,7 @@ describe('World 2 content', () => {
       expect(evaluate(p.challenge.check, loop(bat(3), lamp('l1'), lamp('l2')), healthy)).toBe(false)
     })
 
-    it('w2-p3: with the 9 V battery the lamp pops, and a lamp in a row with the buzzer stays dark', () => {
+    it('w2-p3: with a 9 V battery the lamp pops, and a lamp in a row with the buzzer stays dark', () => {
       const p = byId2('w2-p3')
       expect(evaluate(p.challenge.check, controlFanOut(bat(9), btn(), buzzer(), lamp('l1')), poppedHealth('l1'))).toBe(false)
       expect(evaluate(p.challenge.check, loop(bat(3), btn(), buzzer(), lamp('l1')), healthy)).toBe(false)
@@ -418,6 +423,17 @@ describe('World 2 content', () => {
       expect(evaluate(lastGuided(p), switchedMotor(3, 'backward', true), healthy)).toBe(false)
       expect(evaluate(p.challenge.check, switchedMotor(3, 'forward', true), healthy)).toBe(false)
       expect(evaluate(p.challenge.check, switchedMotor(3, 'backward', false), healthy)).toBe(false)
+    })
+
+    it('w2-p4: keeping the old motor wires while adding the hint’s new ones shorts the battery (why the hint deletes them)', () => {
+      const kept = edit(GUIDED_BUILDS['w2-p4']!(), { addWires: [['sw:b', 'm:b'], ['m:a', 'bat:b']] })
+      expect(evaluate(byId2('w2-p4').challenge.check, kept, healthy)).toBe(false)
+      expect(dangers(kept)).toContain('bat hot')
+    })
+
+    it('w2-p1: a second LED put in backwards leaves both dark (why the hint names its + leg)', () => {
+      const backwards = edit(GUIDED_BUILDS['w2-p1']!(), { dropWires: [['led:b', 'bat:b']], addParts: [led('l2')], addWires: [['led:b', 'l2:b'], ['l2:a', 'bat:b']] })
+      expect(evaluate(byId2('w2-p1').challenge.check, backwards, healthy)).toBe(false)
     })
 
     it('w2-p5: 3 V spins the motor but does not launch it', () => {

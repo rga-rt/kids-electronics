@@ -1,7 +1,7 @@
 // World 2 — "Control". Spanish is written first, directly in neutral Latin American Spanish; English is
 // written separately. Guided steps and hints are at most 25 words. `{name}` is the kid's name (see
 // content/schema.ts). The trays carry the values; the text names a battery by its voltage only where the kid
-// must pick one (w2-p3, w2-p5). Trays match the hand-built circuits in tests/unit/fixtures/world2-docs.ts.
+// must pick one (w2-p5). Trays match the hand-built circuits in tests/unit/fixtures/world2-docs.ts.
 // Steps for switch, button and knob goals ask the kid to try them out: the player waits for that
 // (lib/controlTest.ts).
 import type { Project } from './schema'
@@ -40,23 +40,23 @@ export const WORLD_2: Project[] = [
       },
       {
         text: {
-          es: 'Trae la perilla. Tiene tres patas: una en cada punta y una en el centro.',
-          en: 'Bring the knob. It has three legs: one at each end and one in the middle.',
+          es: 'Trae la perilla. Tiene tres patas: una en cada punta y la pata central. Vas a usar una punta y la pata central.',
+          en: 'Bring the knob. It has three legs: one at each end and the middle leg. You’ll use one end and the middle leg.',
         },
         check: { type: 'hasPart', kind: 'knob' },
         highlight: 'knob',
       },
       {
         text: {
-          es: 'Une en fila: el +, la perilla, la resistencia, el LED y el −. En la perilla, usa una punta y la pata central.',
-          en: 'Connect in a row: the +, knob, resistor, LED and −. On the knob, use one end and the middle leg.',
+          es: 'Une en fila: el + de la pila, la perilla, la resistencia y la pata + del LED. Su pata − va al −.',
+          en: 'Connect in a row: the battery’s +, the knob, the resistor and the LED’s + leg. Its − leg goes to the −.',
         },
         check: { type: 'lit', kind: 'led' },
       },
       {
         text: {
-          es: 'Gira la perilla despacio de un lado al otro. ¿Qué le pasa al LED?',
-          en: 'Turn the knob slowly from one side to the other. What happens to the LED?',
+          es: 'Gira la perilla de un lado al otro. ¿El LED no cambia? Pasa un cable a la pata central.',
+          en: 'Turn the knob from one side to the other. Does the LED stay the same? Move one wire to the middle leg.',
         },
         check: { type: 'knobControls', kind: 'led' },
         highlight: 'knob',
@@ -76,8 +76,8 @@ export const WORLD_2: Project[] = [
           en: 'Bring another LED. Put it on the same path, right after the first one, like train cars.',
         },
         {
-          es: 'Borra el cable que llega al −. Une el primer LED con el segundo, y el segundo con el −. Luego gira la perilla.',
-          en: 'Delete the wire that goes to the −. Connect the first LED to the second, and the second to the −. Then turn the knob.',
+          es: 'Borra el cable que llega al −. Une el primer LED con el + del segundo, y el segundo con el −. Gira la perilla.',
+          en: 'Delete the wire to the −. Connect the first LED to the second LED’s + leg, and the second to the −. Turn the knob.',
         },
       ],
     },
@@ -148,7 +148,8 @@ export const WORLD_2: Project[] = [
       es: 'Un timbre es un botón y un zumbador. Aprietas el botón y… ¡suena! Vamos a armar uno.',
       en: 'A doorbell is just a button and a buzzer. Press the button and… it rings! Let’s build one.',
     },
-    tray: [battery9, button, buzzer],
+    // 3 V from the start: the doorbell carries over into the challenge, and a lamp pops at 9 V.
+    tray: [battery3, button, buzzer],
     guided: [
       {
         text: { es: 'Pon la pila y el zumbador en el taller.', en: 'Put the battery and the buzzer on the workbench.' },
@@ -171,7 +172,6 @@ export const WORLD_2: Project[] = [
     ],
     challenge: {
       goal: { es: 'Un timbre que también prende una luz.', en: 'A doorbell that also turns on a light.' },
-      // 3 V: the lamp pops at 9 V.
       tray: [battery3, button, buzzer, lamp],
       check: {
         type: 'allOf',
@@ -179,16 +179,16 @@ export const WORLD_2: Project[] = [
       },
       hints: [
         {
-          es: '{name}, el botón tiene que prender el zumbador y el foco a la vez. Ojo: la pila de 9 V quema el foco.',
-          en: '{name}, the button has to turn on the buzzer and the lamp together. Careful: the 9 V battery burns out the lamp.',
+          es: '{name}, el botón tiene que prender el zumbador y el foco a la vez. ¿Por dónde le llega la corriente a cada uno?',
+          en: '{name}, the button has to turn on the buzzer and the lamp together. How does current reach each one?',
         },
         {
-          es: 'Cambia a la pila de 3 V. Después del botón, arma dos caminos: uno por el zumbador y otro por el foco.',
-          en: 'Use the 3 V battery instead. After the button, make two paths: one through the buzzer and one through the lamp.',
+          es: 'Trae el foco. Después del botón, arma dos caminos: uno por el zumbador y otro por el foco.',
+          en: 'Bring the lamp. After the button, make two paths: one through the buzzer and one through the lamp.',
         },
         {
-          es: 'Usa la pila de 3 V. Une el botón con el zumbador y con el foco. Une sus otras puntas con el −.',
-          en: 'Use the 3 V battery. Connect the button to the buzzer and to the lamp. Connect their other ends to the −.',
+          es: 'Une el botón también con el foco. Une la otra punta del foco con el −. Luego aprieta el botón.',
+          en: 'Connect the button to the lamp too. Connect the lamp’s other end to the −. Then press the button.',
         },
       ],
     },
@@ -251,8 +251,8 @@ export const WORLD_2: Project[] = [
           en: 'Swap the motor’s two wires: the one on the red dot and the one on the other end.',
         },
         {
-          es: 'Une el interruptor con la punta sin punto rojo. Une el punto rojo con el −. Si no gira, toca el interruptor.',
-          en: 'Connect the switch to the end without the red dot. Connect the red dot to the −. If it doesn’t spin, tap the switch.',
+          es: 'Borra los dos cables del motor. Une el interruptor con la punta sin punto rojo, y el punto rojo con el −.',
+          en: 'Delete both of the motor’s wires. Connect the switch to the end without the red dot, and the red dot to the −.',
         },
       ],
     },
@@ -350,8 +350,8 @@ export const WORLD_2: Project[] = [
       },
       {
         text: {
-          es: 'Gira la perilla de un lado al otro. ¿Cómo cambia la velocidad del ventilador?',
-          en: 'Turn the knob from one side to the other. How does the fan’s speed change?',
+          es: 'Gira la perilla de un lado al otro. ¿El ventilador no cambia? Pasa un cable a la pata central.',
+          en: 'Turn the knob from one side to the other. Does the fan stay the same? Move one wire to the middle leg.',
         },
         check: { type: 'knobControls', kind: 'motor' },
         highlight: 'knob',
