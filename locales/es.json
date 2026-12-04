@@ -115,12 +115,32 @@
     "nudgeSwitchAny": "Prueba tu interruptor: ¿se prende y se apaga?",
     "nudgeKnob": "Gira la perilla de un lado a otro. ¿Qué pasa?",
     "collapse": "Ocultar",
-    "expand": "Ver mi reto logrado"
+    "expand": "Ver mi reto logrado",
+    "workshop": "Llévalo al taller libre"
   },
   "colors": {
     "red": "rojo",
     "yellow": "amarillo",
     "green": "verde",
     "blue": "azul"
+  },
+  "sandbox": {
+    "title": "Taller libre",
+    "saved": "Guardado",
+    "myCircuits": "Mis circuitos",
+    "new": "Nuevo circuito",
+    "newShort": "Nuevo",
+    "open": "Abrir {name}",
+    "current": "Abierto",
+    "rename": "Cambiar el nombre de {name}",
+    "renameLabel": "Nombre del circuito",
+    "renameDone": "Listo",
+    "delete": "Borrar {name}",
+    "deleteTitle": "¿Borrar «{name}»?",
+    "deleteBody": "Este circuito se borrará de este dispositivo y no se puede recuperar.",
+    "deleteConfirm": "Sí, borrar",
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "empty": "Vacío"
   }
 }

@@ -176,6 +176,18 @@ describe('saved circuits', () => {
     expect(await (await openStorage()).listCircuits('p1')).toEqual([])
   })
 
+  it('commits a circuit save at once, so a save made as the page goes away (pagehide) is kept', async () => {
+    g.indexedDB = new IDBFactory()
+    const s = await openStorage()
+    const { IDBTransaction } = await import('fake-indexeddb')
+    const commit = vi.spyOn(IDBTransaction.prototype, 'commit')
+    await s.saveCircuit(circuit('c1'))
+    expect(commit).toHaveBeenCalledTimes(1)
+    commit.mockRestore()
+    expect(s.persistent).toBe(true)
+    expect(ids(await (await openStorage()).listCircuits('p1'))).toEqual(['c1'])
+  })
+
   it("lists one profile's circuits, newest updatedAt first", async () => {
     g.indexedDB = new IDBFactory()
     const s = await openStorage()

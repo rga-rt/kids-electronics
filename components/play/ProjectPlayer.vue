@@ -14,14 +14,16 @@ import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
+import { useSandboxStore } from '~/stores/sandbox'
 import { nextProject } from '~/content/worlds'
 import type { Localized, Project } from '~/content/schema'
+import { FROM_PROJECT } from '~/content/sandbox'
 import { playSound } from '~/lib/sound'
 import { localized } from '~/lib/locale'
 import { vTap } from '~/lib/tap'
 
 const props = defineProps<{ project: Project }>()
-const emit = defineEmits<{ next: [id: string]; map: []; completed: [] }>()
+const emit = defineEmits<{ next: [id: string]; map: []; completed: []; workshop: [circuitId: string] }>()
 const { t, locale } = useI18n()
 const { reduced } = useMotion()
 const store = useWorkbenchStore()
@@ -113,6 +115,21 @@ const player = createProjectPlayer({
 })
 store.loadDoc({ parts: [], wires: [] })
 
+// "Llévalo al taller libre": copy the circuit on the bench into a new saved circuit (once, however
+// many taps) and let the page open it.
+const sandbox = useSandboxStore()
+let copying = false
+async function toWorkshop() {
+  if (copying) return
+  copying = true
+  try {
+    const name = localized(FROM_PROJECT, locale.value).replace('{title}', localized(props.project.title, locale.value))
+    emit('workshop', await sandbox.importDoc(store.doc, name))
+  } finally {
+    copying = false
+  }
+}
+
 function onPopped() {
   if (hasPop(player.goal.value)) {
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.popGoal' } }, 3500)
@@ -195,6 +212,7 @@ onBeforeUnmount(() => {
               @next="next && emit('next', next.id)"
               @map="emit('map')"
               @again="player.replay()"
+              @workshop="toWorkshop"
             />
           </template>
         </Workbench>

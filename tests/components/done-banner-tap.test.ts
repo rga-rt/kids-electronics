@@ -16,6 +16,15 @@ describe('DoneBanner touch buttons', () => {
     expect(w.emitted('map')).toHaveLength(1)
   })
 
+  it('"Llévalo al taller libre" works from a touch lift alone', async () => {
+    const w = await mountSuspended(DoneBanner, { props })
+    const btn = w.get('[data-action="workshop"]')
+    expect(btn.text()).toBe('Llévalo al taller libre')
+    btn.element.dispatchEvent(touch('pointerdown'))
+    btn.element.dispatchEvent(touch('pointerup'))
+    expect(w.emitted('workshop')).toHaveLength(1)
+  })
+
   it('fires once when the browser also sends its click', async () => {
     const w = await mountSuspended(DoneBanner, { props })
     const btn = w.get('[data-action="next"]').element

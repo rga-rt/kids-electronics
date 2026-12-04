@@ -115,12 +115,32 @@
     "nudgeSwitchAny": "Try your switch: does it turn on and off?",
     "nudgeKnob": "Turn the knob all the way one way, then the other. What happens?",
     "collapse": "Hide",
-    "expand": "Show my finished challenge"
+    "expand": "Show my finished challenge",
+    "workshop": "Take it to the free workshop"
   },
   "colors": {
     "red": "red",
     "yellow": "yellow",
     "green": "green",
     "blue": "blue"
+  },
+  "sandbox": {
+    "title": "Free workshop",
+    "saved": "Saved",
+    "myCircuits": "My circuits",
+    "new": "New circuit",
+    "newShort": "New",
+    "open": "Open {name}",
+    "current": "Open now",
+    "rename": "Rename {name}",
+    "renameLabel": "Circuit name",
+    "renameDone": "Done",
+    "delete": "Delete {name}",
+    "deleteTitle": "Delete “{name}”?",
+    "deleteBody": "This circuit will be deleted from this device and can’t be brought back.",
+    "deleteConfirm": "Yes, delete",
+    "cancel": "Cancel",
+    "close": "Close",
+    "empty": "Empty"
   }
 }

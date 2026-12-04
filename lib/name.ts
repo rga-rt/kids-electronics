@@ -15,10 +15,20 @@ function graphemes(s: string): string[] {
   return Array.from(s)
 }
 
-/** Trim, collapse spaces, strip control and invisible characters, NFC-normalize, cut to 20 graphemes. '' if blank. */
-export function sanitizeName(raw: string): string {
+/** Trim, collapse spaces, strip control and invisible characters, NFC-normalize, cut to `max` graphemes (20: kids' names). '' if blank. */
+export function sanitizeName(raw: string, max = NAME_MAX_GRAPHEMES): string {
   let clean = raw.normalize('NFC').replace(CONTROL, '').replace(INVISIBLE, '')
   if (!clean.replace(JOINERS, '').trim()) return ''
   clean = clean.replace(/\s+/g, ' ').trim()
-  return graphemes(clean).slice(0, NAME_MAX_GRAPHEMES).join('').trim()
+  return graphemes(clean).slice(0, max).join('').trim()
+}
+
+/** Like sanitizeName, but a name that is too long is cut at a word and ends in "…" (for names the app makes up). */
+export function fitName(raw: string, max: number): string {
+  const clean = sanitizeName(raw, Number.POSITIVE_INFINITY)
+  if (graphemes(clean).length <= max) return clean
+  const head = graphemes(clean).slice(0, max - 1).join('')
+  const cut = head.lastIndexOf(' ', head.length - 1)
+  // Cut at the last whole word, unless that would leave hardly anything.
+  return `${(cut > max / 2 && clean[head.length] !== ' ' ? head.slice(0, cut) : head).trimEnd()}…`
 }

@@ -103,7 +103,13 @@ class MemoryFirstStorage implements Storage {
   }
   async saveCircuit(c: SavedCircuit) {
     this.circuits.set(c.id, clone(c))
-    await this.mirror((db) => db.put('circuits', clone(c)))
+    await this.mirror(async (db) => {
+      const tx = db.transaction('circuits', 'readwrite')
+      const put = tx.store.put(clone(c))
+      // Commit at once: Chrome drops an uncommitted write made as the page goes away (the Taller libre saves on pagehide).
+      tx.commit?.()
+      await Promise.all([put, tx.done])
+    })
   }
   async deleteCircuit(id: string) {
     this.circuits.delete(id)

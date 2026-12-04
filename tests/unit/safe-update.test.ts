@@ -16,6 +16,13 @@ describe('safe update points', () => {
     }
   })
 
+  it('the Taller libre is never safe: a reload mid-build would drop the last edit', () => {
+    for (const v of ['visible', 'hidden'] as const) {
+      expect(isSafePoint('/taller', v)).toBe(false)
+      expect(isSafePoint('/taller/', v)).toBe(false)
+    }
+  })
+
   it('any other page is safe once hidden', () => {
     expect(isSafePoint('/otra', 'visible')).toBe(false)
     expect(isSafePoint('/otra', 'hidden')).toBe(true)

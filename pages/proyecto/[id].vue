@@ -57,6 +57,7 @@ function toNext(id: string) {
       @map="toMap"
       @completed="completed = true"
       @next="toNext"
+      @workshop="(id: string) => router.push({ path: '/taller', query: { c: id } })"
     />
   </div>
 </template>

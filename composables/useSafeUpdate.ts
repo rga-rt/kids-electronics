@@ -1,9 +1,9 @@
 // A new app version (a waiting service worker) is applied only at a safe point, because applying it
-// reloads the page: never during a project or onboarding, where a kid's circuit or answers would be lost.
+// reloads the page: never during a project, onboarding or the Taller libre, where a kid's circuit or answers would be lost.
 // Safe points: the picker (/) or the map (/mapa), or any other non-protected page once it is hidden.
 import { watch, type Ref } from 'vue'
 
-const PROTECTED = [/^\/proyecto(\/|$)/, /^\/bienvenida(\/|$)/]
+const PROTECTED = [/^\/proyecto(\/|$)/, /^\/bienvenida(\/|$)/, /^\/taller(\/|$)/]
 const SAFE_VISIBLE = new Set(['/', '/mapa'])
 
 /** Can a waiting update be applied (page reload) right now? */
