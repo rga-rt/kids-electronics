@@ -1,15 +1,21 @@
 import { openDB, type IDBPDatabase } from 'idb'
+import type { CircuitDoc } from './circuit/doc'
 
 export type AvatarId = 'chispa' | 'lumi' | 'volti' | 'robi' | 'ajo' | 'zum'
 export interface Profile { id: string; name: string; age: number; avatar: AvatarId; muted: boolean; createdAt: number }
 export interface ProjectProgress { stars: 0 | 1 | 2 | 3; completedAt: number; hintsUsed: number }
 export interface Progress { profileId: string; projects: Record<string, ProjectProgress> }
+export interface SavedCircuit { id: string; profileId: string; name: string; doc: CircuitDoc; schemaVersion: 1; createdAt: number; updatedAt: number }
 export interface Storage {
   listProfiles(): Promise<Profile[]>
   saveProfile(p: Profile): Promise<void>
   deleteProfile(id: string): Promise<void>
   getProgress(profileId: string): Promise<Progress>
   saveProgress(p: Progress): Promise<void>
+  /** Newest updatedAt first. */
+  listCircuits(profileId: string): Promise<SavedCircuit[]>
+  saveCircuit(c: SavedCircuit): Promise<void>
+  deleteCircuit(id: string): Promise<void>
   persistent: boolean
 }
 
@@ -19,13 +25,14 @@ const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 /**
  * Reads and writes go to an in-memory copy first, so the app is always playable. When an
- * IndexedDB handle is present each write is mirrored to it; if that fails (quota, blocked,
- * closed) we drop to memory only and set persistent=false.
+ * IndexedDB handle is present each write is mirrored to it; if that fails (quota, closed), or
+ * the connection has to go, we drop to memory only and set persistent=false.
  */
 class MemoryFirstStorage implements Storage {
   persistent: boolean
   private profiles = new Map<string, Profile>()
   private progress = new Map<string, Progress>()
+  private circuits = new Map<string, SavedCircuit>()
 
   constructor(private _db: IDBPDatabase | null) {
     this.persistent = _db !== null
@@ -33,9 +40,24 @@ class MemoryFirstStorage implements Storage {
 
   async load(): Promise<void> {
     if (!this._db) return
-    const db = this._db
-    for (const p of (await db.getAll('profiles')) as Profile[]) this.profiles.set(p.id, p)
-    for (const p of (await db.getAll('progress')) as Progress[]) this.progress.set(p.profileId, p)
+    // One transaction, opened before any await: it still completes if detach() closes the handle meanwhile.
+    const tx = this._db.transaction(['profiles', 'progress', 'circuits'])
+    const [profiles, progress, circuits] = await Promise.all([
+      tx.objectStore('profiles').getAll() as Promise<Profile[]>,
+      tx.objectStore('progress').getAll() as Promise<Progress[]>,
+      tx.objectStore('circuits').getAll() as Promise<SavedCircuit[]>,
+      tx.done,
+    ])
+    for (const p of profiles) this.profiles.set(p.id, p)
+    for (const p of progress) this.progress.set(p.profileId, p)
+    for (const c of circuits) this.circuits.set(c.id, c)
+  }
+
+  /** Closes the handle, so it can never hold up a later upgrade, and carries on in memory. */
+  detach(): void {
+    this.persistent = false
+    this._db?.close()
+    this._db = null
   }
 
   private async mirror(fn: (db: IDBPDatabase) => Promise<unknown>): Promise<void> {
@@ -43,8 +65,7 @@ class MemoryFirstStorage implements Storage {
     try {
       await fn(this._db)
     } catch {
-      this.persistent = false
-      this._db = null
+      this.detach()
     }
   }
 
@@ -58,9 +79,16 @@ class MemoryFirstStorage implements Storage {
   async deleteProfile(id: string) {
     this.profiles.delete(id)
     this.progress.delete(id)
+    for (const c of this.circuits.values()) if (c.profileId === id) this.circuits.delete(c.id)
     await this.mirror(async (db) => {
-      const tx = db.transaction(['profiles', 'progress'], 'readwrite')
-      await Promise.all([tx.objectStore('profiles').delete(id), tx.objectStore('progress').delete(id), tx.done])
+      const tx = db.transaction(['profiles', 'progress', 'circuits'], 'readwrite')
+      const circuits = tx.objectStore('circuits')
+      await Promise.all([
+        tx.objectStore('profiles').delete(id),
+        tx.objectStore('progress').delete(id),
+        circuits.index('profileId').getAllKeys(id).then((keys) => Promise.all(keys.map((k) => circuits.delete(k)))),
+        tx.done,
+      ])
     })
   }
   async getProgress(profileId: string) {
@@ -70,11 +98,22 @@ class MemoryFirstStorage implements Storage {
     this.progress.set(p.profileId, clone(p))
     await this.mirror((db) => db.put('progress', clone(p)))
   }
+  async listCircuits(profileId: string) {
+    return [...this.circuits.values()].filter((c) => c.profileId === profileId).sort((a, b) => b.updatedAt - a.updatedAt).map(clone)
+  }
+  async saveCircuit(c: SavedCircuit) {
+    this.circuits.set(c.id, clone(c))
+    await this.mirror((db) => db.put('circuits', clone(c)))
+  }
+  async deleteCircuit(id: string) {
+    this.circuits.delete(id)
+    await this.mirror((db) => db.delete('circuits', id))
+  }
 }
 
 const OPEN_TIMEOUT_MS = 2500
 
-/** IndexedDB 'chispa' v1 (stores 'profiles', 'progress'); falls back to memory with persistent=false. */
+/** IndexedDB 'chispa' v2 (stores 'profiles', 'progress', 'circuits'); falls back to memory with persistent=false. */
 export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS): Promise<Storage> {
   const fallback = () => new MemoryFirstStorage(null)
   try {
@@ -84,12 +123,19 @@ export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS): Promise<Storage>
       giveUp = resolve
       setTimeout(() => resolve(null), timeoutMs)
     })
-    const opening = openDB(DB_NAME, 1, {
-      upgrade(d) {
-        d.createObjectStore('profiles', { keyPath: 'id' })
-        d.createObjectStore('progress', { keyPath: 'profileId' })
+    let lose = () => {}
+    const opening = openDB(DB_NAME, 2, {
+      // Only ever add: Release 0 devices arrive here with a kid's profiles and progress in v1.
+      upgrade(d, oldVersion) {
+        if (oldVersion < 1) {
+          d.createObjectStore('profiles', { keyPath: 'id' })
+          d.createObjectStore('progress', { keyPath: 'profileId' })
+        }
+        if (oldVersion < 2) d.createObjectStore('circuits', { keyPath: 'id' }).createIndex('profileId', 'profileId')
       },
       blocked: () => giveUp(null),
+      blocking: () => lose(), // a newer version wants to open
+      terminated: () => lose(), // the browser closed the connection on us
     })
     // A hung or blocked open never settles on its own, so race it against the gate.
     const db = await Promise.race([opening.catch(() => null), gate])
@@ -99,6 +145,7 @@ export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS): Promise<Storage>
       return fallback()
     }
     const s = new MemoryFirstStorage(db as unknown as IDBPDatabase)
+    lose = () => s.detach()
     await s.load()
     return s
   } catch {
