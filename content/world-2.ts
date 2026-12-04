@@ -76,8 +76,8 @@ export const WORLD_2: Project[] = [
           en: 'Bring another LED. Put it on the same path, right after the first one, like train cars.',
         },
         {
-          es: 'Borra el cable que llega al −. Une el primer LED con el + del segundo, y el segundo con el −. Gira la perilla.',
-          en: 'Delete the wire to the −. Connect the first LED to the second LED’s + leg, and the second to the −. Turn the knob.',
+          es: 'Borra el segundo LED. Pon uno nuevo: su pata + va con el primer LED y la otra con el −. Gira la perilla.',
+          en: 'Delete the second LED. Bring a new one: its + leg goes to the first LED, the other leg to the −. Turn the knob.',
         },
       ],
     },

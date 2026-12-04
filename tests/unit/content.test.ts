@@ -9,7 +9,7 @@ import { evaluate } from '../../lib/checks'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { SOLUTIONS, bat, btn, healthy, led, loop, part, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
-import { GUIDED_BUILDS, LAST_HINT_EDITS, afterLastHint, dangers, edit } from './fixtures/world2-hints'
+import { GUIDED_BUILDS, LAST_HINT_EDITS, W2_P1_AFTER_HINT_2, afterLastHint, beforeLastHint, dangers, edit } from './fixtures/world2-hints'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
 const byId = (id: string) => WORLD_1.find((p) => p.id === id)!
@@ -311,7 +311,8 @@ describe('World 2 content', () => {
     const wiring = byId2('w2-p1').guided.find((s) => s.check.type === 'lit')!.text
     expect(wiring.es).toContain('pata + del LED')
     expect(wiring.en).toContain('LED’s + leg')
-    expect(byId2('w2-p1').challenge.hints[2].es).toContain('+ del segundo')
+    expect(byId2('w2-p1').challenge.hints[2].es).toContain('su pata + va con el primer LED')
+    expect(byId2('w2-p1').challenge.hints[2].en).toContain('its + leg goes to the first LED')
   })
 
   for (const p of WORLD_2) {
@@ -431,9 +432,21 @@ describe('World 2 content', () => {
       expect(dangers(kept)).toContain('bat hot')
     })
 
-    it('w2-p1: a second LED put in backwards leaves both dark (why the hint names its + leg)', () => {
-      const backwards = edit(GUIDED_BUILDS['w2-p1']!(), { dropWires: [['led:b', 'bat:b']], addParts: [led('l2')], addWires: [['led:b', 'l2:b'], ['l2:a', 'bat:b']] })
-      expect(evaluate(byId2('w2-p1').challenge.check, backwards, healthy)).toBe(false)
+    it('w2-p1: a second LED put in backwards after hint 2 fails the challenge', () => {
+      const p = byId2('w2-p1')
+      expect(evaluate(p.challenge.check, beforeLastHint('w2-p1', 'reversed'), healthy)).toBe(false)
+      expect(evaluate(p.challenge.check, beforeLastHint('w2-p1', 'right'), healthy)).toBe(true)
+    })
+
+    it('w2-p1: hint 3 gets the kid out from either second LED, the right way round or backwards', () => {
+      const p = byId2('w2-p1')
+      for (const from of ['right', 'reversed'] as const) {
+        const doc = afterLastHint('w2-p1', from)
+        expect(doc.parts.filter((x) => x.kind === 'led').map((x) => x.id), from).toEqual(['led', 'l3'])
+        expect(evaluate(p.challenge.check, doc, healthy), from).toBe(true)
+        expect(dangers(doc), from).toEqual([])
+      }
+      expect(W2_P1_AFTER_HINT_2.reversed.addWires).toContainEqual(['led:b', 'l2:b'])
     })
 
     it('w2-p5: 3 V spins the motor but does not launch it', () => {

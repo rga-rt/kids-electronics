@@ -11,7 +11,7 @@ import { solve } from '../../engine/solve'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { bat, lamp, loop, res, led } from './fixtures/world1-docs'
 import { motor } from './fixtures/world2-docs'
-import { GUIDED_BUILDS, afterLastHint, edit } from './fixtures/world2-hints'
+import { GUIDED_BUILDS, afterLastHint, beforeLastHint, edit } from './fixtures/world2-hints'
 
 function fakeStore(): PlayerStore {
   const s = reactive({
@@ -48,7 +48,8 @@ const PLAYS: Record<string, { steps: CircuitDoc[][]; challenge: CircuitDoc[] }> 
   return {
     'w2-p1': {
       steps: [[partsOnly(loop(bat(9), res(330), led()))], [partsOnly(g('w2-p1'))], [g('w2-p1')], turning(g('w2-p1'))],
-      challenge: turning(h('w2-p1')),
+      // After hint 2 the second LED went in backwards; hint 3 replaces it.
+      challenge: [beforeLastHint('w2-p1', 'reversed'), ...turning(h('w2-p1', 'reversed'))],
     },
     'w2-p2': {
       steps: [[{ parts: [bat(3)], wires: [] }], [partsOnly(loop(bat(3), lamp('l1'), lamp('l2')))], [g('w2-p2')]],

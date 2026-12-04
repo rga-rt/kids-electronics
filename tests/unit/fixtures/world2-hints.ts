@@ -48,8 +48,10 @@ export const GUIDED_BUILDS: Record<string, () => CircuitDoc> = Object.fromEntrie
 /** Each last hint, quoted, with the edit it names. */
 export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
   'w2-p1': {
-    quote: 'Borra el cable que llega al −. Une el primer LED con el + del segundo, y el segundo con el −. Gira la perilla.',
-    edit: { dropWires: [['led:b', 'bat:b']], addParts: [led('l2')], addWires: [['led:b', 'l2:a'], ['l2:b', 'bat:b']] },
+    // Read after hint 2, with a second LED in the path either way round (W2_P1_AFTER_HINT_2): deleting it takes
+    // its wires along, so the new one starts clean.
+    quote: 'Borra el segundo LED. Pon uno nuevo: su pata + va con el primer LED y la otra con el −. Gira la perilla.',
+    edit: { dropParts: ['l2'], addParts: [led('l3')], addWires: [['led:b', 'l3:a'], ['l3:b', 'bat:b']] },
   },
   'w2-p2': {
     quote: 'Borra los cables. Une una punta de cada foco con el +, y la otra punta de cada foco con el −.',
@@ -79,8 +81,24 @@ export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
   },
 }
 
-/** The bench after following the last hint, starting from the guided build. */
-export const afterLastHint = (id: string): CircuitDoc => edit(GUIDED_BUILDS[id]!(), LAST_HINT_EDITS[id]!.edit)
+/**
+ * w2-p1 after hint 2 ("Trae otro LED. Ponlo en el mismo camino, justo después del primero"): the second LED
+ * after the first, the right way round or backwards.
+ */
+export const W2_P1_AFTER_HINT_2: Record<'right' | 'reversed', Edit> = {
+  right: { dropWires: [['led:b', 'bat:b']], addParts: [led('l2')], addWires: [['led:b', 'l2:a'], ['l2:b', 'bat:b']] },
+  reversed: { dropWires: [['led:b', 'bat:b']], addParts: [led('l2')], addWires: [['led:b', 'l2:b'], ['l2:a', 'bat:b']] },
+}
+
+/** Where each last hint is read: the guided build, or (w2-p1) the bench after hint 2. */
+export function beforeLastHint(id: string, w2p1: 'right' | 'reversed' = 'right'): CircuitDoc {
+  const g = GUIDED_BUILDS[id]!()
+  return id === 'w2-p1' ? edit(g, W2_P1_AFTER_HINT_2[w2p1]) : g
+}
+
+/** The bench after following the last hint. */
+export const afterLastHint = (id: string, w2p1: 'right' | 'reversed' = 'right'): CircuitDoc =>
+  edit(beforeLastHint(id, w2p1), LAST_HINT_EDITS[id]!.edit)
 
 /** Every way the circuit can be: switches and buttons closed and open, knobs at both ends and the middle. */
 function variants(doc: CircuitDoc): CircuitDoc[] {
