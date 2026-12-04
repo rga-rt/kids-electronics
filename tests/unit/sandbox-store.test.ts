@@ -17,11 +17,12 @@ async function setup() {
   const kid = (await profiles.create('Sofi', 10, 'lumi'))!
   const sandbox = useSandboxStore()
   const wb = useWorkbenchStore()
+  const token = sandbox.attach()
   await sandbox.load(kid.id)
   const stop = sandbox.track()
   const st = await profiles.store()
   const stored = async (id: string) => (await st.listCircuits(kid.id)).find((c) => c.id === id)
-  return { profiles, sandbox, wb, kid, st, stored, stop, AUTOSAVE_MS }
+  return { profiles, sandbox, wb, kid, st, stored, stop, token, AUTOSAVE_MS }
 }
 
 describe('sandbox store', () => {
@@ -104,6 +105,18 @@ describe('sandbox store', () => {
     await sandbox.flush()
     expect((await stored(a))!.doc.parts.map((p) => p.kind)).toEqual(['lamp'])
     expect((await stored(b))!.doc.parts).toHaveLength(0)
+  })
+
+  it('once released, bench changes are not edits and a late newCircuit does not load onto the bench', async () => {
+    const { sandbox, wb, stored, token } = await setup()
+    const a = await sandbox.newCircuit()
+    sandbox.release(token)
+    wb.loadDoc({ parts: [], wires: [] })
+    wb.addPart('lamp', 100, 100) // another page's bench now
+    await vi.advanceTimersByTimeAsync(2000)
+    expect((await stored(a))!.doc.parts).toHaveLength(0)
+    await sandbox.newCircuit()
+    expect(wb.doc.parts.map((p) => p.kind)).toEqual(['lamp'])
   })
 
   it('flush saves a pending edit at once (leaving the page)', async () => {

@@ -141,6 +141,57 @@ describe('Taller libre', () => {
     expect((await doc()).parts).toHaveLength(2)
   })
 
+  it('leaving while it is still loading leaves no autosave behind: later bench changes never reach a circuit', async () => {
+    const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
+    const sandbox = useSandboxStore()
+    await sandbox.load(kid.id)
+    const id = await sandbox.newCircuit()
+    const st = await useProfilesStore().store()
+    const real = st.listCircuits.bind(st)
+    const slow = vi.spyOn(st, 'listCircuits').mockImplementation(async (p) => {
+      await new Promise((r) => setTimeout(r, 150))
+      return real(p)
+    })
+    const w = await visit('/taller')
+    w.unmount()
+    mounted.splice(mounted.indexOf(w), 1)
+    await new Promise((r) => setTimeout(r, 300)) // the load finishes after the page is gone
+    await flushPromises()
+    slow.mockRestore()
+    const bench = useWorkbenchStore()
+    bench.loadDoc({ parts: [], wires: [] }) // what the next page (a project) does
+    bench.addPart('lamp', 300, 300)
+    await new Promise((r) => setTimeout(r, 2000))
+    await flushPromises()
+    const list = await stored(kid.id)
+    expect(list.map((c) => c.id)).toEqual([id])
+    expect(list[0]!.doc.parts).toHaveLength(0)
+  })
+
+  it('a new circuit that finishes after the kid left does not load onto the bench', async () => {
+    const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
+    const st = await useProfilesStore().store()
+    const real = st.saveCircuit.bind(st)
+    const slow = vi.spyOn(st, 'saveCircuit').mockImplementation(async (c) => {
+      await new Promise((r) => setTimeout(r, 150))
+      await real(c)
+    })
+    const w = await visit('/taller')
+    await until(() => slow.mock.calls.length > 0)
+    w.unmount()
+    mounted.splice(mounted.indexOf(w), 1)
+    const bench = useWorkbenchStore()
+    bench.loadDoc({ parts: [{ id: 'p1', kind: 'lamp', x: 0, y: 0, rotation: 0, params: {} }], wires: [] })
+    await new Promise((r) => setTimeout(r, 300))
+    await flushPromises()
+    slow.mockRestore()
+    expect(bench.doc.parts.map((p) => p.id)).toEqual(['p1'])
+    bench.addPart('led', 300, 300)
+    await new Promise((r) => setTimeout(r, 1500))
+    await flushPromises()
+    expect((await stored(kid.id)).every((c) => c.doc.parts.length === 0)).toBe(true)
+  })
+
   it('autosaves after a second and says "Guardado"', async () => {
     const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
     const w = await taller()

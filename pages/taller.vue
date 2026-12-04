@@ -34,9 +34,19 @@ const current = computed(() => sandbox.circuits.find((c) => c.id === sandbox.cur
 let stopTracking: (() => void) | null = null
 const save = () => { void sandbox.flush() }
 const onVisibility = () => { if (document.visibilityState === 'hidden') save() }
+// Mounting awaits storage: if the kid leaves meanwhile, everything after an await must stand down.
+let alive = true
+const token = sandbox.attach()
+function stopWatching() {
+  stopTracking?.()
+  stopTracking = null
+  document.removeEventListener('visibilitychange', onVisibility)
+  window.removeEventListener('pagehide', save)
+}
 
 onMounted(async () => {
   if (!profiles.loaded) await profiles.load()
+  if (!alive) return
   const kid = profiles.active
   if (!kid) {
     await router.replace('/')
@@ -44,11 +54,13 @@ onMounted(async () => {
   }
   sandbox.locale = toLocale(locale.value)
   await sandbox.load(kid.id)
+  if (!alive) return
   // ?c=<id> opens that circuit if it is this kid's; otherwise the most recent, or a fresh one.
   const wanted = typeof route.query.c === 'string' ? route.query.c : null
   const target = sandbox.circuits.find((c) => c.id === wanted) ?? sandbox.circuits[0]
   if (target) await sandbox.open(target.id)
   else await sandbox.newCircuit()
+  if (!alive) return
   stopTracking = sandbox.track()
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pagehide', save)
@@ -57,11 +69,12 @@ onMounted(async () => {
 })
 onBeforeRouteLeave(async () => {
   await sandbox.flush()
+  stopWatching() // the next page's bench is not this circuit's
 })
 onBeforeUnmount(() => {
-  stopTracking?.()
-  document.removeEventListener('visibilitychange', onVisibility)
-  window.removeEventListener('pagehide', save)
+  alive = false
+  stopWatching()
+  sandbox.release(token)
   save()
 })
 

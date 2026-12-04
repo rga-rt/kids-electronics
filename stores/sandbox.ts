@@ -55,6 +55,19 @@ export const useSandboxStore = defineStore('sandbox', () => {
   let storage: Storage | null = null
   let pending: PendingSave | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
+  // The page that owns the bench (/taller) holds a token. Without one, nothing is recorded as an edit and
+  // no action loads a circuit onto the bench: an action that finishes after the kid left must not touch it.
+  let owner = 0
+  let tokens = 0
+
+  /** The Taller libre takes the bench; pass the token back to release(). */
+  function attach(): number {
+    owner = ++tokens
+    return owner
+  }
+  function release(token: number) {
+    if (owner === token) owner = 0
+  }
 
   function cancelTimer() {
     if (timer !== null) clearTimeout(timer)
@@ -89,7 +102,7 @@ export const useSandboxStore = defineStore('sandbox', () => {
 
   /** Records an edit of the open circuit; it is saved AUTOSAVE_MS after the last one. */
   function edit(doc: CircuitDoc) {
-    if (!currentId.value || !profileId.value) return
+    if (!owner || !currentId.value || !profileId.value) return
     // Still holding another circuit's edit (the bench switched while a save was on its way): write that one now.
     if (pending && pending.circuitId !== currentId.value && storage) {
       const old = pending
@@ -140,7 +153,7 @@ export const useSandboxStore = defineStore('sandbox', () => {
 
   function show(c: SavedCircuit) {
     currentId.value = c.id
-    bench.loadDoc(c.doc) // fresh history, and no popped parts: health is not saved
+    if (owner) bench.loadDoc(c.doc) // fresh history, and no popped parts: health is not saved
   }
 
   async function open(id: string): Promise<void> {
@@ -216,5 +229,5 @@ export const useSandboxStore = defineStore('sandbox', () => {
     }
   }
 
-  return { currentId, circuits, savedAt, profileId, locale, load, newCircuit, open, importDoc, rename, remove, flush, edit, track }
+  return { currentId, circuits, savedAt, profileId, locale, attach, release, load, newCircuit, open, importDoc, rename, remove, flush, edit, track }
 })
