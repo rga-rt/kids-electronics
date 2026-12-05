@@ -22,7 +22,7 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
     const part = store.partsById.get(id)
     if (!part) return
     turning.add(id)
-    store.setPosition(id, knobPosition(part) + delta, false)
+    store.setPosition(id, knobPosition(part) + delta)
   }
 
   function endTurns() {

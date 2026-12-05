@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import { reactive } from 'vue'
 import { pinOf, terminalOf, terminalPosition } from '../../lib/circuit/geometry'
-import { toNetlist } from '../../lib/circuit/doc'
+import { snapshotDoc, toNetlist } from '../../lib/circuit/doc'
 import type { CircuitDoc, PlacedPart } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import { R0_CASES } from './fixtures/r0-docs'
@@ -42,6 +43,31 @@ describe('toNetlist', () => {
   })
   it('keeps unpopped parts with stale health', () => {
     expect(toNetlist(doc, { l1: { overloadedMs: 500, popped: false } }).parts).toHaveLength(3)
+  })
+})
+
+describe('snapshotDoc', () => {
+  const doc = (): CircuitDoc => ({
+    parts: [res(90), { id: 'k1', kind: 'button', x: 0, y: 0, rotation: 0, params: { closed: true } }],
+    wires: [{ id: 'w1', from: 'r1:b', to: 'k1:a' }],
+  })
+  it('copies a Vue proxy into plain objects that IndexedDB can store (structured clone)', () => {
+    const live = reactive(doc())
+    expect(() => structuredClone(live)).toThrow() // what storing the proxy itself would do
+    const copy = snapshotDoc(live)
+    expect(structuredClone(copy)).toEqual(copy)
+    expect(copy.parts[0]).toEqual(doc().parts[0])
+    expect(copy.wires).toEqual(doc().wires)
+  })
+  it('shares nothing with the original, releases pressed buttons and leaves the original pressed', () => {
+    const d = doc()
+    const copy = snapshotDoc(d)
+    expect(copy.parts[1]!.params.closed).toBe(false)
+    expect(d.parts[1]!.params.closed).toBe(true)
+    copy.parts[0]!.params.ohms = 1
+    copy.parts[0]!.x = 1
+    copy.wires[0]!.to = 'k1:b'
+    expect(d).toEqual(doc())
   })
 })
 

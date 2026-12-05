@@ -23,7 +23,7 @@ const thumb = computed(() => x1.value + position.value * (x2.value - x1.value))
 
 let sliding: number | null = null
 const slideTo = (e: PointerEvent) =>
-  store.setPosition(props.part.id, (props.toCanvas(e.clientX, e.clientY).x - x1.value) / (x2.value - x1.value), false)
+  store.setPosition(props.part.id, (props.toCanvas(e.clientX, e.clientY).x - x1.value) / (x2.value - x1.value))
 function onDown(e: PointerEvent) {
   if (sliding !== null || e.button > 0) return
   sliding = e.pointerId

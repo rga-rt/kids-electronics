@@ -14,6 +14,19 @@ export function partIdOf(t: string): string {
   return t.slice(0, t.lastIndexOf(':'))
 }
 
+/**
+ * A copy of the doc made of plain objects (parts, their params and wires hold only primitives), so it can be
+ * stored in IndexedDB even when `d` is a Vue proxy. Buttons are momentary: a snapshot never carries a press.
+ */
+export const snapshotDoc = (d: CircuitDoc): CircuitDoc => ({
+  parts: d.parts.map((p) => {
+    const params = { ...p.params }
+    if (p.kind === 'button' && params.closed) params.closed = false
+    return { ...p, params }
+  }),
+  wires: d.wires.map((w) => ({ ...w })),
+})
+
 /** The ids of the popped parts, sorted and comma-joined: changes only when a part pops or is repaired. */
 export const poppedKeyOf = (health: Record<string, PartHealth>): string =>
   Object.entries(health).filter(([, h]) => h.popped).map(([id]) => id).sort().join(',')

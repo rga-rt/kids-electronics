@@ -9,6 +9,7 @@ import { ref, watch } from 'vue'
 import { AUTO_NAME } from '../content/sandbox'
 import { uuid } from '../lib/id'
 import { fitName, sanitizeName } from '../lib/name'
+import { snapshotDoc } from '../lib/circuit/doc'
 import type { CircuitDoc } from '../lib/circuit/doc'
 import type { SavedCircuit, Storage } from '../lib/storage'
 import type { Locale } from '../lib/locale'
@@ -30,12 +31,6 @@ function autoNumber(name: string): number {
   return 0
 }
 
-/** A plain copy that is safe to store: no Vue proxies, and buttons released (a press is never saved). */
-function cleanDoc(d: CircuitDoc): CircuitDoc {
-  const doc = JSON.parse(JSON.stringify(d)) as CircuitDoc
-  for (const p of doc.parts) if (p.kind === 'button' && p.params.closed) p.params.closed = false
-  return doc
-}
 const sameDoc = (a: CircuitDoc, b: CircuitDoc) => JSON.stringify(a) === JSON.stringify(b)
 
 interface PendingSave { circuitId: string; profileId: string; doc: CircuitDoc }
@@ -91,6 +86,16 @@ export const useSandboxStore = defineStore('sandbox', () => {
   function syncStorageOk(s: Storage) {
     profiles.storageOk = s.persistent
   }
+  async function persist(s: Storage, rec: SavedCircuit): Promise<void> {
+    await s.saveCircuit(rec)
+    syncStorageOk(s)
+  }
+  /** Forgets the pending save, and its timer, when `doomed` picks it: it is never written. */
+  function dropPending(doomed: (p: PendingSave) => boolean) {
+    if (!pending || !doomed(pending)) return
+    pending = null
+    cancelTimer()
+  }
   /** Puts a record first in the list (replacing its old copy). */
   function putFirst(c: SavedCircuit) {
     circuits.value = [c, ...circuits.value.filter((x) => x.id !== c.id)]
@@ -101,10 +106,7 @@ export const useSandboxStore = defineStore('sandbox', () => {
   profiles.$onAction(({ name, args }) => {
     if (name !== 'remove') return
     const id = args[0] as string
-    if (pending?.profileId === id) {
-      pending = null
-      cancelTimer()
-    }
+    dropPending((p) => p.profileId === id)
     if (profileId.value === id) {
       profileId.value = null
       currentId.value = null
@@ -125,7 +127,7 @@ export const useSandboxStore = defineStore('sandbox', () => {
       pending = null
       void write(storage, old)
     }
-    pending = { circuitId: currentId.value, profileId: profileId.value, doc: cleanDoc(doc) }
+    pending = { circuitId: currentId.value, profileId: profileId.value, doc: snapshotDoc(doc) }
     cancelTimer()
     timer = setTimeout(() => { timer = null; void flush() }, AUTOSAVE_MS)
   }
@@ -142,8 +144,7 @@ export const useSandboxStore = defineStore('sandbox', () => {
     const rec: SavedCircuit = { ...c, doc: p.doc, updatedAt: Date.now() }
     putFirst(rec)
     savedAt.value = rec.updatedAt
-    await s.saveCircuit(rec)
-    syncStorageOk(s)
+    await persist(s, rec)
   }
 
   /** Saves any pending edit now. */
@@ -194,14 +195,13 @@ export const useSandboxStore = defineStore('sandbox', () => {
     await flush()
     // Coming from a project, the sandbox may not be loaded yet (or still hold another kid's list).
     if (profiles.activeId && profileId.value !== profiles.activeId) await load(profiles.activeId)
-    const owner = profileId.value
-    if (!owner) throw new Error('no profile for the sandbox')
+    const kidId = profileId.value
+    if (!kidId) throw new Error('no profile for the sandbox')
     const s = await st()
     const now = Date.now()
-    const rec: SavedCircuit = { id: uuid(), profileId: owner, name, doc: cleanDoc(doc), schemaVersion: 1, createdAt: now, updatedAt: now }
+    const rec: SavedCircuit = { id: uuid(), profileId: kidId, name, doc: snapshotDoc(doc), schemaVersion: 1, createdAt: now, updatedAt: now }
     putFirst(rec)
-    await s.saveCircuit(rec)
-    syncStorageOk(s)
+    await persist(s, rec)
     return rec
   }
 
@@ -229,15 +229,11 @@ export const useSandboxStore = defineStore('sandbox', () => {
     const rec: SavedCircuit = { ...latest, name }
     circuits.value = circuits.value.map((x) => (x.id === id ? rec : x))
     const s = await st()
-    await s.saveCircuit(rec)
-    syncStorageOk(s)
+    await persist(s, rec)
   }
 
   async function remove(id: string): Promise<void> {
-    if (pending?.circuitId === id) {
-      pending = null
-      cancelTimer()
-    }
+    dropPending((p) => p.circuitId === id)
     if (!find(id)) return
     circuits.value = circuits.value.filter((c) => c.id !== id)
     const s = await st()

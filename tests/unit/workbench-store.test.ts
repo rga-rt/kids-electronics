@@ -195,18 +195,22 @@ describe('history after removals', () => {
   })
 })
 
-describe('setPosition', () => {
+describe('setPosition / commitPosition', () => {
+  /** One whole turn: move there and let go. */
+  const turnTo = (id: string, position: number) => { s.setPosition(id, position); s.commitPosition(id) }
   const knob = (params = {}) => s.addPart('knob', 100, 100, { ohms: 1000, ...params })
   const pos = (id: string) => s.partsById.get(id)!.params.position
 
   it('is live, and records one pre-turn snapshot on commit', () => {
     const id = knob({ position: 0.5 })
     const n = s.undoStack.length
-    s.setPosition(id, 0.6, false)
-    s.setPosition(id, 0.8, false)
+    s.setPosition(id, 0.6)
+    s.setPosition(id, 0.8)
     expect(pos(id)).toBe(0.8)
     expect(s.undoStack).toHaveLength(n)
-    s.setPosition(id, 0.9, true)
+    turnTo(id, 0.9)
+    expect(s.undoStack).toHaveLength(n + 1)
+    s.commitPosition(id) // a second lift records nothing more
     expect(s.undoStack).toHaveLength(n + 1)
     s.undo()
     expect(pos(id)).toBe(0.5)
@@ -215,30 +219,30 @@ describe('setPosition', () => {
   })
   it('clamps to 0..1 and ignores a position that is not a number', () => {
     const id = knob()
-    s.setPosition(id, 7, true)
+    turnTo(id, 7)
     expect(pos(id)).toBe(1)
-    s.setPosition(id, -3, true)
+    turnTo(id, -3)
     expect(pos(id)).toBe(0)
-    s.setPosition(id, Number.POSITIVE_INFINITY, true)
+    turnTo(id, Number.POSITIVE_INFINITY)
     expect(pos(id)).toBe(1)
     const n = s.undoStack.length
-    s.setPosition(id, Number.NaN, true)
+    turnTo(id, Number.NaN)
     expect(pos(id)).toBe(1)
     expect(s.undoStack).toHaveLength(n)
   })
   it('does not drift over repeated steps', () => {
     const id = knob({ position: 0.5 })
-    for (let i = 0; i < 3; i++) s.setPosition(id, pos(id)! + 0.05, true)
+    for (let i = 0; i < 3; i++) turnTo(id, pos(id)! + 0.05)
     expect(pos(id)).toBe(0.65)
   })
   it('records nothing, and keeps redo, when a turn ends where it began', () => {
     const id = knob()
-    s.setPosition(id, 0.9, true)
+    turnTo(id, 0.9)
     s.undo()
     const n = s.undoStack.length
-    s.setPosition(id, 0.5, true) // the middle is where a knob without a position already is
-    s.setPosition(id, 0.7, false)
-    s.setPosition(id, 0.5, true)
+    turnTo(id, 0.5) // the middle is where a knob without a position already is
+    s.setPosition(id, 0.7)
+    turnTo(id, 0.5)
     expect(s.undoStack).toHaveLength(n)
     expect(s.canRedo).toBe(true)
     expect(s.dragStart).toBeNull()
@@ -246,14 +250,14 @@ describe('setPosition', () => {
   it('only knobs have a position', () => {
     const r = s.addPart('resistor', 0, 0, { ohms: 330 })
     const before = snap()
-    s.setPosition(r, 0.2, true)
-    s.setPosition('nope', 0.2, true)
+    turnTo(r, 0.2)
+    turnTo('nope', 0.2)
     expect(snap()).toEqual(before)
     expect(s.undoStack).toHaveLength(1)
   })
   it('removing the knob mid-turn records the pre-turn snapshot', () => {
     const id = knob({ position: 0.5 })
-    s.setPosition(id, 0.9, false)
+    s.setPosition(id, 0.9)
     s.removePart(id)
     s.undo()
     expect(pos(id)).toBe(0.5)

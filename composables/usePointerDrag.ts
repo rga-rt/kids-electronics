@@ -166,7 +166,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     } else if (m.t === 'turn') {
       m.angle = followDial(m.angle, m.centre, view.toCanvas(e.clientX, e.clientY), m.rotation)
       if (!m.moved && far(m.sx, m.sy)) m.moved = true
-      if (m.moved && m.angle !== null) store.setPosition(m.id, dialPosition(m.angle), false)
+      if (m.moved && m.angle !== null) store.setPosition(m.id, dialPosition(m.angle))
     } else if (m.t === 'wire') {
       if (!m.moved && far(m.sx, m.sy)) m.moved = true
       if (m.moved) updateDraft(m.from, e.clientX, e.clientY)

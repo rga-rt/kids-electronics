@@ -357,13 +357,14 @@ describe('the tick sound', () => {
 
   it('ticks only when the position crosses a 0.05 step', async () => {
     const { store } = await render(lone({ ohms: 1000, position: 0.51 }))
-    store.setPosition('k1', 0.54, false)
+    store.setPosition('k1', 0.54)
     expect(ticks()).toHaveLength(0)
-    store.setPosition('k1', 0.56, false)
+    store.setPosition('k1', 0.56)
     expect(ticks()).toEqual([['tick', false]])
-    store.setPosition('k1', 0.56, true)
+    store.commitPosition('k1')
     expect(ticks()).toHaveLength(1)
-    store.setPosition('k1', 0.4, true)
+    store.setPosition('k1', 0.4)
+    store.commitPosition('k1')
     expect(ticks()).toHaveLength(2)
   })
 
