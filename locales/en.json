@@ -76,7 +76,10 @@
     "next": "Keep going here!"
   },
   "storage": {
-    "notSaved": "Your progress will not be saved on this device."
+    "notSaved": "Your progress will not be saved on this device.",
+    "blockedTitle": "Chispa is already open!",
+    "blocked": "Close Chispa in your other windows and tabs (the installed app too).",
+    "blockedWait": "Once they’re closed, Chispa will open by itself."
   },
   "topbar": {
     "player": "Player: {name}",

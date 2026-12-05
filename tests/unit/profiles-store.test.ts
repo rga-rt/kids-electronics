@@ -107,4 +107,53 @@ describe('profiles store', () => {
     expect(persist).not.toHaveBeenCalled()
     expect(s.storageOk).toBe(true)
   })
+
+  describe('a Release 0 tab still open during the upgrade', { timeout: 10_000 }, () => {
+    /** IndexedDB as Release 0 left it, with a kid in it, and the Release 0 tab's connection still open. */
+    async function release0Tab() {
+      vi.resetModules()
+      g.indexedDB = new IDBFactory()
+      const { openDB } = await import('idb')
+      const db = await openDB('chispa', 1, {
+        upgrade(d) {
+          d.createObjectStore('profiles', { keyPath: 'id' })
+          d.createObjectStore('progress', { keyPath: 'profileId' })
+        },
+      })
+      await db.put('profiles', { id: 'old', name: 'Ana', age: 9, avatar: 'zum', muted: false, createdAt: 1 })
+      setActivePinia(createPinia())
+      const { useProfilesStore } = await import('../../stores/profiles')
+      return { db, s: useProfilesStore() }
+    }
+
+    it('held past the gate: blocked, no memory fallback, no profile made meanwhile; once it closes, the profiles load', async () => {
+      const { db, s } = await release0Tab()
+      let loaded = false
+      const loading = s.load().then(() => { loaded = true })
+      const creating = s.create('Leo', 11, 'robi')
+      await new Promise((r) => setTimeout(r, 2800))
+      expect(s.blocked).toBe(true)
+      expect(loaded).toBe(false)
+      expect(s.profiles).toEqual([])
+
+      db.close()
+      await loading
+      await creating
+      expect(s.blocked).toBe(false)
+      expect(s.storageOk).toBe(true)
+      expect(s.profiles.map((p) => p.name)).toEqual(['Ana', 'Leo'])
+    })
+
+    it('held briefly: never blocked, and loads as usual', async () => {
+      const { db, s } = await release0Tab()
+      setTimeout(() => db.close(), 300)
+      const seen: boolean[] = []
+      const watching = setInterval(() => seen.push(s.blocked), 50)
+      await s.load()
+      clearInterval(watching)
+      expect(seen.every((b) => !b)).toBe(true)
+      expect(s.blocked).toBe(false)
+      expect(s.profiles.map((p) => p.name)).toEqual(['Ana'])
+    })
+  })
 })

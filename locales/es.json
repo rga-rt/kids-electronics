@@ -76,7 +76,10 @@
     "next": "¡Sigue aquí!"
   },
   "storage": {
-    "notSaved": "Tu progreso no se guardará en este dispositivo."
+    "notSaved": "Tu progreso no se guardará en este dispositivo.",
+    "blockedTitle": "¡Chispa ya está abierta!",
+    "blocked": "Cierra Chispa en las otras ventanas y pestañas (también la app instalada).",
+    "blockedWait": "Cuando las cierres, Chispa abrirá sola."
   },
   "topbar": {
     "player": "Jugador: {name}",

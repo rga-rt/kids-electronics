@@ -105,12 +105,53 @@ describe('openStorage with IndexedDB', () => {
 
 describe('openStorage with a hung open', () => {
   it('falls back to memory when the open never answers', async () => {
-    // An open request that never fires any event.
-    g.indexedDB = { open: () => ({}) }
-    const s = await openStorage(50)
+    // A real open request that never fires any event: no success, no error, no blocked.
+    g.indexedDB = { open: () => new IDBOpenDBRequest() }
+    const onBlocked = vi.fn()
+    const started = Date.now()
+    const s = await openStorage(80, onBlocked)
+    expect(Date.now() - started).toBeGreaterThanOrEqual(70)
     expect(s.persistent).toBe(false)
+    expect(onBlocked).not.toHaveBeenCalled()
     await s.saveProfile(profile)
     expect(await s.listProfiles()).toEqual([profile])
+  })
+
+  it('falls back to memory when a blocked open then fails', async () => {
+    const req = new IDBOpenDBRequest()
+    g.indexedDB = { open: () => req }
+    const onBlocked = vi.fn()
+    setTimeout(() => req.dispatchEvent(new IDBVersionChangeEvent('blocked', { oldVersion: 1, newVersion: 2 })), 10)
+    setTimeout(() => {
+      // Fail it the way a browser does: done, with an error, then an 'error' event (any fake-indexeddb event type will do).
+      Object.assign(req, { readyState: 'done', error: new DOMException('aborted', 'AbortError') })
+      req.dispatchEvent(new IDBVersionChangeEvent('error'))
+    }, 150)
+    const s = await openStorage(50, onBlocked)
+    expect(onBlocked).toHaveBeenCalledTimes(1)
+    expect(s.persistent).toBe(false)
+  })
+
+  it('clears its timeout once the open answers', async () => {
+    g.indexedDB = new IDBFactory()
+    const set = vi.spyOn(globalThis, 'setTimeout')
+    const clear = vi.spyOn(globalThis, 'clearTimeout')
+    ;(await openStorage(4321)).persistent
+    const gate = set.mock.calls.findIndex((c) => c[1] === 4321)
+    expect(gate).toBeGreaterThanOrEqual(0)
+    expect(clear).toHaveBeenCalledWith(set.mock.results[gate]!.value)
+  })
+
+  it('closes the database when the first read fails, and carries on in memory', async () => {
+    g.indexedDB = new IDBFactory()
+    ;(await openRelease0()).close()
+    vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(() => {
+      throw new DOMException('broken', 'UnknownError')
+    })
+    const close = vi.spyOn(IDBDatabase.prototype, 'close')
+    const s = await openStorage()
+    expect(s.persistent).toBe(false)
+    expect(close).toHaveBeenCalled()
   })
 })
 
@@ -138,28 +179,33 @@ describe('upgrading a Release 0 device (IndexedDB v1)', () => {
     const oldTab = await openRelease0()
     setTimeout(() => oldTab.close(), 100)
 
-    const s = await openStorage()
+    const onBlocked = vi.fn()
+    const s = await openStorage(undefined, onBlocked)
     expect(s.persistent).toBe(true)
+    expect(onBlocked).not.toHaveBeenCalled() // closed before the gate: no message
     expect(await s.listProfiles()).toEqual([profile])
     expect(await s.getProgress('p1')).toEqual(progress)
   })
 
-  it('falls back to memory when the open is still blocked at the timeout, and loses nothing', async () => {
+  it('keeps waiting while an old Release 0 tab blocks the upgrade past the gate, then loads everything once it closes', async () => {
     g.indexedDB = new IDBFactory()
     const oldTab = await openRelease0() // like Release 0, it ignores versionchange
 
-    const s = await openStorage(100)
-    expect(s.persistent).toBe(false)
-    await s.saveCircuit(circuit('c1'))
-    expect(await s.listCircuits('p1')).toEqual([circuit('c1')])
+    const onBlocked = vi.fn()
+    let settled: Awaited<ReturnType<typeof openStorage>> | null = null
+    const opening = openStorage(100, onBlocked).then((s) => (settled = s))
+    await new Promise((r) => setTimeout(r, 400))
+    // Past the gate: no memory fallback, the caller is told to show the "close the other tabs" message.
+    expect(settled).toBeNull()
+    expect(onBlocked).toHaveBeenCalledTimes(1)
 
-    // Once the old tab goes away the late open finishes the upgrade and is closed.
     oldTab.close()
-    const again = await openStorage()
-    expect(again.persistent).toBe(true)
-    expect(await again.listProfiles()).toEqual([profile])
-    expect(await again.getProgress('p1')).toEqual(progress)
-    ;(await openNewerVersion()).close()
+    const s = await opening
+    expect(s.persistent).toBe(true)
+    expect(await s.listProfiles()).toEqual([profile])
+    expect(await s.getProgress('p1')).toEqual(progress)
+    await s.saveCircuit(circuit('c1'))
+    expect(await (await openStorage()).listCircuits('p1')).toEqual([circuit('c1')])
   })
 })
 

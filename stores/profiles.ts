@@ -22,6 +22,8 @@ export const useProfilesStore = defineStore('profiles', {
     progress: null as Progress | null,
     storageOk: true,
     loaded: false,
+    /** An older Chispa tab holds the database past the open's gate: the app asks the kid to close it, and waits. */
+    blocked: false,
   }),
   getters: {
     active: (s) => s.profiles.find((p) => p.id === s.activeId) ?? null,
@@ -36,7 +38,7 @@ export const useProfilesStore = defineStore('profiles', {
   },
   actions: {
     store(): Promise<Storage> {
-      return (opening ??= openStorage())
+      return (opening ??= openStorage(undefined, () => { this.blocked = true }).finally(() => { this.blocked = false }))
     },
     /** Loads once; concurrent and later callers share the same promise. */
     load(): Promise<void> {

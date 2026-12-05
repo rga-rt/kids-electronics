@@ -119,12 +119,22 @@ class MemoryFirstStorage implements Storage {
 
 const OPEN_TIMEOUT_MS = 2500
 
-/** IndexedDB 'chispa' v2 (stores 'profiles', 'progress', 'circuits'); falls back to memory with persistent=false. */
-export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS): Promise<Storage> {
+/**
+ * IndexedDB 'chispa' v2 (stores 'profiles', 'progress', 'circuits'); falls back to memory with persistent=false.
+ *
+ * An open that has not answered by the gate (`timeoutMs`) is one of two things:
+ * - blocked: an older tab still holds the database (Release 0 never lets go of it). We keep waiting, however
+ *   long, and call `onBlocked` once so the app can ask the kid to close it. Falling back to memory here would
+ *   show an empty app, where a kid could make a throwaway profile, and would never recover.
+ * - hung (no `blocked` event): we fall back to memory, and close the open if it ever finishes.
+ */
+export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS, onBlocked?: () => void): Promise<Storage> {
   const fallback = () => new MemoryFirstStorage(null)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let db: IDBPDatabase | null = null
   try {
     if (typeof indexedDB === 'undefined' || !indexedDB) return fallback()
-    const gate = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs))
+    let blocked = false
     let lose = () => {}
     const opening = openDB(DB_NAME, 2, {
       // Only ever add: Release 0 devices arrive here with a kid's profiles and progress in v1.
@@ -135,22 +145,35 @@ export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS): Promise<Storage>
         }
         if (oldVersion < 2) d.createObjectStore('circuits', { keyPath: 'id' }).createIndex('profileId', 'profileId')
       },
+      blocked: () => { blocked = true }, // an older connection has not closed for our upgrade (yet)
       blocking: () => lose(), // a newer version wants to open
       terminated: () => lose(), // the browser closed the connection on us
     })
-    // A hung or blocked open may never settle, so race it against the gate. Being blocked is not reason
-    // enough to give up early: when tabs reload together after an update, the old one is about to close.
-    const db = await Promise.race([opening.catch(() => null), gate])
-    if (!db) {
-      // If the real open finishes later, close it so it cannot block anyone.
+    const gate = new Promise<'gate'>((resolve) => { timer = setTimeout(() => resolve('gate'), timeoutMs) })
+    // Being blocked is not reason enough to give up before the gate: when tabs reload together after an
+    // update, the old one is about to close.
+    const first = await Promise.race([opening.catch(() => null), gate])
+    clearTimeout(timer)
+    let opened: IDBPDatabase | null
+    if (first !== 'gate') {
+      opened = first as unknown as IDBPDatabase | null
+    } else if (blocked) {
+      onBlocked?.()
+      opened = (await opening.catch(() => null)) as unknown as IDBPDatabase | null
+    } else {
+      // Hung: if the real open finishes later, close it so it cannot block anyone.
       opening.then((late) => late.close(), () => {})
       return fallback()
     }
-    const s = new MemoryFirstStorage(db as unknown as IDBPDatabase)
+    if (!opened) return fallback()
+    db = opened
+    const s = new MemoryFirstStorage(db)
     lose = () => s.detach()
     await s.load()
     return s
   } catch {
+    clearTimeout(timer)
+    try { db?.close() } catch { /* already closed */ }
     return fallback()
   }
 }
