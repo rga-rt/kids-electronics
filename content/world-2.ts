@@ -187,8 +187,8 @@ export const WORLD_2: Project[] = [
           en: 'Bring the lamp. After the button, make two paths: one through the buzzer and one through the lamp.',
         },
         {
-          es: 'Pon el foco junto al zumbador: une cada punta del foco con una punta del zumbador. Luego aprieta el botón.',
-          en: 'Put the lamp next to the buzzer: connect each lamp end to one buzzer end. Then press the button.',
+          es: 'Borra los cables. Une pila, botón y zumbador, de ida y vuelta. Luego une cada punta del foco con una punta del zumbador. ¡Aprieta!',
+          en: 'Delete the wires. Wire battery, button and buzzer into a loop. Then connect each lamp end to one buzzer end. Press!',
         },
       ],
     },

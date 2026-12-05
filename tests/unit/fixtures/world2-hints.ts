@@ -5,8 +5,8 @@ import type { CircuitDoc, PlacedPart, TerminalId } from '../../../lib/circuit/do
 import { toNetlist } from '../../../lib/circuit/doc'
 import { solve } from '../../../engine/solve'
 import { derive } from '../../../engine/derive'
-import { bat, lamp, led, part, wire } from './world1-docs'
-import { SOLUTIONS_2 } from './world2-docs'
+import { bat, btn, lamp, led, loop, part, wire } from './world1-docs'
+import { SOLUTIONS_2, buzzer } from './world2-docs'
 
 export interface Edit {
   /** Parts to delete, with every wire on them. */
@@ -51,9 +51,48 @@ export const GUIDED_BUILDS: Record<string, () => CircuitDoc> = Object.fromEntrie
   Object.entries(SOLUTIONS_2).map(([id, s]) => [id, s.guided]),
 )
 
-/** "Pon el foco junto al zumbador": a lamp across the buzzer, its `end` on the buzzer's a and the other on b. */
-function lampAcrossBuzzer(end: 'a' | 'b'): Edit {
-  return { addParts: [lamp('l1')], addWires: [['bz:a', `l1:${end}`], ['bz:b', `l1:${end === 'a' ? 'b' : 'a'}`]] }
+type Side = '+' | '−'
+type End = 'a' | 'b'
+const otherEnd = (e: End): End => (e === 'a' ? 'b' : 'a')
+
+/**
+ * A battery, button and buzzer loop as "Une pila, botón y zumbador, de ida y vuelta" allows it: the button on the
+ * battery's + side or on its − side, either way round (`near` is the button end toward the battery).
+ */
+function loopWires(side: Side, near: End): [TerminalId, TerminalId][] {
+  const far = otherEnd(near)
+  return side === '+'
+    ? [['bat:a', `btn:${near}`], [`btn:${far}`, 'bz:a'], ['bz:b', 'bat:b']]
+    : [['bat:a', 'bz:a'], ['bz:b', `btn:${far}`], [`btn:${near}`, 'bat:b']]
+}
+const doorbell = (side: Side, near: End): CircuitDoc => ({
+  parts: [bat(3), btn(), buzzer()],
+  wires: loopWires(side, near).map(([a, b]) => wire(a, b)),
+})
+const DOORBELLS = [['+', 'a'], ['+', 'b'], ['−', 'a'], ['−', 'b']] as const
+
+/** "Une cada punta del foco con una punta del zumbador": its `end` on the buzzer's a and the other on b. */
+const acrossBuzzer = (end: End = 'a'): [TerminalId, TerminalId][] => [['bz:a', `l1:${end}`], ['bz:b', `l1:${otherEnd(end)}`]]
+
+const withLamp = (wires: [TerminalId, TerminalId][]): CircuitDoc => {
+  const base = doorbell('+', 'a')
+  return { parts: [...base.parts, lamp('l1')], wires: [...base.wires, ...wires.map(([a, b]) => wire(a, b))] }
+}
+
+/** Where a kid's lamp may be when the last w2-p3 hint arrives: not there yet, or wired some other way. */
+const LAMP_TRIES = {
+  'no lamp yet': doorbell('+', 'a'),
+  'lamp across the buzzer': withLamp(acrossBuzzer()),
+  'lamp across the button': withLamp([['btn:a', 'l1:a'], ['btn:b', 'l1:b']]),
+  'lamp across the battery': withLamp([['bat:a', 'l1:a'], ['bat:b', 'l1:b']]),
+  'lamp from the button to the −': withLamp([['btn:b', 'l1:a'], ['l1:b', 'bat:b']]),
+  'lamp inside the loop': loop(bat(3), btn(), buzzer(), lamp('l1')),
+} satisfies Record<string, CircuitDoc>
+
+/** The last w2-p3 hint: every wire goes, the loop is made again, then the lamp across the buzzer, either way round. */
+function rebuildDoorbell(side: Side, near: End, lampEnd: End): Edit {
+  // Dropping and adding the lamp means "bring it if it isn't there yet".
+  return { dropAllWires: true, dropParts: ['l1'], addParts: [lamp('l1')], addWires: [...loopWires(side, near), ...acrossBuzzer(lampEnd)] }
 }
 
 /**
@@ -83,8 +122,8 @@ export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
     edit: { dropAllWires: true, addWires: [['bat:a', 'l1:a'], ['bat:a', 'l2:a'], ['l1:b', 'bat:b'], ['l2:b', 'bat:b']] },
   },
   'w2-p3': {
-    quote: 'Pon el foco junto al zumbador: une cada punta del foco con una punta del zumbador. Luego aprieta el botón.',
-    edit: lampAcrossBuzzer('a'),
+    quote: 'Borra los cables. Une pila, botón y zumbador, de ida y vuelta. Luego une cada punta del foco con una punta del zumbador. ¡Aprieta!',
+    edit: rebuildDoorbell('+', 'a', 'a'),
   },
   'w2-p4': {
     quote: 'Borra los dos cables del motor. Une el interruptor con la punta sin punto rojo, y el punto rojo con el −.',
@@ -126,20 +165,6 @@ export const afterLastHint = (id: string, w2p1: AfterHint2 = 'right'): CircuitDo
 export interface HintPath { name: string; before: CircuitDoc; edit: Edit }
 
 /**
- * w2-p3's guided loop as "Une la pila, el botón y el zumbador" allows it: the button on the battery's + side or on its
- * − side, either way round (`near` is the button end toward the battery).
- */
-function doorbell(side: '+' | '−', near: 'a' | 'b'): CircuitDoc {
-  const far = near === 'a' ? 'b' : 'a'
-  const parts = [bat(3), part('btn', 'button', { closed: false }), part('bz', 'buzzer')]
-  const wires = side === '+'
-    ? [wire('bat:a', `btn:${near}`), wire(`btn:${far}`, 'bz:a'), wire('bz:b', 'bat:b')]
-    : [wire('bat:a', 'bz:a'), wire('bz:b', `btn:${far}`), wire(`btn:${near}`, 'bat:b')]
-  return { parts, wires }
-}
-const DOORBELLS = [['+', 'a'], ['+', 'b'], ['−', 'a'], ['−', 'b']] as const
-
-/**
  * w2-p6's guided row with any legs step 3 allows ("una punta y la pata central"), the knob before the motor (on the
  * battery's +) or after it (on the −): `plus` is the knob leg toward the +, `other` the one toward the −.
  */
@@ -159,13 +184,16 @@ const freeLeg = (plus: string, toMotor: string) => (['a', 'b', 'w'] as const).fi
  */
 export const HINT_PATHS: Record<'w2-p1' | 'w2-p3' | 'w2-p6', () => HintPath[]> = {
   'w2-p1': () => (Object.keys(W2_P1_AFTER_HINT_2) as AfterHint2[]).map((from) => ({ name: `second LED ${from}`, before: beforeLastHint('w2-p1', from), edit: LAST_HINT_EDITS['w2-p1']!.edit })),
-  // "une cada punta del foco con una punta del zumbador": the lamp goes either way round.
-  'w2-p3': () => DOORBELLS.flatMap(([side, near]) =>
-    (['a', 'b'] as const).map((lampEnd) => ({
-      name: `button on the ${side} side, ${near} toward the battery, lamp ${lampEnd} on the buzzer's a`,
-      before: doorbell(side, near),
-      edit: lampAcrossBuzzer(lampEnd),
+  // Every choice the rebuild leaves (the button's side and way round, the lamp's way round), then every lamp try:
+  // all the wires go, so the bench it starts from makes no other difference.
+  'w2-p3': () => [
+    ...DOORBELLS.flatMap(([side, near]) => (['a', 'b'] as const).map((lampEnd) => ({
+      name: `rebuilt with the button on the ${side} side, ${near} toward the battery, lamp ${lampEnd} on the buzzer's a`,
+      before: LAMP_TRIES['no lamp yet'],
+      edit: rebuildDoorbell(side, near, lampEnd),
     }))),
+    ...Object.entries(LAMP_TRIES).map(([name, before]) => ({ name, before, edit: LAST_HINT_EDITS['w2-p3']!.edit })),
+  ],
   // "el interruptor a la pata que tenía ese cable": the leg (or the motor's end) the + wire came off.
   'w2-p6': () => [true, false].flatMap((knobFirst) => KNOB_LEGS.map(([plus, other]) => {
     const freed: TerminalId = knobFirst ? `k:${plus}` : 'm:a'
@@ -198,6 +226,18 @@ export const OLD_WORDING_DEAD_ENDS: Record<'w2-p1' | 'w2-p3' | 'w2-p6', () => Hi
       before: doorbell('−', near),
       edit: { addParts: [lamp('l1')], addWires: [[near === 'a' ? 'btn:b' : 'btn:a', 'l1:a'], ['l1:b', 'bat:b']] } satisfies Edit,
     })),
+    // "Pon el foco junto al zumbador" with the lamp's old wires kept …
+    {
+      name: 'lamp across the battery, then also across the buzzer',
+      before: LAMP_TRIES['lamp across the battery'],
+      edit: { addWires: acrossBuzzer() } satisfies Edit,
+    },
+    // … and "Borra los cables del foco" alone, which leaves the loop open when the lamp was inside it.
+    {
+      name: 'lamp inside the loop, only its wires deleted',
+      before: LAMP_TRIES['lamp inside the loop'],
+      edit: { dropWiresAt: ['l1:a', 'l1:b'], addWires: acrossBuzzer() } satisfies Edit,
+    },
   ],
   // "…y el interruptor con la perilla": the knob's leg that was free all along. With the slider on the + the
   // current then crosses the whole track (a constant 50 Ω); with an end leg on the + the free end still works.

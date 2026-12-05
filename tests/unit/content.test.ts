@@ -473,7 +473,9 @@ describe('World 2 content', () => {
       })
     }
 
-    it('w2-p3 and w2-p6: the last hint puts the lamp beside the buzzer and names the knob leg', () => {
+    it('w2-p3 and w2-p6: the last hint rebuilds the doorbell with the lamp beside the buzzer, and names the knob leg', () => {
+      expect(byId2('w2-p3').challenge.hints[2].es).toMatch(/^Borra los cables\./)
+      expect(byId2('w2-p3').challenge.hints[2].en).toMatch(/^Delete the wires\./)
       expect(byId2('w2-p3').challenge.hints[2].es).toContain('une cada punta del foco con una punta del zumbador')
       expect(byId2('w2-p3').challenge.hints[2].en).toContain('connect each lamp end to one buzzer end')
       expect(byId2('w2-p6').challenge.hints[2].es).toContain('la pata que tenía ese cable')
