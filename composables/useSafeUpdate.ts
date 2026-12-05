@@ -3,7 +3,7 @@
 // Safe points: the picker (/) or the map (/mapa), or any other non-protected page once it is hidden.
 import { watch, type Ref } from 'vue'
 
-const PROTECTED = [/^\/proyecto(\/|$)/, /^\/bienvenida(\/|$)/, /^\/taller(\/|$)/]
+const PROTECTED = [/^\/proyecto(\/|$)/i, /^\/bienvenida(\/|$)/i, /^\/taller(\/|$)/i]
 const SAFE_VISIBLE = new Set(['/', '/mapa'])
 
 /** Can a waiting update be applied (page reload) right now? */

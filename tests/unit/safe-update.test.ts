@@ -23,6 +23,12 @@ describe('safe update points', () => {
     }
   })
 
+  it('protected routes are matched whatever their case', () => {
+    for (const v of ['visible', 'hidden'] as const) {
+      for (const p of ['/Taller', '/TALLER/', '/Proyecto/w1-p1', '/PROYECTO', '/Bienvenida']) expect(isSafePoint(p, v), p).toBe(false)
+    }
+  })
+
   it('any other page is safe once hidden', () => {
     expect(isSafePoint('/otra', 'visible')).toBe(false)
     expect(isSafePoint('/otra', 'hidden')).toBe(true)
