@@ -11,6 +11,10 @@ test(`toggling a switch in a 50-part circuit relights the lamp in under 64 ms at
   await page.goto('/dev/workbench?fixture=perf50')
   await expect(page.locator('[data-part-id]')).toHaveCount(50)
   await expect.poll(async () => Number(await page.locator('[data-part-id="lamp"]').getAttribute('data-lit'))).toBeGreaterThan(0.5)
+  // The fixture must be able to sit still: a part that overloads would pop on a slow start (after 600 ms) and
+  // leave the toggles with nothing to relight.
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-part-id][data-state="ok"]')).toHaveCount(50)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
 
   const times = await page.evaluate(async () => {

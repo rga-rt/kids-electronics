@@ -17,18 +17,21 @@ if (outputsDemo) tray.push({ kind: 'buzzer' }, { kind: 'motor' })
 // ?select=<part id> opens that part's card (used for screenshots).
 const pop = route.query.demo === 'pop'
 const lampDemo = route.query.demo === 'lamp'
-// ?fixture=perf50: 50 parts (battery, switch + lamp, 23 resistor+LED branches, 1 spare resistor) for the perf gate.
+// ?fixture=perf50: 50 parts (battery, switch + two lamps in series, 23 resistor+LED branches) for the perf gate.
+// Two lamps so that 9 V overloads neither: a pop while the gate warms up would leave nothing to relight.
 const perf50 = route.query.fixture === 'perf50'
 function perf50Doc(): CircuitDoc {
   const parts: PlacedPart[] = [
     { id: 'bat', kind: 'battery', x: 60, y: 300, rotation: 0, params: { voltage: 9 } },
     { id: 'sw', kind: 'switch', x: 200, y: 60, rotation: 0, params: { closed: true } },
     { id: 'lamp', kind: 'lamp', x: 400, y: 60, rotation: 0, params: {} },
+    { id: 'lamp2', kind: 'lamp', x: 600, y: 60, rotation: 0, params: {} },
   ]
   const wires: Wire[] = [
     { id: 'ws1', from: 'bat:a', to: 'sw:a' },
     { id: 'ws2', from: 'sw:b', to: 'lamp:a' },
-    { id: 'ws3', from: 'lamp:b', to: 'bat:b' },
+    { id: 'ws3', from: 'lamp:b', to: 'lamp2:a' },
+    { id: 'ws4', from: 'lamp2:b', to: 'bat:b' },
   ]
   for (let i = 0; i < 23; i++) {
     const x = 160 + (i % 8) * 110
@@ -37,8 +40,6 @@ function perf50Doc(): CircuitDoc {
     parts.push({ id: `l${i}`, kind: 'led', x, y: y + 70, rotation: 0, params: { color: 'red' } })
     wires.push({ id: `wa${i}`, from: 'bat:a', to: `r${i}:a` }, { id: `wb${i}`, from: `r${i}:b`, to: `l${i}:a` }, { id: `wc${i}`, from: `l${i}:b`, to: 'bat:b' })
   }
-  parts.push({ id: 'rx', kind: 'resistor', x: 60, y: 480, rotation: 0, params: { ohms: 1000 } })
-  wires.push({ id: 'wx1', from: 'bat:a', to: 'rx:a' }, { id: 'wx2', from: 'rx:b', to: 'bat:b' })
   return { parts, wires }
 }
 // ?demo=pop: 9 V straight into a red LED with no resistor, so the LED overloads and pops.
