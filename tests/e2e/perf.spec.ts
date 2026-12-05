@@ -4,7 +4,8 @@ import { onboard } from './helpers'
 // 4x CPU throttle on a fast dev machine approximates the reference device (Galaxy Tab A7 Lite class): 16 ms x 4 = 64 ms.
 // Shared CI runners are already several times slower than a dev machine, so 4x on top would overshoot the reference
 // device; there the test runs unthrottled against the same 64 ms budget as a regression gate. The engine's own CI proxy
-// (< 4 ms per solve) lives in tests/engine/solve-linear.test.ts.
+// (< 4 ms per solve) lives in tests/engine/solve-linear.test.ts. The CDP throttle slows the page's main thread only, not
+// the engine's Web Worker, so these gates time the main-thread work around a solve; the real tablet check still matters.
 const THROTTLE = process.env.CI ? 1 : 4
 
 test(`toggling a switch in a 50-part circuit relights the lamp in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
