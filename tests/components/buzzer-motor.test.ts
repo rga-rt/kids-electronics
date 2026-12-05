@@ -10,7 +10,6 @@ import { partArt } from '~/components/workbench/partArt'
 import BuzzerPart from '~/components/workbench/parts/BuzzerPart.vue'
 import MotorPart from '~/components/workbench/parts/MotorPart.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
-import { solve } from '~/engine/solve'
 import { PART_DEFS } from '~/lib/circuit/parts'
 import { FLIGHT_MS } from '~/composables/useLaunch'
 import type { CircuitDoc, PlacedPart, Wire } from '~/lib/circuit/doc'
@@ -20,17 +19,7 @@ const motion = vi.hoisted(() => ({ reduced: false }))
 const audio = vi.hoisted(() => ({ ctx: null as AudioContext | null }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
 vi.mock('~/lib/sound', () => ({ playSound: () => {}, sharedAudioContext: () => audio.ctx }))
-vi.mock('~/composables/useSimulation', async () => {
-  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
-  return {
-    useSimulation: () => {
-      const sim = createSimulation((m) => {
-        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
-      })
-      return sim
-    },
-  }
-})
+vi.mock('~/composables/useSimulation', () => import('./fixtures/sync-simulation'))
 
 const battery = (voltage: 3 | 9): PlacedPart => ({ id: 'bat', kind: 'battery', x: 150, y: 300, rotation: 0, params: { voltage } })
 const part = (id: string, kind: 'buzzer' | 'motor' | 'switch' | 'lamp', x: number, y: number, params: PlacedPart['params'] = {}): PlacedPart =>

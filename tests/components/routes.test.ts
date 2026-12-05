@@ -1,23 +1,16 @@
 import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { flushPromises } from '@vue/test-utils'
 import { useRouter, useNuxtApp } from '#imports'
 import { setActivePinia } from 'pinia'
 import App from '~/app.vue'
 import { useProfilesStore } from '~/stores/profiles'
+import { until } from './fixtures/until'
 
 // Happy-dom has no Worker, and the project page opens a workbench.
 vi.mock('~/composables/useSimulation', async () => {
   const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
   return { useSimulation: () => createSimulation(() => {}) }
 })
-
-async function until(fn: () => boolean) {
-  for (let i = 0; i < 60 && !fn(); i++) {
-    await new Promise((r) => setTimeout(r, 20))
-    await flushPromises()
-  }
-}
 
 describe('route guards', () => {
   beforeAll(() => {

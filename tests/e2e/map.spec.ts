@@ -1,15 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
+import { onboard } from './helpers'
 
 test.use({ hasTouch: true, locale: 'es-MX' })
 
-async function onboard(page: Page) {
-  await page.goto('/')
-  await page.locator('#name').fill('Sofi')
-  await page.getByTestId('next').tap()
-  await page.locator('[data-age="10"]').tap()
-  await page.getByTestId('next').tap()
-  await page.locator('[data-avatar="lumi"]').tap()
-  await page.getByTestId('go').tap()
+async function openMap(page: Page) {
+  await onboard(page)
   await expect(page.locator('[data-node]')).toHaveCount(11)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }
@@ -31,7 +26,7 @@ const overflow = (page: Page) => page.locator('main').evaluate((m) => ({ x: m.sc
 for (const [width, height] of [[1024, 600], [900, 600]] as const) {
   test(`${width}×${height}: both worlds fit on one screen without anything colliding`, async ({ page }) => {
     await page.setViewportSize({ width, height })
-    await onboard(page)
+    await openMap(page)
     expect(await overflow(page)).toEqual({ x: 0, y: 0 })
     expect(await collisions(page)).toEqual([])
     for (const node of await page.locator('[data-node]').all()) await expect(node).toBeInViewport({ ratio: 1 })
@@ -41,7 +36,7 @@ for (const [width, height] of [[1024, 600], [900, 600]] as const) {
 
 test('390×844: the tall map scrolls under a Taller libre button that stays put, and comes back to the project just left', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await onboard(page)
+  await openMap(page)
   expect((await overflow(page)).x).toBe(0)
   expect(await collisions(page)).toEqual([])
 

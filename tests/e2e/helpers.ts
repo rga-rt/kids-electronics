@@ -34,6 +34,11 @@ export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx
 /** First launch to the map, by touch, as Sofi (10, Lumi). Needs `hasTouch` and a Spanish locale. */
 export async function onboard(page: Page) {
   await page.goto('/')
+  await completeOnboarding(page)
+}
+
+/** The same, from the welcome form that is already on screen. */
+export async function completeOnboarding(page: Page) {
   await page.locator('#name').fill('Sofi')
   await page.getByTestId('next').tap()
   await page.locator('[data-age="10"]').tap()

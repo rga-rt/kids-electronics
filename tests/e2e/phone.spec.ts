@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { touchDrag, touchArc, centre, dropFromTray, terminal, partId } from './helpers'
+import { touchDrag, touchArc, centre, dropFromTray, terminal, partId, onboard } from './helpers'
 
 // Portrait phone: the workbench gets a portrait viewBox, so parts stay big enough to wire by touch.
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, locale: 'es-MX' })
@@ -8,13 +8,7 @@ const dist = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.
 
 test('390×844: place a battery and a lamp by touch, wire them, and the lamp lights', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
-  await page.goto('/')
-  await page.locator('#name').fill('Sofi')
-  await page.getByTestId('next').tap()
-  await page.locator('[data-age="10"]').tap()
-  await page.getByTestId('next').tap()
-  await page.locator('[data-avatar="lumi"]').tap()
-  await page.getByTestId('go').tap()
+  await onboard(page)
   await page.locator('[data-node="w1-p1"]').tap()
   await page.locator('[data-action="start"]').tap()
   const player = page.locator('[data-phase]')

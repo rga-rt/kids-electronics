@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { dropFromTray, partId, terminal, touchDrag } from './helpers'
+import { completeOnboarding, dropFromTray, partId, terminal, touchDrag } from './helpers'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
 
@@ -35,12 +35,7 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   const reloaded = await page.reload()
   expect(reloaded?.fromServiceWorker()).toBe(true)
   await expect(page).toHaveURL(/\/bienvenida$/)
-  await page.locator('#name').fill('Sofi')
-  await page.getByTestId('next').tap()
-  await page.locator('[data-age="10"]').tap()
-  await page.getByTestId('next').tap()
-  await page.locator('[data-avatar="lumi"]').tap()
-  await page.getByTestId('go').tap()
+  await completeOnboarding(page)
   await expect(page).toHaveURL(/\/mapa$/)
   await page.locator('[data-node="w1-p1"]').tap()
   await expect(page).toHaveURL(/\/proyecto\/w1-p1$/)

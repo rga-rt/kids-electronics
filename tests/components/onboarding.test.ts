@@ -1,18 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
-import { flushPromises } from '@vue/test-utils'
 import { useRouter } from '#imports'
 import { setActivePinia } from 'pinia'
 import { useNuxtApp } from '#imports'
 import App from '~/app.vue'
 import { useProfilesStore } from '~/stores/profiles'
-
-async function until(fn: () => boolean) {
-  for (let i = 0; i < 60 && !fn(); i++) {
-    await new Promise((r) => setTimeout(r, 20))
-    await flushPromises()
-  }
-}
+import { until } from './fixtures/until'
 
 describe('onboarding', () => {
   beforeEach(async () => {

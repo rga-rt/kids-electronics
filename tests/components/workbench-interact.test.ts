@@ -4,23 +4,12 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import Workbench from '~/components/workbench/Workbench.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
-import { solve } from '~/engine/solve'
 import type { CircuitDoc, TrayItem } from '~/lib/circuit/doc'
 import { PART_DEFS } from '~/lib/circuit/parts'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
-vi.mock('~/composables/useSimulation', async () => {
-  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
-  return {
-    useSimulation: () => {
-      const sim = createSimulation((m) => {
-        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
-      })
-      return sim
-    },
-  }
-})
+vi.mock('~/composables/useSimulation', () => import('./fixtures/sync-simulation'))
 
 // Coordinates: happy-dom has no getScreenCTM and a zero-origin bounding rect, so the screen->canvas
 // mapping falls back to canvas = (client - pan) / zoom. With the initial pan (0,0) and zoom 1,

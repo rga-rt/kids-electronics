@@ -8,23 +8,12 @@ import ProjectPlayer from '~/components/play/ProjectPlayer.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
 import { WORLD_1 } from '~/content/world-1'
-import { solve } from '~/engine/solve'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
 const sound = vi.hoisted(() => ({ calls: [] as string[] }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
 vi.mock('~/lib/sound', () => ({ playSound: (n: string, m: boolean) => { if (!m) sound.calls.push(n) } }))
-vi.mock('~/composables/useSimulation', async () => {
-  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
-  return {
-    useSimulation: () => {
-      const sim = createSimulation((m) => {
-        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
-      })
-      return sim
-    },
-  }
-})
+vi.mock('~/composables/useSimulation', () => import('./fixtures/sync-simulation'))
 
 const p1 = WORLD_1[0]!
 const mounted: Array<{ unmount(): void }> = []

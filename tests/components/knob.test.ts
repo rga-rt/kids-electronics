@@ -4,7 +4,6 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
 import Workbench from '~/components/workbench/Workbench.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
-import { solve } from '~/engine/solve'
 import { knobPosition } from '~/engine/parts/potentiometer'
 import { observeKnobs, turned, UNTURNED } from '~/lib/controlTest'
 import type { CircuitDoc } from '~/lib/circuit/doc'
@@ -13,17 +12,7 @@ import type { Netlist, SolveResult } from '~/engine/types'
 const sound = vi.hoisted(() => ({ play: vi.fn() }))
 vi.mock('~/lib/sound', () => ({ playSound: sound.play }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(false) }) }))
-vi.mock('~/composables/useSimulation', async () => {
-  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
-  return {
-    useSimulation: () => {
-      const sim = createSimulation((m) => {
-        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
-      })
-      return sim
-    },
-  }
-})
+vi.mock('~/composables/useSimulation', () => import('./fixtures/sync-simulation'))
 
 // As in workbench-interact: happy-dom has no getScreenCTM, so client coords are canvas coords.
 const KX = 500

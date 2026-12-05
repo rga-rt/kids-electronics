@@ -1,24 +1,20 @@
 import { test, expect } from '@playwright/test'
-import { touchDrag, dropFromTray, terminal, partId, wireMid } from './helpers'
+import { touchDrag, dropFromTray, terminal, partId, wireMid, completeOnboarding } from './helpers'
 import type { Page } from '@playwright/test'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
 
-async function onboard(page: Page) {
+/** `onboard`, checking on the way that a first launch lands on the welcome form. */
+async function firstLaunch(page: Page) {
   await page.goto('/')
   await expect(page).toHaveURL(/\/bienvenida$/)
-  await page.locator('#name').fill('Sofi')
-  await page.getByTestId('next').tap()
-  await page.locator('[data-age="10"]').tap()
-  await page.getByTestId('next').tap()
-  await page.locator('[data-avatar="lumi"]').tap()
-  await page.getByTestId('go').tap()
+  await completeOnboarding(page)
   await expect(page).toHaveURL(/\/mapa$/)
 }
 
 test('onboard as Sofi, play w1-p1 to the end by touch, keep playing, and see the stars on the map', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
-  await onboard(page)
+  await firstLaunch(page)
 
   const node1 = page.locator('[data-node="w1-p1"]')
   await expect(node1).toHaveAttribute('data-recommended', 'true')
@@ -82,7 +78,7 @@ test('onboard as Sofi, play w1-p1 to the end by touch, keep playing, and see the
 
 test('w1-p2: the switch goals wait until the kid toggles the switch by touch', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
-  await onboard(page)
+  await firstLaunch(page)
   await page.locator('[data-node="w1-p2"]').tap()
   await expect(page).toHaveURL(/\/proyecto\/w1-p2$/)
   const player = page.locator('[data-phase]')

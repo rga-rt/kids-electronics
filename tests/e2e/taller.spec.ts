@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { touchDrag, dropFromTray, terminal, partId, wireMid } from './helpers'
+import { touchDrag, dropFromTray, terminal, partId, wireMid, onboard } from './helpers'
 
 test.use({ hasTouch: true, locale: 'es-MX' })
 
@@ -9,17 +9,6 @@ const shot = async (page: Page, name: string) => {
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.waitForTimeout(400) // let the sheet / banner finish arriving
   await page.screenshot({ path: `${process.env.SHOTS}/task-11-${name}.png` })
-}
-
-async function onboard(page: Page) {
-  await page.goto('/')
-  await page.locator('#name').fill('Sofi')
-  await page.getByTestId('next').tap()
-  await page.locator('[data-age="10"]').tap()
-  await page.getByTestId('next').tap()
-  await page.locator('[data-avatar="lumi"]').tap()
-  await page.getByTestId('go').tap()
-  await expect(page).toHaveURL(/\/mapa$/)
 }
 
 /** Battery, lamp, LED and a knob on the bench; the battery and lamp wired up. */

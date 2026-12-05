@@ -8,31 +8,15 @@ import { useProfilesStore } from '~/stores/profiles'
 import { useSandboxStore } from '~/stores/sandbox'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { FREE_PLAY_TRAY } from '~/content/parts'
-import { solve } from '~/engine/solve'
+import { until } from './fixtures/until'
 
 vi.mock('~/lib/sound', () => ({ playSound: () => {} }))
 // Happy-dom has no Worker: solve on the spot, so the project player can reach its done banner.
-vi.mock('~/composables/useSimulation', async () => {
-  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
-  return {
-    useSimulation: () => {
-      const sim = createSimulation((m) => {
-        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
-      })
-      return sim
-    },
-  }
-})
+vi.mock('~/composables/useSimulation', () => import('./fixtures/sync-simulation'))
 
 type W = Awaited<ReturnType<typeof mountSuspended>>
 const mounted: W[] = []
 
-async function until(fn: () => boolean, tries = 100) {
-  for (let i = 0; i < tries && !fn(); i++) {
-    await new Promise((r) => setTimeout(r, 20))
-    await flushPromises()
-  }
-}
 async function visit(path: string) {
   const router = useRouter()
   await router.push(path)

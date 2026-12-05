@@ -1,34 +1,19 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { effectScope, nextTick, reactive } from 'vue'
+import { effectScope, nextTick } from 'vue'
 import { createProjectPlayer, HOLD_MS, HINT_MS, NUDGE_MS, type PlayerEvent, type PlayerStore } from '../../composables/useProjectPlayer'
 import { WORLD_1 } from '../../content/world-1'
 import { FREE_PLAY_TRAY } from '../../content/parts'
-import { poppedKeyOf, toNetlist } from '../../lib/circuit/doc'
+import { toNetlist } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { CircuitDoc, TrayItem } from '../../lib/circuit/doc'
 import type { Check, Project } from '../../content/schema'
 import { SOLUTIONS_2, switchedMotor } from './fixtures/world2-docs'
 import { bat, loop, part } from './fixtures/world1-docs'
+import { fakeStore } from './fixtures/fake-player-store'
 
 const p1 = WORLD_1.find((p) => p.id === 'w1-p1')!
 const p2 = WORLD_1.find((p) => p.id === 'w1-p2')!
 const p4 = WORLD_1.find((p) => p.id === 'w1-p4')!
-
-function fakeStore(): PlayerStore {
-  const s = reactive({
-    doc: { parts: [], wires: [] } as CircuitDoc,
-    health: {} as PlayerStore['health'],
-    get netlist() { return toNetlist(s.doc, s.health) },
-    get poppedKey() { return poppedKeyOf(s.health) },
-    loadDoc(d: CircuitDoc) { s.doc = structuredClone(d); s.health = {} },
-    repair(id: string) { if (s.health[id]) s.health[id] = { overloadedMs: 0, popped: false } },
-    unwire(id: string) {
-      s.doc.wires = s.doc.wires.filter((w) => !w.from.startsWith(`${id}:`) && !w.to.startsWith(`${id}:`))
-      delete s.health[id]
-    },
-  })
-  return s as PlayerStore
-}
 
 const litLoop: CircuitDoc = {
   parts: [

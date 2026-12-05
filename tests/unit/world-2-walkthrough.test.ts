@@ -3,28 +3,15 @@
 // last hint says.
 // It also proves no step is already met when it starts, so none is skipped before the kid reads it.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { effectScope, reactive } from 'vue'
-import { createProjectPlayer, HOLD_MS, type PlayerStore } from '../../composables/useProjectPlayer'
+import { effectScope } from 'vue'
+import { createProjectPlayer, HOLD_MS } from '../../composables/useProjectPlayer'
 import { WORLD_2 } from '../../content/world-2'
-import { poppedKeyOf, toNetlist } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { bat, lamp, loop, res, led } from './fixtures/world1-docs'
 import { motor } from './fixtures/world2-docs'
 import { GUIDED_BUILDS, afterLastHint, beforeLastHint, edit } from './fixtures/world2-hints'
-
-function fakeStore(): PlayerStore {
-  const s = reactive({
-    doc: { parts: [], wires: [] } as CircuitDoc,
-    health: {} as PlayerStore['health'],
-    get netlist() { return toNetlist(s.doc, s.health) },
-    get poppedKey() { return poppedKeyOf(s.health) },
-    loadDoc(d: CircuitDoc) { s.doc = structuredClone(d); s.health = {} },
-    repair() {},
-    unwire() {},
-  })
-  return s as PlayerStore
-}
+import { fakeStore } from './fixtures/fake-player-store'
 
 const set = (doc: CircuitDoc, id: string, params: Record<string, unknown>): CircuitDoc => ({
   ...doc, parts: doc.parts.map((p) => (p.id === id ? { ...p, params: { ...p.params, ...params } } : p)),
