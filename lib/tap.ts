@@ -61,7 +61,7 @@ function dropGhostClick(e: MouseEvent) {
 
 /**
  * `v-tap="fn"`: the button runs fn on a touch tap or a click (see above), in place of `@click="fn"`.
- * Import it as `vTap` in <script setup>. Not for parts or the tray: they handle their own pointers.
+ * Import it as `vTap` in <script setup>. Not for parts: they handle their own pointers.
  */
 export const vTap: Directive<HTMLElement, () => void> = {
   mounted(el, binding) {

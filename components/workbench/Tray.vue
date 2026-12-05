@@ -6,6 +6,7 @@ import { useMotion } from '~/composables/useMotion'
 import { valueLabel } from '~/lib/circuit/values'
 import { TAP_THRESHOLD } from '~/composables/usePointerDrag'
 import { capturePointer, pointInEl } from '~/lib/dom'
+import { vTap } from '~/lib/tap'
 import { artExtras, partArt } from './partArt'
 
 const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
@@ -52,7 +53,9 @@ function end(e: PointerEvent, cancelled: boolean) {
   setTimeout(() => { suppressClick = false }, 0)
   if (!cancelled && !pointInEl(root.value, e.clientX, e.clientY)) emit('drop', d.item, e.clientX, e.clientY)
 }
-function onClick(item: TrayItem) {
+// Tap-to-place, through v-tap: Chrome sometimes never sends the click (lib/tap.ts). The @pointerup handler runs
+// before v-tap's own, so a drag has already set suppressClick by the time a small one reaches here.
+function pick(item: TrayItem) {
   if (!suppressClick) emit('pick', item)
 }
 </script>
@@ -74,7 +77,7 @@ function onClick(item: TrayItem) {
       @pointermove="onMove"
       @pointerup="end($event, false)"
       @pointercancel="end($event, true)"
-      @click="onClick(item)"
+      v-tap="() => pick(item)"
     >
       <svg :viewBox="ART_VIEWBOX" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
         <component :is="partArt[item.kind]" :lit="0" :closed="false" v-bind="artExtras(item.kind, item.params)" />
