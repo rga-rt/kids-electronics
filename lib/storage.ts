@@ -123,7 +123,7 @@ const OPEN_TIMEOUT_MS = 2500
 async function upgradePending(): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
-    const list = await Promise.race([indexedDB.databases(), new Promise<undefined>((r) => { timer = setTimeout(r, 500) })])
+    const list = await Promise.race([indexedDB.databases(), new Promise<undefined>((r) => { timer = setTimeout(() => r(undefined), 500) })])
     return list?.some((d) => d.name === DB_NAME && (d.version ?? 0) < 2) ?? false
   } catch {
     return false
