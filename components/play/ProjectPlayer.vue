@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TopBar from '~/components/TopBar.vue'
 import BackButton from '~/components/BackButton.vue'
+import NotSavedNotice from '~/components/NotSavedNotice.vue'
 import Workbench from '~/components/workbench/Workbench.vue'
 import AvatarPeek from '~/components/celebrate/AvatarPeek.vue'
 import SparkBurst from '~/components/celebrate/SparkBurst.vue'
@@ -170,7 +171,7 @@ onBeforeUnmount(() => {
       <BackButton @back="emit('map')" />
       <h2 class="min-w-0 truncate text-xl font-extrabold text-yellow min-[760px]:text-2xl">{{ L(project.title) }}</h2>
     </TopBar>
-    <p v-if="workshopFailed" data-notice="not-saved" role="status" class="mx-2 mb-1.5 rounded-2xl bg-panel px-3 py-1 text-center text-sm font-bold text-yellow">{{ t('storage.notSaved') }}</p>
+    <NotSavedNotice v-if="workshopFailed" />
     <div class="flex min-h-0 flex-1 flex-col min-[760px]:flex-row">
       <PlayerPanel
         :phase="player.phase.value"

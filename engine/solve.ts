@@ -8,20 +8,23 @@ import { buildTopology } from './topology'
 // Convergence. Newton stops when no node moved more than V_TOL. A floating node between two
 // blocking LEDs can never meet that absolute test: its ~1e-12 S sits next to 1000 S wires, so
 // round-off moves it by millivolts, or more, every iteration. So after STRICT_ITERS iterations
-// Newton also stops on SPICE's tolerances: every node within V_ABS + V_REL × max(|v_new|, |v_old|)
-// (vntol + reltol), or every part current within I_ABS + V_REL × max(|i_new|, |i_old|) (abstol +
+// Newton also stops on SPICE's tolerances: every node within V_ABS + REL_TOL × max(|v_new|, |v_old|)
+// (vntol + reltol), or every part current within I_ABS + REL_TOL × max(|i_new|, |i_old|) (abstol +
 // reltol; a jittering floating node moves no current a kid could see). Healthy circuits reach V_TOL
 // in about 12 iterations, so their answers stay exactly what they were.
 const V_TOL = 1e-9 // volts
 const V_ABS = 1e-6 // volts
-const V_REL = 1e-3
+const REL_TOL = 1e-3 // reltol, for voltages and currents alike
 const I_ABS = 1e-9 // amps: below this a current is numerical noise (as in scripts/ngspice-ref.mjs)
 const STRICT_ITERS = 20
+
+/** SPICE's test: a and b agree within `abs` (vntol or abstol) plus reltol. False when either is NaN. */
+const within = (a: number, b: number, abs: number): boolean => Math.abs(a - b) <= abs + REL_TOL * Math.max(Math.abs(a), Math.abs(b))
 
 /** SPICE's current test (abstol + reltol) between two solutions' part currents. */
 function currentsSettled(before: Float64Array, after: Float64Array): boolean {
   for (let k = 0; k < after.length; k++) {
-    if (!(Math.abs(after[k] - before[k]) <= I_ABS + V_REL * Math.max(Math.abs(after[k]), Math.abs(before[k])))) return false
+    if (!within(after[k], before[k], I_ABS)) return false
   }
   return true
 }
@@ -104,13 +107,12 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
       for (let i = 0; i < size; i++) {
         if (!Number.isFinite(next[i])) return { ok: false, reason: 'no-converge' }
         maxDv = Math.max(maxDv, Math.abs(next[i] - x[i]))
-        if (Math.abs(next[i] - x[i]) > V_ABS + V_REL * Math.max(Math.abs(next[i]), Math.abs(x[i]))) settled = false
+        if (!within(next[i], x[i], V_ABS)) settled = false
       }
-      const late = iterations > STRICT_ITERS
-      // Late on, the currents that changed are measured from the previous solution to this one.
-      const before = late ? partCurrents() : null
+      // The previous solution's currents, taken only late on, when SPICE's tolerances may end the loop.
+      const before = iterations > STRICT_ITERS ? partCurrents() : null
       x.set(next)
-      if (nonlinear.length === 0 || (!limited && (maxDv < V_TOL || (late && (settled || currentsSettled(before!, partCurrents())))))) {
+      if (nonlinear.length === 0 || (!limited && (maxDv < V_TOL || (before !== null && (settled || currentsSettled(before, partCurrents())))))) {
         converged = true
         break
       }

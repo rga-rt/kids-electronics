@@ -20,6 +20,7 @@ export interface Storage {
 }
 
 const DB_NAME = 'chispa'
+const DB_VERSION = 2
 // JSON, not structuredClone: callers may hand in Vue proxies, which structuredClone rejects.
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
@@ -119,12 +120,12 @@ class MemoryFirstStorage implements Storage {
 
 const OPEN_TIMEOUT_MS = 2500
 
-/** Is a Release 0 database (version 1) still waiting for our upgrade? False when unknown. */
+/** Is an older database still waiting for our upgrade? False when unknown. */
 async function upgradePending(): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined
   try {
     const list = await Promise.race([indexedDB.databases(), new Promise<undefined>((r) => { timer = setTimeout(() => r(undefined), 500) })])
-    return list?.some((d) => d.name === DB_NAME && (d.version ?? 0) < 2) ?? false
+    return list?.some((d) => d.name === DB_NAME && (d.version ?? 0) < DB_VERSION) ?? false
   } catch {
     return false
   } finally {
@@ -151,7 +152,7 @@ export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS, onBlocked?: () =>
     if (typeof indexedDB === 'undefined' || !indexedDB) return fallback()
     let blocked = false
     let lose = () => {}
-    const opening = openDB(DB_NAME, 2, {
+    const opening = openDB(DB_NAME, DB_VERSION, {
       // Only ever add: Release 0 devices arrive here with a kid's profiles and progress in v1.
       upgrade(d, oldVersion) {
         if (oldVersion < 1) {

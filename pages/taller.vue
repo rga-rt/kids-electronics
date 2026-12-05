@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from '#imports'
 import TopBar from '~/components/TopBar.vue'
 import BackButton from '~/components/BackButton.vue'
+import NotSavedNotice from '~/components/NotSavedNotice.vue'
 import Workbench from '~/components/workbench/Workbench.vue'
 import MisCircuitos from '~/components/sandbox/MisCircuitos.vue'
 import NewCircuitButton from '~/components/sandbox/NewCircuitButton.vue'
@@ -177,7 +178,7 @@ const headBtn = 'flex min-h-12 shrink-0 items-center justify-center gap-2 rounde
         </div>
       </template>
     </TopBar>
-    <p v-if="!profiles.storageOk" data-notice="not-saved" class="mx-2 mb-1.5 rounded-2xl bg-panel px-3 py-1 text-center text-sm font-bold text-yellow">{{ t('storage.notSaved') }}</p>
+    <NotSavedNotice v-if="!profiles.storageOk" />
     <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40">
       <Workbench :tray="FREE_PLAY_TRAY" :muted="profiles.muted" :show-units="profiles.showUnits" />
     </div>
