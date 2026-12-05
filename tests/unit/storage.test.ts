@@ -4,6 +4,7 @@ import { forceCloseDatabase, IDBFactory } from 'fake-indexeddb'
 import { openDB, unwrap, type IDBPDatabase } from 'idb'
 import { reactive } from 'vue'
 import { openStorage, type Profile, type Progress, type SavedCircuit } from '../../lib/storage'
+import { openRelease0 } from './fixtures/release-0'
 
 const profile: Profile = { id: 'p1', name: 'Sofi', age: 10, avatar: 'lumi', muted: false, createdAt: 1 }
 const g = globalThis as { indexedDB?: unknown }
@@ -26,18 +27,6 @@ const circuit = (id: string, profileId = 'p1', updatedAt = 10): SavedCircuit => 
   updatedAt,
 })
 const ids = (list: SavedCircuit[]) => list.map((c) => c.id)
-/** The database exactly as Release 0 created it, with a kid's data in it. */
-async function openRelease0(): Promise<IDBPDatabase> {
-  const db = await openDB('chispa', 1, {
-    upgrade(d) {
-      d.createObjectStore('profiles', { keyPath: 'id' })
-      d.createObjectStore('progress', { keyPath: 'profileId' })
-    },
-  })
-  await db.put('profiles', profile)
-  await db.put('progress', progress)
-  return db
-}
 /** What a later release would do; rejects instead of hanging if an older connection stays open. */
 function openNewerVersion(): Promise<IDBPDatabase> {
   let refuse: (e: Error) => void = () => {}
@@ -144,7 +133,7 @@ describe('openStorage with a hung open', () => {
 
   it('closes the database when the first read fails, and carries on in memory', async () => {
     g.indexedDB = new IDBFactory()
-    ;(await openRelease0()).close()
+    ;(await openRelease0({ profile, progress })).close()
     vi.spyOn(IDBObjectStore.prototype, 'getAll').mockImplementation(() => {
       throw new DOMException('broken', 'UnknownError')
     })
@@ -158,7 +147,7 @@ describe('openStorage with a hung open', () => {
 describe('upgrading a Release 0 device (IndexedDB v1)', () => {
   it('keeps the profile and progress, and starts with no circuits', async () => {
     g.indexedDB = new IDBFactory()
-    ;(await openRelease0()).close()
+    ;(await openRelease0({ profile, progress })).close()
 
     const s = await openStorage()
     expect(s.persistent).toBe(true)
@@ -176,7 +165,7 @@ describe('upgrading a Release 0 device (IndexedDB v1)', () => {
 
   it('waits out an old connection that is about to close, as when tabs reload together after an update', async () => {
     g.indexedDB = new IDBFactory()
-    const oldTab = await openRelease0()
+    const oldTab = await openRelease0({ profile, progress })
     setTimeout(() => oldTab.close(), 100)
 
     const onBlocked = vi.fn()
@@ -189,7 +178,7 @@ describe('upgrading a Release 0 device (IndexedDB v1)', () => {
 
   it('a second tab whose open is queued behind the blocked upgrade (no blocked event of its own) waits too', async () => {
     g.indexedDB = new IDBFactory()
-    const oldTab = await openRelease0()
+    const oldTab = await openRelease0({ profile, progress })
     const first = vi.fn()
     const second = vi.fn()
     const tabs = [openStorage(100, first)]
@@ -218,7 +207,7 @@ describe('upgrading a Release 0 device (IndexedDB v1)', () => {
 
   it('keeps waiting while an old Release 0 tab blocks the upgrade past the gate, then loads everything once it closes', async () => {
     g.indexedDB = new IDBFactory()
-    const oldTab = await openRelease0() // like Release 0, it ignores versionchange
+    const oldTab = await openRelease0({ profile, progress }) // like Release 0, it ignores versionchange
 
     const onBlocked = vi.fn()
     let settled: Awaited<ReturnType<typeof openStorage>> | null = null

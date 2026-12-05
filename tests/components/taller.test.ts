@@ -29,6 +29,25 @@ async function taller(path = '/taller') {
   await until(() => w.find('[data-taller][data-circuit]').exists() && w.findAll('[data-tray-item]').length > 0)
   return w
 }
+/** Plays project w1-p1 on the bench, from its start button to the done banner. */
+async function playW1P1ToDone() {
+  const w = await visit('/proyecto/w1-p1')
+  await until(() => w.find('[data-action="start"]').exists())
+  await w.find('[data-action="start"]').trigger('click')
+  const store = useWorkbenchStore()
+  const phase = () => w.find('[data-phase]').attributes('data-phase')
+  const bat = store.addPart('battery', 250, 300, { voltage: 3 })
+  const lamp = store.addPart('lamp', 650, 300)
+  store.connect(`${bat}:a`, `${lamp}:a`)
+  store.connect(`${lamp}:b`, `${bat}:b`)
+  await until(() => phase() === 'challenge')
+  const lamp2 = store.addPart('lamp', 650, 500)
+  store.removeWire(store.doc.wires.find((x) => x.from === `${lamp}:b` || x.to === `${lamp}:b`)!.id)
+  store.connect(`${lamp}:b`, `${lamp2}:a`)
+  store.connect(`${lamp2}:b`, `${bat}:b`)
+  await until(() => phase() === 'done')
+  return w
+}
 const shown = (w: W) => w.find('[data-taller]').attributes('data-circuit')
 async function stored(profileId: string) {
   return (await useProfilesStore().store()).listCircuits(profileId)
@@ -398,21 +417,8 @@ describe('Taller libre', { timeout: 20_000 }, () => {
 
   it('"Llévalo al taller libre" on the done banner opens /taller?c=<new id> holding the project\'s circuit', async () => {
     const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
-    const w = await visit('/proyecto/w1-p1')
-    await until(() => w.find('[data-action="start"]').exists())
-    await w.find('[data-action="start"]').trigger('click')
+    const w = await playW1P1ToDone()
     const store = useWorkbenchStore()
-    const phase = () => w.find('[data-phase]').attributes('data-phase')
-    const bat = store.addPart('battery', 250, 300, { voltage: 3 })
-    const lamp = store.addPart('lamp', 650, 300)
-    store.connect(`${bat}:a`, `${lamp}:a`)
-    store.connect(`${lamp}:b`, `${bat}:b`)
-    await until(() => phase() === 'challenge')
-    const lamp2 = store.addPart('lamp', 650, 500)
-    store.removeWire(store.doc.wires.find((x) => x.from === `${lamp}:b` || x.to === `${lamp}:b`)!.id)
-    store.connect(`${lamp}:b`, `${lamp2}:a`)
-    store.connect(`${lamp2}:b`, `${bat}:b`)
-    await until(() => phase() === 'done')
     const built = JSON.parse(JSON.stringify(store.doc))
     const btn = w.find('[data-done] [data-action="workshop"]')
     expect(btn.text()).toBe('Llévalo al taller libre')
@@ -429,21 +435,7 @@ describe('Taller libre', { timeout: 20_000 }, () => {
 
   it('"Llévalo al taller libre" that cannot save shows the not-saved notice and stays, with no unhandled rejection', async () => {
     await useProfilesStore().create('Sofi', 10, 'lumi')
-    const w = await visit('/proyecto/w1-p1')
-    await until(() => w.find('[data-action="start"]').exists())
-    await w.find('[data-action="start"]').trigger('click')
-    const store = useWorkbenchStore()
-    const phase = () => w.find('[data-phase]').attributes('data-phase')
-    const bat = store.addPart('battery', 250, 300, { voltage: 3 })
-    const lamp = store.addPart('lamp', 650, 300)
-    store.connect(`${bat}:a`, `${lamp}:a`)
-    store.connect(`${lamp}:b`, `${bat}:b`)
-    await until(() => phase() === 'challenge')
-    const lamp2 = store.addPart('lamp', 650, 500)
-    store.removeWire(store.doc.wires.find((x) => x.from === `${lamp}:b` || x.to === `${lamp}:b`)!.id)
-    store.connect(`${lamp}:b`, `${lamp2}:a`)
-    store.connect(`${lamp2}:b`, `${bat}:b`)
-    await until(() => phase() === 'done')
+    const w = await playW1P1ToDone()
     const failing = vi.spyOn(useSandboxStore(), 'importDoc').mockRejectedValue(new Error('no profile for the sandbox'))
     const rejections: unknown[] = []
     const onRejection = (e: unknown) => { rejections.push(e) }

@@ -4,12 +4,13 @@
 import 'fake-indexeddb/auto'
 import { describe, it, expect, beforeAll, afterEach } from 'vitest'
 import { IDBFactory } from 'fake-indexeddb'
-import { openDB, type IDBPDatabase } from 'idb'
+import type { IDBPDatabase } from 'idb'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import { useRouter } from '#imports'
 import App from '~/app.vue'
 import { useProfilesStore } from '~/stores/profiles'
+import { openRelease0 } from '../unit/fixtures/release-0'
 import { until } from './fixtures/until'
 
 let oldTab: IDBPDatabase
@@ -18,13 +19,7 @@ const mounted: Array<{ unmount(): void }> = []
 describe('upgrade blocked by a Release 0 tab', { timeout: 15_000 }, () => {
   beforeAll(async () => {
     ;(globalThis as { indexedDB?: unknown }).indexedDB = new IDBFactory()
-    oldTab = await openDB('chispa', 1, {
-      upgrade(d) {
-        d.createObjectStore('profiles', { keyPath: 'id' })
-        d.createObjectStore('progress', { keyPath: 'profileId' })
-      },
-    })
-    await oldTab.put('profiles', { id: 'old', name: 'Ana', age: 9, avatar: 'zum', muted: false, createdAt: 1 })
+    oldTab = await openRelease0({ profile: { id: 'old', name: 'Ana', age: 9, avatar: 'zum', muted: false, createdAt: 1 } })
   })
   afterEach(async () => {
     for (const m of mounted.splice(0)) m.unmount()

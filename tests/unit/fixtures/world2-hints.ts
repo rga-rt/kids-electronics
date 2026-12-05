@@ -35,10 +35,11 @@ export function edit(doc: CircuitDoc, e: Edit): CircuitDoc {
     !gone.has(partOf(w.from)) && !gone.has(partOf(w.to))
     && !at.has(w.from) && !at.has(w.to)
     && !pairs.includes(`${w.from}|${w.to}`) && !pairs.includes(`${w.to}|${w.from}`))
-  const removed = doc.wires.length - wires.length
-  if ((e.dropWires?.length ?? 0) + (e.dropWiresAt?.length ?? 0) > 0 && removed === 0) throw new Error('the hint deletes a wire that is not there')
   for (const [a, b] of e.dropWires ?? []) {
     if (!doc.wires.some((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a))) throw new Error(`the hint deletes a wire that is not there: ${a}–${b}`)
+  }
+  for (const t of e.dropWiresAt ?? []) {
+    if (!doc.wires.some((w) => w.from === t || w.to === t)) throw new Error(`the hint deletes a wire that is not there: on ${t}`)
   }
   const parts = [...doc.parts.filter((p) => !gone.has(p.id)), ...(e.addParts ?? [])].map((p) =>
     e.set?.[p.id] ? { ...p, params: { ...p.params, ...e.set[p.id] } } : p)
@@ -49,6 +50,25 @@ export function edit(doc: CircuitDoc, e: Edit): CircuitDoc {
 export const GUIDED_BUILDS: Record<string, () => CircuitDoc> = Object.fromEntries(
   Object.entries(SOLUTIONS_2).map(([id, s]) => [id, s.guided]),
 )
+
+/** "Pon el foco junto al zumbador": a lamp across the buzzer, its `end` on the buzzer's a and the other on b. */
+function lampAcrossBuzzer(end: 'a' | 'b'): Edit {
+  return { addParts: [lamp('l1')], addWires: [['bz:a', `l1:${end}`], ['bz:b', `l1:${end === 'a' ? 'b' : 'a'}`]] }
+}
+
+/**
+ * "Borra el cable del + de la pila. Une el + al interruptor, y el interruptor a …": the wire from the + to `freed`
+ * goes, and a switch takes its place, on to `to` (as worded, the terminal that had that wire). The switch comes
+ * from the tray open; "¡Pruébalos!" leaves it closed after trying it.
+ */
+function switchIntoPlus(freed: TerminalId, to: TerminalId = freed): Edit {
+  return {
+    dropWires: [['bat:a', freed]],
+    addParts: [part('sw', 'switch', { closed: false })],
+    addWires: [['bat:a', 'sw:a'], ['sw:b', to]],
+    set: { sw: { closed: true } },
+  }
+}
 
 /** Each last hint, quoted, with the edit it names. */
 export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
@@ -64,7 +84,7 @@ export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
   },
   'w2-p3': {
     quote: 'Pon el foco junto al zumbador: une cada punta del foco con una punta del zumbador. Luego aprieta el botón.',
-    edit: { addParts: [lamp('l1')], addWires: [['bz:a', 'l1:a'], ['bz:b', 'l1:b']] },
+    edit: lampAcrossBuzzer('a'),
   },
   'w2-p4': {
     quote: 'Borra los dos cables del motor. Une el interruptor con la punta sin punto rojo, y el punto rojo con el −.',
@@ -75,14 +95,8 @@ export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
     edit: { dropParts: ['bat'], addParts: [bat(9, 'bat9')], addWires: [['bat9:a', 'm:a'], ['m:b', 'bat9:b']] },
   },
   'w2-p6': {
-    // The switch comes from the tray open; "¡Pruébalos!" leaves it closed after trying it.
     quote: 'Borra el cable del + de la pila. Une el + al interruptor, y el interruptor a la pata que tenía ese cable. ¡Pruébalos!',
-    edit: {
-      dropWires: [['bat:a', 'k:a']],
-      addParts: [part('sw', 'switch', { closed: false })],
-      addWires: [['bat:a', 'sw:a'], ['sw:b', 'k:a']],
-      set: { sw: { closed: true } },
-    },
+    edit: switchIntoPlus('k:a'),
   },
 }
 
@@ -150,7 +164,7 @@ export const HINT_PATHS: Record<'w2-p1' | 'w2-p3' | 'w2-p6', () => HintPath[]> =
     (['a', 'b'] as const).map((lampEnd) => ({
       name: `button on the ${side} side, ${near} toward the battery, lamp ${lampEnd} on the buzzer's a`,
       before: doorbell(side, near),
-      edit: { addParts: [lamp('l1')], addWires: [['bz:a', `l1:${lampEnd}`], ['bz:b', `l1:${lampEnd === 'a' ? 'b' : 'a'}`]] } satisfies Edit,
+      edit: lampAcrossBuzzer(lampEnd),
     }))),
   // "el interruptor a la pata que tenía ese cable": the leg (or the motor's end) the + wire came off.
   'w2-p6': () => [true, false].flatMap((knobFirst) => KNOB_LEGS.map(([plus, other]) => {
@@ -158,12 +172,7 @@ export const HINT_PATHS: Record<'w2-p1' | 'w2-p3' | 'w2-p6', () => HintPath[]> =
     return {
       name: knobFirst ? `knob ${plus} on the +, ${other} to the motor` : `motor on the +, knob ${plus} from the motor, ${other} to the −`,
       before: knobFan(plus, other, knobFirst),
-      edit: {
-        dropWires: [['bat:a', freed]],
-        addParts: [part('sw', 'switch', { closed: false })],
-        addWires: [['bat:a', 'sw:a'], ['sw:b', freed]],
-        set: { sw: { closed: true } },
-      } satisfies Edit,
+      edit: switchIntoPlus(freed),
     }
   })),
 }
@@ -195,12 +204,7 @@ export const OLD_WORDING_DEAD_ENDS: Record<'w2-p1' | 'w2-p3' | 'w2-p6', () => Hi
   'w2-p6': () => KNOB_LEGS.filter(([plus]) => plus === 'w').map(([plus, toMotor]) => ({
     name: `knob ${plus} on the +, switch to the free leg ${freeLeg(plus, toMotor)}`,
     before: knobFan(plus, toMotor),
-    edit: {
-      dropWires: [['bat:a', `k:${plus}`]],
-      addParts: [part('sw', 'switch', { closed: false })],
-      addWires: [['bat:a', 'sw:a'], ['sw:b', `k:${freeLeg(plus, toMotor)}`]],
-      set: { sw: { closed: true } },
-    },
+    edit: switchIntoPlus(`k:${plus}`, `k:${freeLeg(plus, toMotor)}`),
   })),
 }
 

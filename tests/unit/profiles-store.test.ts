@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { setActivePinia, createPinia } from 'pinia'
+import { openRelease0 } from './fixtures/release-0'
 
 const g = globalThis as { indexedDB?: unknown; navigator?: unknown }
 
@@ -113,14 +114,7 @@ describe('profiles store', () => {
     async function release0Tab() {
       vi.resetModules()
       g.indexedDB = new IDBFactory()
-      const { openDB } = await import('idb')
-      const db = await openDB('chispa', 1, {
-        upgrade(d) {
-          d.createObjectStore('profiles', { keyPath: 'id' })
-          d.createObjectStore('progress', { keyPath: 'profileId' })
-        },
-      })
-      await db.put('profiles', { id: 'old', name: 'Ana', age: 9, avatar: 'zum', muted: false, createdAt: 1 })
+      const db = await openRelease0({ profile: { id: 'old', name: 'Ana', age: 9, avatar: 'zum', muted: false, createdAt: 1 } })
       setActivePinia(createPinia())
       const { useProfilesStore } = await import('../../stores/profiles')
       return { db, s: useProfilesStore() }
