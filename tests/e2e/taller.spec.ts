@@ -69,6 +69,8 @@ for (const [width, height, tag] of [[1024, 600, '1024'], [390, 844, '390']] as c
     await page.locator('[data-action="my-circuits"]').tap()
     const sheet = page.locator('[data-sheet="circuits"]')
     await expect(sheet.locator('[data-circuit-item]')).toHaveCount(2)
+    // Measure the sheet once it has arrived: mid-slide, a 44 px button can read as 43.99997.
+    await expect(sheet.locator('[role="dialog"]')).not.toHaveClass(/transition-|translate-/)
     await shot(page, `sheet-${tag}`)
     for (const b of await sheet.locator('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await sheet.locator('[data-circuit-item]').filter({ hasText: 'Mi circuito 1' }).locator('[data-action="open"]').tap()
