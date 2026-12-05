@@ -55,14 +55,18 @@ export const useSandboxStore = defineStore('sandbox', () => {
   let storage: Storage | null = null
   let pending: PendingSave | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
-  // The page that owns the bench (/taller) holds a token. Without one, nothing is recorded as an edit and
-  // no action loads a circuit onto the bench: an action that finishes after the kid left must not touch it.
+  // The page that owns the bench (/taller) holds a token, with a test of whether it still owns it right now
+  // (the page says: while the confirmed route is /taller). Without ownership nothing is recorded as an edit
+  // and no action loads a circuit onto the bench: the next page's bench is never this circuit's.
   let owner = 0
   let tokens = 0
+  let ownsNow: () => boolean = () => true
+  const owned = () => owner !== 0 && ownsNow()
 
   /** The Taller libre takes the bench; pass the token back to release(). */
-  function attach(): number {
+  function attach(stillOwns: () => boolean = () => true): number {
     owner = ++tokens
+    ownsNow = stillOwns
     return owner
   }
   function release(token: number) {
@@ -102,7 +106,7 @@ export const useSandboxStore = defineStore('sandbox', () => {
 
   /** Records an edit of the open circuit; it is saved AUTOSAVE_MS after the last one. */
   function edit(doc: CircuitDoc) {
-    if (!owner || !currentId.value || !profileId.value) return
+    if (!owned() || !currentId.value || !profileId.value) return
     // Still holding another circuit's edit (the bench switched while a save was on its way): write that one now.
     if (pending && pending.circuitId !== currentId.value && storage) {
       const old = pending
@@ -153,7 +157,7 @@ export const useSandboxStore = defineStore('sandbox', () => {
 
   function show(c: SavedCircuit) {
     currentId.value = c.id
-    if (owner) bench.loadDoc(c.doc) // fresh history, and no popped parts: health is not saved
+    if (owned()) bench.loadDoc(c.doc) // fresh history, and no popped parts: health is not saved
   }
 
   async function open(id: string): Promise<void> {

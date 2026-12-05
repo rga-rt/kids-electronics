@@ -50,7 +50,8 @@ async function stored(profileId: string) {
   return (await useProfilesStore().store()).listCircuits(profileId)
 }
 
-describe('Taller libre', () => {
+// Real timers and real router navigations: give a loaded machine room (the autosave waits alone take seconds).
+describe('Taller libre', { timeout: 20_000 }, () => {
   beforeAll(() => {
     vi.stubGlobal('indexedDB', { open: () => { throw new Error('denied') } })
   })
@@ -190,6 +191,81 @@ describe('Taller libre', () => {
     await new Promise((r) => setTimeout(r, 1500))
     await flushPromises()
     expect((await stored(kid.id)).every((c) => c.doc.parts.length === 0)).toBe(true)
+  })
+
+  it('a leave that gets cancelled after the leave guard keeps autosave and tab-close saving on', async () => {
+    const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
+    const w = await taller()
+    const id = shown(w)
+    const router = useRouter()
+    const off = router.beforeResolve((to) => (to.path === '/mapa' ? false : true))
+    try {
+      void router.push('/mapa')
+      await new Promise((r) => setTimeout(r, 200))
+      await flushPromises()
+      expect(router.currentRoute.value.path).toBe('/taller')
+      useWorkbenchStore().addPart('lamp', 300, 300)
+      await new Promise((r) => setTimeout(r, 1200))
+      await flushPromises()
+      expect((await stored(kid.id)).find((c) => c.id === id)!.doc.parts).toHaveLength(1)
+      useWorkbenchStore().addPart('led', 500, 300)
+      window.dispatchEvent(new Event('pagehide'))
+      await flushPromises()
+      expect((await stored(kid.id)).find((c) => c.id === id)!.doc.parts).toHaveLength(2)
+    } finally {
+      off()
+    }
+  })
+
+  it('an edit made while a slow leave is still pending is saved to the open circuit', async () => {
+    const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
+    const w = await taller()
+    const id = shown(w)
+    const router = useRouter()
+    const off = router.beforeResolve(async (to) => {
+      if (to.path === '/mapa') await new Promise((r) => setTimeout(r, 400))
+      return true
+    })
+    try {
+      void router.push('/mapa')
+      await new Promise((r) => setTimeout(r, 50))
+      expect(router.currentRoute.value.path).toBe('/taller')
+      useWorkbenchStore().addPart('lamp', 300, 300)
+      await until(() => router.currentRoute.value.path === '/mapa')
+      await until(() => !w.find('[data-taller]').exists())
+      await new Promise((r) => setTimeout(r, 1200))
+      await flushPromises()
+      expect((await stored(kid.id)).find((c) => c.id === id)!.doc.parts.map((p) => p.kind)).toEqual(['lamp'])
+    } finally {
+      off()
+    }
+  })
+
+  it('once the leave is confirmed, the next page\'s bench is never recorded, even before this page unmounts', async () => {
+    const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
+    const w = await taller()
+    const id = shown(w)
+    useWorkbenchStore().addPart('lamp', 300, 300)
+    await useSandboxStore().flush()
+    const router = useRouter()
+    // Runs right after the route is confirmed, before the old page is torn down.
+    const off = router.afterEach((to) => {
+      if (to.path !== '/mapa') return
+      const bench = useWorkbenchStore()
+      bench.loadDoc({ parts: [], wires: [] })
+      bench.addPart('led', 100, 100)
+      bench.addPart('motor', 200, 100)
+    })
+    try {
+      void router.push('/mapa')
+      await until(() => router.currentRoute.value.path === '/mapa')
+      expect(router.currentRoute.value.path).toBe('/mapa')
+      await new Promise((r) => setTimeout(r, 1500))
+      await flushPromises()
+      expect((await stored(kid.id)).find((c) => c.id === id)!.doc.parts.map((p) => p.kind)).toEqual(['lamp'])
+    } finally {
+      off()
+    }
   })
 
   it('autosaves after a second and says "Guardado"', async () => {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { isNavigationFailure, NavigationFailureType, onBeforeRouteLeave } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from '#imports'
 import TopBar from '~/components/TopBar.vue'
@@ -36,7 +36,20 @@ const save = () => { void sandbox.flush() }
 const onVisibility = () => { if (document.visibilityState === 'hidden') save() }
 // Mounting awaits storage: if the kid leaves meanwhile, everything after an await must stand down.
 let alive = true
-const token = sandbox.attach()
+// The bench is the open circuit's only while the confirmed route is still /taller: through a pending or
+// cancelled leave edits keep saving, and from the moment a leave is confirmed (the next page may set up its
+// bench before this one unmounts) nothing more is recorded or loaded.
+const onTaller = () => /^\/taller\/?$/.test(router.currentRoute.value.path)
+const token = sandbox.attach(() => alive && onTaller())
+// Is a navigation under way (a leave included)? Then the address is left alone: a replace now would cancel it.
+// A navigation cancelled by a newer one leaves that newer one pending; any other ending settles the router.
+let navigating = false
+const stopBeforeEach = router.beforeEach(() => { navigating = true })
+const stopAfterEach = router.afterEach((_to, _from, failure) => {
+  if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+  navigating = false
+  if (alive && onTaller()) nameInAddress()
+})
 function stopWatching() {
   stopTracking?.()
   stopTracking = null
@@ -69,10 +82,11 @@ onMounted(async () => {
 })
 onBeforeRouteLeave(async () => {
   await sandbox.flush()
-  stopWatching() // the next page's bench is not this circuit's
 })
 onBeforeUnmount(() => {
   alive = false
+  stopBeforeEach()
+  stopAfterEach()
   stopWatching()
   sandbox.release(token)
   save()
@@ -82,7 +96,8 @@ watch(locale, (l) => { sandbox.locale = toLocale(l) })
 // The address names the open circuit, so a reload comes back to it.
 function nameInAddress() {
   const id = sandbox.currentId
-  if (ready.value && id && route.query.c !== id) void router.replace({ query: { ...route.query, c: id } })
+  // Never while a navigation is pending (a leave, say): the router settles first, then this runs again.
+  if (ready.value && !navigating && id && router.currentRoute.value.query.c !== id) void router.replace({ query: { ...router.currentRoute.value.query, c: id } })
 }
 watch(() => sandbox.currentId, nameInAddress)
 

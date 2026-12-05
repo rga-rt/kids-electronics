@@ -111,3 +111,20 @@ test('"Llévalo al taller libre" copies a finished project into a new circuit an
   await expect(page.locator('[data-part-id]')).toHaveCount(3)
   await expect(page.locator('[data-wire-id]')).toHaveCount(3)
 })
+
+test('leaving for the map right after an edit and coming back keeps the circuit', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 })
+  await onboard(page)
+  await page.locator('[data-action="sandbox"]').tap()
+  await expect(page.locator('[data-tray-item]')).toHaveCount(16)
+  await build(page)
+  await page.locator('[data-tray-item="buzzer"]').tap()
+  await expect(page.locator('[data-part-id]')).toHaveCount(5)
+  await page.locator('[data-taller] [data-action="back"]').tap()
+  await expect(page).toHaveURL(/\/mapa$/)
+  await page.waitForTimeout(1500) // past the autosave second: nothing from the map may land in the circuit
+  await page.locator('[data-action="sandbox"]').tap()
+  await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
+  await expect(page.locator('[data-part-id]')).toHaveCount(5)
+  await expect(page.locator('[data-wire-id]')).toHaveCount(2)
+})
