@@ -31,8 +31,6 @@ const profiles = useProfilesStore()
 
 const name = computed(() => profiles.active?.name ?? '')
 const avatar = computed(() => profiles.active?.avatar ?? 'chispa')
-const muted = computed(() => profiles.active?.muted === true)
-const showUnits = computed(() => (profiles.active?.age ?? 0) >= 11)
 /** Localized content in the UI language, with `{name}` filled in. */
 const L = (x: Localized) => localized(x, locale.value).replaceAll('{name}', name.value)
 const steps = computed(() => props.project.guided.map((s) => L(s.text)))
@@ -80,17 +78,17 @@ const dropNudge = () => { if (nudgeSaid && said.value === nudgeSaid) say(null) }
 function onEvent(e: PlayerEvent) {
   if (e.type === 'firstLight') {
     celebrate.value++
-    playSound('cheer', muted.value)
+    playSound('cheer', profiles.muted)
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
   else if (e.type === 'nudge') sayNudge(e)
   else if (e.type === 'step' || e.type === 'challenge') {
     dropNudge()
-    if (e.type === 'step') playSound('ding', muted.value)
+    if (e.type === 'step') playSound('ding', profiles.muted)
   } else if (e.type === 'done') {
     say(null)
     emit('completed')
-    playSound('cheer', muted.value)
+    playSound('cheer', profiles.muted)
     party.value = true
     timers.cancel(partyTimer)
     partyTimer = timers.later(CELEBRATION_MS, () => { party.value = false })
@@ -193,8 +191,8 @@ onBeforeUnmount(() => {
       <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40 min-[760px]:ml-0">
         <Workbench
           :tray="player.phase.value === 'intro' ? [] : player.tray.value"
-          :show-units="showUnits"
-          :muted="muted"
+          :show-units="profiles.showUnits"
+          :muted="profiles.muted"
           :highlight="player.highlight.value"
           :celebrate="celebrate"
           @result="player.onResult"
@@ -206,7 +204,7 @@ onBeforeUnmount(() => {
               :name="name"
               :stars="player.stars.value"
               :has-next="next !== null"
-              :muted="muted"
+              :muted="profiles.muted"
               :reduced="reduced"
               :busy="pointersDown > 0"
               @next="next && emit('next', next.id)"

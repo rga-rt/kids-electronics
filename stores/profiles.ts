@@ -25,6 +25,14 @@ export const useProfilesStore = defineStore('profiles', {
   }),
   getters: {
     active: (s) => s.profiles.find((p) => p.id === s.activeId) ?? null,
+    /** The kid in play turned the sound off. */
+    muted(): boolean {
+      return this.active?.muted === true
+    },
+    /** From 11 on, component cards show the units too. */
+    showUnits(): boolean {
+      return (this.active?.age ?? 0) >= 11
+    },
   },
   actions: {
     store(): Promise<Storage> {

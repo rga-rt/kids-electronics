@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { derive, dotSpeed, isActive, isLit, LIT_MIN, OUTPUT_KINDS, RATINGS, UNLIT } from '../../engine/derive'
+import { derive, dotSpeed, isActive, LIT_MIN, OUTPUT_KINDS, RATINGS, UNLIT } from '../../engine/derive'
 import type { NetPart, PartResult } from '../../engine/types'
 
 const part = (kind: NetPart['kind']): NetPart => ({ id: 'p', kind, nodes: { a: 'a', b: 'b' }, params: {} })
@@ -111,18 +111,8 @@ describe('derive', () => {
   })
 })
 
-describe('isLit', () => {
-  const solved = (r: PartResult) => ({ ok: true as const, parts: { p: r }, iterations: 1 })
-  it('a light at LIT_MIN brightness or more is lit, below it is not', () => {
-    expect(isLit(part('led'), solved(res(0.02 * LIT_MIN * 1.1)))).toBe(true)
-    expect(isLit(part('led'), solved(res(0.02 * LIT_MIN * 0.9)))).toBe(false)
-    expect(isLit(part('lamp'), solved(res(0.3, 0.9)))).toBe(true)
-  })
-  it('non-lights and parts missing from the result are never lit', () => {
-    expect(isLit(part('resistor'), solved(res(1, 1)))).toBe(false)
-    expect(isLit({ ...part('led'), id: 'other' }, solved(res(0.02)))).toBe(false)
-  })
-  it('UNLIT is frozen', () => {
+describe('UNLIT', () => {
+  it('is frozen', () => {
     expect(Object.isFrozen(UNLIT)).toBe(true)
     expect(UNLIT).toEqual({ lit: 0, overloaded: false, hot: false, spin: 0, launchReady: false })
   })
@@ -135,6 +125,7 @@ describe('isActive', () => {
   })
   it('an output at LIT_MIN level or more is active, below it is not', () => {
     expect(isActive(part('led'), solved(res(0.02 * LIT_MIN * 1.1)))).toBe(true)
+    expect(isActive(part('led'), solved(res(0.02 * LIT_MIN * 0.9)))).toBe(false)
     expect(isActive(part('lamp'), solved(res(0.3, 0.9)))).toBe(true)
     expect(isActive(part('buzzer'), solved(res(0, 0, 1 + 8 * LIT_MIN * 1.1)))).toBe(true)
     expect(isActive(part('buzzer'), solved(res(0, 0, 1 + 8 * LIT_MIN * 0.9)))).toBe(false)
@@ -144,5 +135,6 @@ describe('isActive', () => {
   it('non-outputs and parts missing from the result are never active', () => {
     expect(isActive(part('resistor'), solved(res(1, 1, 9)))).toBe(false)
     expect(isActive({ ...part('motor'), id: 'other' }, solved(res(1, 10, 9)))).toBe(false)
+    expect(isActive({ ...part('led'), id: 'other' }, solved(res(0.02)))).toBe(false)
   })
 })

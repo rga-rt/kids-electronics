@@ -27,8 +27,6 @@ const timers = useTimers()
 const ready = ref(false)
 const sheet = ref(false)
 const busy = ref(false)
-const muted = computed(() => profiles.active?.muted === true)
-const showUnits = computed(() => (profiles.active?.age ?? 0) >= 11)
 const current = computed(() => sandbox.circuits.find((c) => c.id === sandbox.currentId) ?? null)
 
 let stopTracking: (() => void) | null = null
@@ -195,7 +193,7 @@ const headBtn = 'flex min-h-12 shrink-0 items-center justify-center gap-2 rounde
     </TopBar>
     <p v-if="!profiles.storageOk" data-notice="not-saved" class="mx-2 mb-1.5 rounded-2xl bg-panel px-3 py-1 text-center text-sm font-bold text-yellow">{{ t('storage.notSaved') }}</p>
     <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40">
-      <Workbench :tray="FREE_PLAY_TRAY" :muted="muted" :show-units="showUnits" />
+      <Workbench :tray="FREE_PLAY_TRAY" :muted="profiles.muted" :show-units="profiles.showUnits" />
     </div>
     <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
       <MisCircuitos

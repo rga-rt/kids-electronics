@@ -140,7 +140,6 @@
     "deleteBody": "This circuit will be deleted from this device and can’t be brought back.",
     "deleteConfirm": "Yes, delete",
     "cancel": "Cancel",
-    "close": "Close",
-    "empty": "Empty"
+    "close": "Close"
   }
 }

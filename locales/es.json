@@ -140,7 +140,6 @@
     "deleteBody": "Este circuito se borrará de este dispositivo y no se puede recuperar.",
     "deleteConfirm": "Sí, borrar",
     "cancel": "Cancelar",
-    "close": "Cerrar",
-    "empty": "Vacío"
+    "close": "Cerrar"
   }
 }

@@ -469,7 +469,8 @@ describe('World 2 content', () => {
 
 describe('worlds', () => {
   it('lists World 1 then World 2, and every project once in path order', () => {
-    expect(WORLDS).toEqual([WORLD_1, WORLD_2])
+    expect(WORLDS.map((w) => w.projects)).toEqual([WORLD_1, WORLD_2])
+    expect(WORLDS.map((w) => w.title)).toEqual(['map.title', 'map.world2'])
     expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2].map((p) => p.id))
     expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(11)
   })

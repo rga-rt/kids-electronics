@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NuxtLink } from '#components'
 import type { Project } from '~/content/schema'
+import type { World } from '~/content/worlds'
 import type { ProjectProgress } from '~/lib/storage'
 import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
@@ -10,7 +11,7 @@ import { setZoomOrigin } from '~/lib/flight'
 import { localized } from '~/lib/locale'
 import { mapLayout, segmentPath, segmentPoints, segmentWorld } from './layout'
 
-const props = defineProps<{ worlds: Project[][]; progress: Record<string, ProjectProgress>; justCompleted?: string | null }>()
+const props = defineProps<{ worlds: World[]; progress: Record<string, ProjectProgress>; justCompleted?: string | null }>()
 const { t, locale } = useI18n()
 const { reduced } = useMotion()
 
@@ -22,31 +23,26 @@ const onMq = () => { narrow.value = mq?.matches === true }
 onMounted(() => mq?.addEventListener?.('change', onMq))
 onBeforeUnmount(() => mq?.removeEventListener?.('change', onMq))
 
-const projects = computed(() => props.worlds.flat())
-const layout = computed(() => mapLayout(narrow.value, props.worlds.map((w) => w.length)))
+const projects = computed(() => props.worlds.flatMap((w) => w.projects))
+const layout = computed(() => mapLayout(narrow.value, props.worlds.map((w) => w.projects.length)))
 const stars = (id: string) => props.progress[id]?.stars ?? 0
 const completed = (id: string) => stars(id) >= 2
 const recommended = computed(() => projects.value.find((p) => stars(p.id) < 2)?.id ?? null)
 const title = (p: Project) => localized(p.title, locale.value)
 
-// Each world glows in its own colour; the wire joining two worlds has a third. Static class names for Tailwind.
-const TONES = [
-  { wire: 'var(--cyan)', header: 'border-cyan text-cyan' },
-  { wire: 'var(--magenta)', header: 'border-magenta text-magenta' },
-]
+// Each world glows in its own colour; the wire joining two worlds has a third.
 const JOIN_WIRE = 'var(--lilac)'
 const segments = computed(() =>
   projects.value.slice(0, -1).map((p, i) => {
     const { world, join } = segmentWorld(layout.value, i)
-    return { d: segmentPath(layout.value, i), lit: completed(p.id), join, color: join ? JOIN_WIRE : TONES[world]!.wire }
+    return { d: segmentPath(layout.value, i), lit: completed(p.id), join, color: join ? JOIN_WIRE : props.worlds[world]!.tone.wire }
   }),
 )
 const worldBlocks = computed(() =>
-  layout.value.sections.map((s, k) => ({
-    ...s,
-    tone: TONES[k]!,
-    nodes: props.worlds[k]!.map((p, j) => ({ p, at: layout.value.nodes[s.start + j]! })),
-  })),
+  layout.value.sections.map((s, k) => {
+    const { title, tone, projects } = props.worlds[k]!
+    return { ...s, title, tone, nodes: projects.map((p, j) => ({ p, at: layout.value.nodes[s.start + j]! })) }
+  }),
 )
 const pos = (pt: { x: number; y: number }) => ({ left: `${(pt.x / layout.value.w) * 100}%`, top: `${(pt.y / layout.value.h) * 100}%` })
 

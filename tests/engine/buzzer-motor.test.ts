@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { solve } from '../../engine/solve'
-import { derive, isActive, isLit, LIT_MIN } from '../../engine/derive'
+import { derive, isActive, isLightKind, LIT_MIN } from '../../engine/derive'
 import { stepHealth, POP_AFTER_MS } from '../../engine/health'
 import { BUZZER_ON_V, BUZZER_R, BUZZER_SPAN_V, LAUNCH_V, MOTOR_FULL_V, MOTOR_MAX_V, MOTOR_R, SPIN_V } from '../../engine/models'
 import { MODELS } from '../../engine/parts'
@@ -24,7 +24,7 @@ function ok(net: Netlist): Solved {
 function measure(net: Netlist) {
   const part = net.parts.find((p) => p.id === 'X')!
   const r = ok(net).parts.X!
-  return { r, visual: derive(part, r), active: isActive(part, ok(net)), lit: isLit(part, ok(net)) }
+  return { r, visual: derive(part, r), active: isActive(part, ok(net)) }
 }
 
 describe('buzzer and motor models', () => {
@@ -102,7 +102,7 @@ describe('buzzer and motor models', () => {
       const m = measure(across(kind, 3))
       expect(m.visual.lit).toBeGreaterThanOrEqual(LIT_MIN)
       expect(m.active).toBe(true)
-      expect(m.lit).toBe(false)
+      expect(isLightKind(kind)).toBe(false)
     }
   })
 })

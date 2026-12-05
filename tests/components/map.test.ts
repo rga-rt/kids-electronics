@@ -33,9 +33,9 @@ describe('world map layout', () => {
     const l = mapLayout(narrow, sizes)
     expect(l.vertical).toBe(narrow)
     expect(l.nodes).toHaveLength(11)
-    expect(l.sections.map(({ start, end, title }) => ({ start, end, title }))).toEqual([
-      { start: 0, end: 5, title: 'map.title' },
-      { start: 5, end: 11, title: 'map.world2' },
+    expect(l.sections.map(({ start, end }) => ({ start, end }))).toEqual([
+      { start: 0, end: 5 },
+      { start: 5, end: 11 },
     ])
     for (const n of l.nodes) {
       expect(n.x).toBeGreaterThan(0)

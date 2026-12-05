@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AvatarArt from '~/components/avatars/AvatarArt.vue'
 import LanguageSwitch from '~/components/LanguageSwitch.vue'
@@ -11,7 +11,6 @@ withDefaults(defineProps<{ avatar: AvatarId; name: string; reaction?: Reaction }
 const { t } = useI18n()
 const profiles = useProfilesStore()
 const target = ref<HTMLElement | null>(null)
-const muted = computed(() => profiles.active?.muted === true)
 
 onMounted(() => {
   const from = takeFlightOrigin()
@@ -19,7 +18,7 @@ onMounted(() => {
 })
 
 function toggleMute() {
-  void profiles.setMuted(!muted.value)
+  void profiles.setMuted(!profiles.muted)
 }
 
 const control = 'grid size-12 shrink-0 place-items-center rounded-full border-2 border-edge bg-panel text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white'
@@ -33,13 +32,13 @@ const control = 'grid size-12 shrink-0 place-items-center rounded-full border-2 
       type="button"
       data-action="mute"
       :class="control"
-      :aria-pressed="muted ? 'true' : 'false'"
-      :aria-label="muted ? t('topbar.unmute') : t('topbar.mute')"
+      :aria-pressed="profiles.muted ? 'true' : 'false'"
+      :aria-label="profiles.muted ? t('topbar.unmute') : t('topbar.mute')"
       @click="toggleMute"
     >
       <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" stroke-width="1.6" />
-        <template v-if="muted"><path d="M16 9.5l5 5M21 9.5l-5 5" /></template>
+        <template v-if="profiles.muted"><path d="M16 9.5l5 5M21 9.5l-5 5" /></template>
         <template v-else><path d="M15.5 9a4 4 0 0 1 0 6" /><path d="M18 6.5a7.5 7.5 0 0 1 0 11" /></template>
       </svg>
     </button>

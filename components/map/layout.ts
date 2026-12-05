@@ -5,8 +5,6 @@ export interface MapSection {
   /** This world's nodes: indices `start` up to, not including, `end`. */
   start: number
   end: number
-  /** i18n key of the world's header. */
-  title: string
   /** Where the header sits: its centre in the tall layout, its left end (vertically centred) in the wide one. */
   header: Pt
   /** The panel behind the world, from `top` down to `bottom`. */
@@ -15,7 +13,6 @@ export interface MapSection {
 }
 export interface MapLayout { w: number; h: number; nodes: Pt[]; sections: MapSection[]; vertical: boolean }
 
-const TITLES = ['map.title', 'map.world2']
 const PANEL_GAP = 8
 
 // Wide: one row per world, winding like a snake (the second row runs right to left), so the joining wire is a
@@ -33,7 +30,7 @@ function wide(sizes: number[]): MapLayout {
       const along = (j / Math.max(1, n - 1)) * (WIDE.right - WIDE.left)
       nodes.push({ x: k % 2 ? WIDE.right - along : WIDE.left + along, y: top + (j % 2 ? WIDE.high : WIDE.low) })
     }
-    return { start, end: nodes.length, title: TITLES[k]!, header: { x: WIDE.header.x, y: top + WIDE.header.y }, top, bottom: top + WIDE.row - PANEL_GAP }
+    return { start, end: nodes.length, header: { x: WIDE.header.x, y: top + WIDE.header.y }, top, bottom: top + WIDE.row - PANEL_GAP }
   })
   return { w: WIDE.w, h: sizes.length * WIDE.row, nodes, sections, vertical: false }
 }
@@ -52,7 +49,7 @@ function tall(sizes: number[]): MapLayout {
     }
     const top = header - TALL.header
     if (k) sections[k - 1]!.bottom = top - PANEL_GAP
-    sections.push({ start, end: nodes.length, title: TITLES[k]!, header: { x: TALL.w / 2, y: header }, top, bottom: 0 })
+    sections.push({ start, end: nodes.length, header: { x: TALL.w / 2, y: header }, top, bottom: 0 })
   })
   const h = y + TALL.tail
   sections.at(-1)!.bottom = h

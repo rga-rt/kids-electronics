@@ -81,11 +81,6 @@ export function isActive(part: NetPart, result: Extract<SolveResult, { ok: true 
   return isOutputKind(part.kind) && r !== undefined && derive(part, r).lit >= LIT_MIN
 }
 
-/** `isActive` for lights only: does this lamp or LED glow? */
-export function isLit(part: NetPart, result: Extract<SolveResult, { ok: true }>): boolean {
-  return isLightKind(part.kind) && isActive(part, result)
-}
-
 export function dotSpeed(currentA: number): number {
   const absI = Math.abs(currentA)
   return absI < DOT_MIN_A ? 0 : DOT_BASE_SPEED + DOT_EXTRA_SPEED * Math.min(1, absI / DOT_FULL_A)
