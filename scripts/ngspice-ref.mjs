@@ -6,11 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIXTURES } from '../tests/engine/fixtures.ts'
-import { BATTERY_R_INT, WIRE_R, LAMP_R, ledIs } from '../engine/models.ts'
+import { BATTERY_R_INT, WIRE_R, LAMP_R, BUZZER_R, MOTOR_R, POT_MIN_R, ledIs } from '../engine/models.ts'
 
 const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.url))
 const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
 const FLOOR = 1e-9 // currents below this are numerical noise; stored as 0
+/** The kinds written as a resistor of a fixed value (closed switches and buttons are wires). */
+const FIXED_R = { wire: WIRE_R, switch: WIRE_R, button: WIRE_R, lamp: LAMP_R, buzzer: BUZZER_R, motor: MOTOR_R }
 
 const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
 
@@ -18,33 +20,46 @@ const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
  * Build a deck. Every part is wired through a 0 V sense source `v_<id>` (+ at the a side,
  * − at the b side) so its branch current is the a→b current. A battery is its own sense
  * source: V(+ = internal node) in series with r_int from a, so i(v_<id>) is a→b (negative
- * when delivering), matching the engine convention.
+ * when delivering), matching the engine convention. A knob is two resistors meeting at its
+ * slider, with the sense source in the a→w branch; a pin wired to nothing is just a node of its own.
  */
 function deck(name, net) {
   const bat = net.parts.find((p) => p.kind === 'battery')
-  const gnd = bat.b
+  const gnd = bat.nodes.b
   const nd = (n) => (n === gnd ? '0' : `n_${n}`)
   const lines = [`* ${name}`, '.options TEMP=27 reltol=1e-6 abstol=1e-15 vntol=1e-9']
   const models = new Set()
   const sensed = []
   for (const p of net.parts) {
     const id = p.id.toLowerCase()
-    const a = nd(p.a)
-    const b = nd(p.b)
+    const a = nd(p.nodes.a)
+    const b = nd(p.nodes.b)
     switch (p.kind) {
       case 'battery':
         lines.push(`r_${id} ${a} i_${id} ${BATTERY_R_INT[p.params.voltage]}`)
         lines.push(`v_${id} i_${id} ${b} DC ${p.params.voltage}`)
         sensed.push(p.id)
         continue
+      case 'knob': {
+        // Written out here rather than shared with the engine, so the reference checks the engine's formula.
+        const { ohms, position } = p.params
+        const w = nd(p.nodes.w)
+        lines.push(`r_${id}_aw ${a} x_${id} ${Math.max(POT_MIN_R, ohms * position)}`)
+        lines.push(`v_${id} x_${id} ${w} DC 0`)
+        lines.push(`r_${id}_wb ${w} ${b} ${Math.max(POT_MIN_R, ohms * (1 - position))}`)
+        sensed.push(p.id)
+        continue
+      }
       case 'switch':
       case 'button':
         if (p.params.closed !== true) continue
       // falls through
       case 'wire':
       case 'resistor':
-      case 'lamp': {
-        const r = p.kind === 'resistor' ? p.params.ohms : p.kind === 'lamp' ? LAMP_R : WIRE_R
+      case 'lamp':
+      case 'buzzer':
+      case 'motor': {
+        const r = p.kind === 'resistor' ? p.params.ohms : FIXED_R[p.kind]
         lines.push(`r_${id} ${a} x_${id} ${r}`)
         break
       }

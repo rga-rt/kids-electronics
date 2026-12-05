@@ -1,22 +1,14 @@
 import { defineStore } from 'pinia'
 import type { Netlist, PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
-import { toNetlist, partIdOf, poppedKeyOf } from '../lib/circuit/doc'
+import { knobPosition } from '../engine/parts/potentiometer'
+import { toNetlist, partIdOf, poppedKeyOf, snapshotDoc } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
+import { terminalOf } from '../lib/circuit/geometry'
 import { nextValue } from '../lib/circuit/values'
 import { shortId as newId } from '../lib/id'
 
 const MAX_HISTORY = 50
-// A plain structural copy (parts, their params and wires hold only primitives).
-// Buttons are momentary: snapshots never carry a press.
-const clone = (d: CircuitDoc): CircuitDoc => ({
-  parts: d.parts.map((p) => {
-    const params = { ...p.params }
-    if (p.kind === 'button' && params.closed) params.closed = false
-    return { ...p, params }
-  }),
-  wires: d.wires.map((w) => ({ ...w })),
-})
 
 export const useWorkbenchStore = defineStore('workbench', {
   state: () => ({
@@ -45,7 +37,7 @@ export const useWorkbenchStore = defineStore('workbench', {
   actions: {
     // Call before every recorded edit.
     record(snapshot?: CircuitDoc) {
-      snapshot ??= clone(this.doc)
+      snapshot ??= snapshotDoc(this.doc)
       this.undoStack.push(snapshot)
       if (this.undoStack.length > MAX_HISTORY) this.undoStack.shift()
       this.redoStack = []
@@ -59,7 +51,7 @@ export const useWorkbenchStore = defineStore('workbench', {
     movePart(id: string, x: number, y: number, commit: boolean) {
       const p = this.partsById.get(id)
       if (!p) return
-      if (!this.dragStart) this.dragStart = clone(this.doc)
+      if (!this.dragStart) this.dragStart = snapshotDoc(this.doc)
       p.x = x
       p.y = y
       if (commit) {
@@ -85,8 +77,8 @@ export const useWorkbenchStore = defineStore('workbench', {
     },
     connect(from: TerminalId, to: TerminalId): string | null {
       if (from === to) return null
-      const exists = (t: string) => this.doc.parts.some((p) => p.id === partIdOf(t))
-      if (!exists(from) || !exists(to)) return null
+      // Both ends must be pins that parts on the bench actually have.
+      if (!terminalOf(this.partsById, from) || !terminalOf(this.partsById, to)) return null
       if (this.doc.wires.some((w) => (w.from === from && w.to === to) || (w.from === to && w.to === from))) return null
       this.record()
       const id = newId()
@@ -103,6 +95,27 @@ export const useWorkbenchStore = defineStore('workbench', {
       if (!p) return
       this.record()
       p.params = { ...p.params, ...params }
+    },
+    /** Turn a knob, live: nothing is recorded until the turn is committed (commitPosition). */
+    setPosition(id: string, position: number) {
+      const p = this.partsById.get(id)
+      if (p?.kind !== 'knob' || Number.isNaN(position)) return
+      // Rounded so repeated 0.05 steps don't drift.
+      const next = Math.round(Math.min(1, Math.max(0, position)) * 1e6) / 1e6
+      if (next === knobPosition(p)) return
+      this.dragStart ??= snapshotDoc(this.doc)
+      p.params.position = next
+    },
+    /**
+     * The turn is over (finger lifted, key released): the whole turn is one history entry, recorded with the
+     * pre-turn snapshot (like movePart), and none if it ends where it began.
+     */
+    commitPosition(id: string) {
+      const p = this.partsById.get(id)
+      if (p?.kind !== 'knob' || !this.dragStart) return
+      const before = this.dragStart.parts.find((q) => q.id === id)
+      if (before && knobPosition(before) !== knobPosition(p)) this.record(this.dragStart)
+      this.dragStart = null
     },
     /** One tap on the value button: battery 1.5/3/9 V, resistor 330 Ω / 1 kΩ. An ordinary undoable edit. */
     cycleValue(id: string) {
@@ -133,19 +146,19 @@ export const useWorkbenchStore = defineStore('workbench', {
     undo() {
       const prev = this.undoStack.pop()
       if (!prev) return
-      this.redoStack.push(clone(this.doc))
+      this.redoStack.push(snapshotDoc(this.doc))
       this.doc = prev // snapshots are private copies: no need to copy again
       this.dragStart = null
     },
     redo() {
       const next = this.redoStack.pop()
       if (!next) return
-      this.undoStack.push(clone(this.doc))
+      this.undoStack.push(snapshotDoc(this.doc))
       this.doc = next
       this.dragStart = null
     },
     loadDoc(doc: CircuitDoc) {
-      this.doc = clone(doc)
+      this.doc = snapshotDoc(doc)
       this.health = {}
       this.undoStack = []
       this.redoStack = []

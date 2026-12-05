@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { COMPONENT_CARDS } from '../../content/components'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
-const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button'] as const
+const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button', 'knob', 'buzzer', 'motor'] as const
 
 describe('component cards', () => {
-  it('covers the six R0 components', () => {
+  it('covers every placeable component', () => {
     expect(Object.keys(COMPONENT_CARDS).sort()).toEqual([...kinds].sort())
   })
 
@@ -29,6 +29,52 @@ describe('component cards', () => {
 
   it('has units notes for battery, resistor and led', () => {
     for (const k of ['battery', 'resistor', 'led'] as const) expect(COMPONENT_CARDS[k].unitsNote).toBeDefined()
+  })
+
+  it('tells the curious about both knob values', () => {
+    for (const locale of ['es', 'en'] as const) {
+      expect(COMPONENT_CARDS.knob.unitsNote?.[locale]).toContain('1 kΩ')
+      expect(COMPONENT_CARDS.knob.unitsNote?.[locale]).toContain('50 Ω')
+    }
+  })
+
+  it('says the buzzer makes sound when current flows', () => {
+    expect(COMPONENT_CARDS.buzzer.what.es).toMatch(/ruido.*corriente|sonido.*corriente/)
+    expect(COMPONENT_CARDS.buzzer.what.en).toMatch(/sound.*current/)
+  })
+
+  it('explains the motor red + dot, and that swapping its wires reverses the spin', () => {
+    const { does } = COMPONENT_CARDS.motor
+    expect(does.es).toMatch(/punto rojo.*\+/)
+    expect(does.es).toMatch(/cables.*al revés/)
+    expect(does.en).toMatch(/red dot.*\+/)
+    expect(does.en).toMatch(/wires.*backwards/)
+  })
+
+  it('writes short sentences: no semicolons in any card', () => {
+    for (const kind of kinds) {
+      for (const field of ['name', 'what', 'does', 'try', 'unitsNote'] as const) {
+        for (const locale of ['es', 'en'] as const) expect(COMPONENT_CARDS[kind][field]?.[locale] ?? '', `${kind}.${field}.${locale}`).not.toContain(';')
+      }
+    }
+  })
+
+  it('names the knob’s middle leg and the other two in the same words in both places', () => {
+    const { does, try: tryIt } = COMPONENT_CARDS.knob
+    for (const t of [does.es, tryIt.es]) {
+      expect(t).toContain('pata central')
+      expect(t).toContain('otras dos')
+    }
+    for (const t of [does.en, tryIt.en]) expect(t).toContain('middle leg')
+  })
+
+  it('has the motor try wiring the red dot to + and the other side to −, then swapping the wires', () => {
+    const t = COMPONENT_CARDS.motor.try
+    expect(t.es).toMatch(/punto rojo.*\+.*−/)
+    expect(t.es).toContain('intercambia los cables')
+    expect(t.es).not.toMatch(/\bcambia los cables/)
+    expect(t.en).toMatch(/red dot.*\+.*−/)
+    expect(t.en).toContain('swap the wires')
   })
 
   it('uses the brief LED examples', () => {

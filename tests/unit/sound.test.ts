@@ -51,7 +51,7 @@ describe('playSound', () => {
   it('never constructs an AudioContext when muted', async () => {
     const made = install()
     const { playSound } = await import('../../lib/sound')
-    for (const n of ['zap', 'ding', 'pop', 'cheer', 'click'] as const) playSound(n, true)
+    for (const n of ['zap', 'ding', 'pop', 'cheer', 'click', 'tick'] as const) playSound(n, true)
     expect(made.ctx).toBe(0)
   })
 
@@ -64,7 +64,7 @@ describe('playSound', () => {
     const made = install()
     const { playSound } = await import('../../lib/sound')
     expect(made.ctx).toBe(0)
-    for (const n of ['zap', 'ding', 'pop', 'cheer', 'click'] as const) {
+    for (const n of ['zap', 'ding', 'pop', 'cheer', 'click', 'tick'] as const) {
       made.stops.length = 0
       made.starts.length = 0
       playSound(n, false)

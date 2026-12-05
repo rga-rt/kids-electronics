@@ -1,7 +1,9 @@
 import { ref, type Ref } from 'vue'
 import type { useWorkbenchStore } from '~/stores/workbench'
 import type { useCanvasView, Pt } from '~/composables/useCanvasView'
-import { terminalOf, terminalPosition } from '~/lib/circuit/geometry'
+import { pinOf, terminalOf, terminalPosition, terminalsOf } from '~/lib/circuit/geometry'
+import { dialPosition, followDial } from '~/lib/circuit/knob'
+import { capturePointer } from '~/lib/dom'
 import type { TerminalId } from '~/lib/circuit/doc'
 
 export const TAP_THRESHOLD = 6
@@ -11,6 +13,7 @@ const SETTLE_MS = 300
 type Mode =
   | { t: 'none' }
   | { t: 'part'; id: string; kind: string; off: Pt; sx: number; sy: number; moved: boolean; pressed: boolean; x: number; y: number }
+  | { t: 'turn'; id: string; centre: Pt; rotation: number; angle: number | null; sx: number; sy: number; moved: boolean }
   | { t: 'wire'; from: TerminalId; sx: number; sy: number; moved: boolean }
   | { t: 'wiretap'; id: string; anchor: Pt; sx: number; sy: number }
   | { t: 'pan'; anchor: Pt; sx: number; sy: number; moved: boolean }
@@ -25,7 +28,7 @@ interface Deps {
   overTray: (cx: number, cy: number) => boolean
 }
 
-// Pointer gestures on the canvas: part drag/tap, wiring, pan, pinch zoom, wheel zoom.
+// Pointer gestures on the canvas: part drag/tap, knob turning, wiring, pan, pinch zoom, wheel zoom.
 export function usePointerDrag({ store, view, svg, overTray }: Deps) {
   const lifted = ref<string | null>(null)
   const settling = ref<string | null>(null)
@@ -57,10 +60,9 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     let best = view.snapR.value
     const close = new Set<string>()
     for (const p of store.doc.parts) {
-      for (const t of ['a', 'b'] as const) {
-        const id = `${p.id}:${t}` as TerminalId
+      for (const id of terminalsOf(p)) {
         if (id === from) continue
-        const pos = terminalPosition(p, t)
+        const pos = terminalPosition(p, pinOf(id))
         const d = dist(pos, c)
         if (d <= NEAR_RADIUS) close.add(id)
         if (d <= best) { best = d; snap = id }
@@ -83,6 +85,9 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
         if (m.kind === 'switch') store.toggleSwitch(m.id)
         select(m.id)
       }
+    } else if (m.t === 'turn') {
+      if (m.moved) store.commitPosition(m.id)
+      else if (commitTap) select(m.id)
     } else if (m.t === 'wire') {
       if (m.moved && commitTap && draft.value?.snap) store.connect(m.from, draft.value.snap)
       draft.value = null
@@ -99,7 +104,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     if ((e.target as Element | null)?.closest?.('[data-sel-action]')) return
     view.refreshScale()
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    try { (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId) } catch { /* synthetic pointer */ }
+    capturePointer(e)
     if (pointers.size >= 2) {
       endSingle(false)
       const [a, b] = two()
@@ -113,6 +118,14 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     const wireEl = target?.closest?.('[data-wire-id]')
     if (term) {
       mode = { t: 'wire', from: term as TerminalId, sx: e.clientX, sy: e.clientY, moved: false }
+    } else if (target?.closest?.('[data-knob-cap]')) {
+      // A knob's cap turns it and never drags the part.
+      const id = partEl!.getAttribute('data-part-id')!
+      const part = store.partsById.get(id)
+      if (!part) return
+      const centre = { x: part.x, y: part.y }
+      const angle = followDial(null, centre, view.toCanvas(e.clientX, e.clientY), part.rotation)
+      mode = { t: 'turn', id, centre, rotation: part.rotation, angle, sx: e.clientX, sy: e.clientY, moved: false }
     } else if (partEl) {
       const id = partEl.getAttribute('data-part-id')!
       const part = store.partsById.get(id)
@@ -151,6 +164,10 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
         m.y = c.y - m.off.y
         store.movePart(m.id, m.x, m.y, false)
       }
+    } else if (m.t === 'turn') {
+      m.angle = followDial(m.angle, m.centre, view.toCanvas(e.clientX, e.clientY), m.rotation)
+      if (!m.moved && far(m.sx, m.sy)) m.moved = true
+      if (m.moved && m.angle !== null) store.setPosition(m.id, dialPosition(m.angle))
     } else if (m.t === 'wire') {
       if (!m.moved && far(m.sx, m.sy)) m.moved = true
       if (m.moved) updateDraft(m.from, e.clientX, e.clientY)

@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useRoute, useRouter } from '#imports'
 import ProjectPlayer from '~/components/play/ProjectPlayer.vue'
-import { WORLD_1 } from '~/content/world-1'
+import { findProject } from '~/content/worlds'
 import { setLeaving, takeZoomOrigin, zoomIn } from '~/lib/flight'
 import { useProfilesStore } from '~/stores/profiles'
 
@@ -13,7 +13,7 @@ const profiles = useProfilesStore()
 const ready = ref(false)
 const root = ref<HTMLElement | null>(null)
 const completed = ref(false)
-const project = computed(() => WORLD_1.find((p) => p.id === route.params.id) ?? null)
+const project = computed(() => findProject(String(route.params.id)) ?? null)
 
 /** No active profile → picker; unknown project → map. Re-run whenever the id changes. */
 async function guard(): Promise<boolean> {
@@ -57,6 +57,7 @@ function toNext(id: string) {
       @map="toMap"
       @completed="completed = true"
       @next="toNext"
+      @workshop="(id: string) => router.push({ path: '/taller', query: { c: id } })"
     />
   </div>
 </template>

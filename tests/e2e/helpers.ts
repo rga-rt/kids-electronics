@@ -18,9 +18,34 @@ export async function touchDrag(cdp: CDPSession, from: Pt, to: Pt) {
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
+/** A real finger drag along an arc around `c`: degrees clockwise from straight up. */
+export async function touchArc(cdp: CDPSession, c: Pt, radius: number, from: number, to: number) {
+  const at = (deg: number) => ({ x: c.x + radius * Math.sin((deg * Math.PI) / 180), y: c.y - radius * Math.cos((deg * Math.PI) / 180) })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at(from)] })
+  for (let i = 1; i <= 16; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [at(from + ((to - from) * i) / 16)] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+}
+
 export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx: number, fy: number) {
   const svg = (await page.locator('[data-workbench]').boundingBox())!
   await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
+}
+
+/** First launch to the map, by touch, as Sofi (10, Lumi). Needs `hasTouch` and a Spanish locale. */
+export async function onboard(page: Page) {
+  await page.goto('/')
+  await completeOnboarding(page)
+}
+
+/** The same, from the welcome form that is already on screen. */
+export async function completeOnboarding(page: Page) {
+  await page.locator('#name').fill('Sofi')
+  await page.getByTestId('next').tap()
+  await page.locator('[data-age="10"]').tap()
+  await page.getByTestId('next').tap()
+  await page.locator('[data-avatar="lumi"]').tap()
+  await page.getByTestId('go').tap()
+  await page.waitForURL(/\/mapa$/)
 }
 
 export const terminal = (page: Page, id: string, p: 'a' | 'b') => centre(page, `[data-terminal="${id}:${p}"]`)

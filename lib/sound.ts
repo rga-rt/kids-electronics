@@ -1,4 +1,6 @@
-export type SoundName = 'zap' | 'ding' | 'pop' | 'cheer' | 'click'
+import { resumeIfSuspended } from './audio'
+
+export type SoundName = 'zap' | 'ding' | 'pop' | 'cheer' | 'click' | 'tick'
 
 interface Note { type: OscillatorType; from: number; to: number; at: number; dur: number; vol: number }
 
@@ -19,18 +21,21 @@ const RECIPES: Record<SoundName, Note[]> = {
     { type: 'triangle', from: 784, to: 784, at: 0.2, dur: 0.2, vol: 0.14 },
   ],
   click: [{ type: 'square', from: 700, to: 500, at: 0, dur: 0.04, vol: 0.07 }],
+  // The knob's soft detent: short and quiet, since a quick turn plays many in a row.
+  tick: [{ type: 'triangle', from: 1900, to: 1300, at: 0, dur: 0.02, vol: 0.06 }],
 }
 
 let ctx: AudioContext | null = null
 
-function context(): AudioContext | null {
+/** The app's one AudioContext, made on first use; null where there is no Web Audio. May throw. */
+export function sharedAudioContext(): AudioContext | null {
   if (ctx) return ctx
   const g = globalThis as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }
   const Ctor = g.AudioContext ?? g.webkitAudioContext
   if (!Ctor) return null
   ctx = new Ctor()
   // Autoplay policy: a context made outside a gesture starts suspended; wake it on the first tap.
-  const wake = () => { if (ctx && ctx.state === 'suspended') void ctx.resume?.()?.catch?.(() => {}) }
+  const wake = () => { if (ctx) resumeIfSuspended(ctx) }
   globalThis.addEventListener?.('pointerdown', wake, { once: true, capture: true })
   return ctx
 }
@@ -38,9 +43,9 @@ function context(): AudioContext | null {
 export function playSound(name: SoundName, muted: boolean): void {
   if (muted) return
   try {
-    const c = context()
+    const c = sharedAudioContext()
     if (!c) return
-    if (c.state === 'suspended') void c.resume?.()?.catch?.(() => {})
+    resumeIfSuspended(c)
     const t0 = c.currentTime
     for (const n of RECIPES[name]) {
       const osc = c.createOscillator()

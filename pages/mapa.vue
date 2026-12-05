@@ -2,9 +2,11 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from '#imports'
+import { NuxtLink } from '#components'
 import TopBar from '~/components/TopBar.vue'
 import WorldMap from '~/components/map/WorldMap.vue'
-import { WORLD_1 } from '~/content/world-1'
+import WrenchIcon from '~/components/icons/WrenchIcon.vue'
+import { WORLDS } from '~/content/worlds'
 import { takeLeaving, zoomOut } from '~/lib/flight'
 import { useProfilesStore } from '~/stores/profiles'
 
@@ -24,24 +26,40 @@ onMounted(async () => {
     return
   }
   await nextTick()
+  const map = root.value
+  if (!map) return
+  const node = map.querySelector(leaving ? `[data-node="${leaving.projectId}"]` : '[data-recommended="true"]')
+  // A tall map scrolls: start at the project the kid just left (where the pulse starts), or the recommended one.
+  if (node) centre(map, node)
   // Coming back from a project: zoom out of its node (reduced motion: a short fade).
-  if (leaving && root.value) {
-    const disc = root.value.querySelector(`[data-node="${leaving.projectId}"] [data-disc]`)
-    zoomOut(root.value, disc?.getBoundingClientRect() ?? null)
-  }
+  if (leaving) zoomOut(map, node?.querySelector('[data-disc]')?.getBoundingClientRect() ?? null)
 })
+
+/** Scrolls only `box` (never the window) so that `el` sits in its middle. */
+function centre(box: HTMLElement, el: Element) {
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect()
+  box.scrollTop += r.top + r.height / 2 - (b.top + b.height / 2)
+}
 </script>
 
 <template>
-  <div v-if="profiles.active" class="flex min-h-dvh flex-col">
-    <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name">
+  <div v-if="profiles.active" class="flex h-dvh flex-col overflow-hidden">
+    <!-- Only the map below scrolls, so the Taller libre button is always on screen. Phones: it takes its own row. -->
+    <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name" class="flex-wrap">
       <h2 class="truncate text-2xl font-extrabold text-lime">{{ t('map.hello', { name: profiles.active.name }) }}</h2>
+      <template #actions>
+        <NuxtLink
+          to="/taller"
+          data-action="sandbox"
+          class="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-cyan px-4 text-lg font-extrabold text-night shadow-[0_4px_0_var(--edge)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white max-[599px]:order-last max-[599px]:mb-1 max-[599px]:basis-full"
+        >
+          <WrenchIcon class="size-6" />
+          {{ t('map.sandbox') }}
+        </NuxtLink>
+      </template>
     </TopBar>
-    <main ref="root" class="flex flex-1 flex-col items-center px-4 pb-6">
-      <h3 class="mb-2 text-lg font-bold tracking-wide text-cyan">{{ t('map.title') }}</h3>
-      <div class="w-full flex-1 pt-6">
-        <WorldMap :projects="WORLD_1" :progress="profiles.progress?.projects ?? {}" :just-completed="justCompleted" />
-      </div>
+    <main ref="root" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2">
+      <WorldMap :worlds="WORLDS" :progress="profiles.progress?.projects ?? {}" :just-completed="justCompleted" />
     </main>
   </div>
 </template>

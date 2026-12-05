@@ -1,8 +1,10 @@
 import type { Netlist, NetPart, PartKind, PartParams } from '../../engine/types'
 import type { PartHealth } from '../../engine/health'
+import { PART_DEFS } from './parts'
 
 export type PlaceableKind = Exclude<PartKind, 'wire'>
-export type TerminalId = `${string}:a` | `${string}:b`
+/** "<part id>:<pin name>"; the pins each kind has are in PART_DEFS. */
+export type TerminalId = `${string}:${string}`
 export interface PlacedPart { id: string; kind: PlaceableKind; x: number; y: number; rotation: 0 | 90 | 180 | 270; params: PartParams }
 export interface Wire { id: string; from: TerminalId; to: TerminalId }
 export interface CircuitDoc { parts: PlacedPart[]; wires: Wire[] }
@@ -11,6 +13,19 @@ export interface TrayItem { kind: PlaceableKind; params?: PartParams }
 export function partIdOf(t: string): string {
   return t.slice(0, t.lastIndexOf(':'))
 }
+
+/**
+ * A copy of the doc made of plain objects (parts, their params and wires hold only primitives), so it can be
+ * stored in IndexedDB even when `d` is a Vue proxy. Buttons are momentary: a snapshot never carries a press.
+ */
+export const snapshotDoc = (d: CircuitDoc): CircuitDoc => ({
+  parts: d.parts.map((p) => {
+    const params = { ...p.params }
+    if (p.kind === 'button' && params.closed) params.closed = false
+    return { ...p, params }
+  }),
+  wires: d.wires.map((w) => ({ ...w })),
+})
 
 /** The ids of the popped parts, sorted and comma-joined: changes only when a part pops or is repaired. */
 export const poppedKeyOf = (health: Record<string, PartHealth>): string =>
@@ -23,11 +38,12 @@ export function toNetlist(doc: CircuitDoc, health: Record<string, PartHealth> | 
   const parts: NetPart[] = []
   for (const p of doc.parts) {
     if (popped(p.id)) continue
-    parts.push({ id: p.id, kind: p.kind, a: `${p.id}:a`, b: `${p.id}:b`, params: { ...p.params } })
+    const nodes = Object.fromEntries(Object.keys(PART_DEFS[p.kind].pins).map((pin) => [pin, `${p.id}:${pin}`]))
+    parts.push({ id: p.id, kind: p.kind, nodes, params: { ...p.params } })
   }
   for (const w of doc.wires) {
     if (popped(partIdOf(w.from)) || popped(partIdOf(w.to))) continue
-    parts.push({ id: w.id, kind: 'wire', a: w.from, b: w.to, params: {} })
+    parts.push({ id: w.id, kind: 'wire', nodes: { a: w.from, b: w.to }, params: {} })
   }
   return { parts }
 }

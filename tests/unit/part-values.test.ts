@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest'
 import { nextValue, hasValue } from '../../lib/circuit/values'
 
 describe('part values', () => {
-  it('only batteries and resistors have a switchable value', () => {
+  it('only batteries, resistors and knobs have a switchable value', () => {
     expect(hasValue('battery')).toBe(true)
     expect(hasValue('resistor')).toBe(true)
-    for (const k of ['lamp', 'led', 'switch', 'button'] as const) expect(hasValue(k)).toBe(false)
+    expect(hasValue('knob')).toBe(true)
+    for (const k of ['lamp', 'led', 'switch', 'button', 'buzzer', 'motor'] as const) expect(hasValue(k)).toBe(false)
   })
   it('cycles the battery 1.5 -> 3 -> 9 -> 1.5', () => {
     expect(nextValue('battery', { voltage: 1.5 })).toEqual({ voltage: 3 })
@@ -19,6 +20,11 @@ describe('part values', () => {
     expect(nextValue('resistor', { ohms: 680 })).toEqual({ ohms: 1000 })
     expect(nextValue('resistor', { ohms: 4700 })).toEqual({ ohms: 330 })
     expect(nextValue('resistor', {})).toEqual({ ohms: 330 })
+  })
+  it('switches the knob 50 Ω <-> 1 kΩ', () => {
+    expect(nextValue('knob', { ohms: 50 })).toEqual({ ohms: 1000 })
+    expect(nextValue('knob', { ohms: 1000 })).toEqual({ ohms: 50 })
+    expect(nextValue('knob', {})).toEqual({ ohms: 50 })
   })
   it('returns null for other parts', () => {
     expect(nextValue('lamp', {})).toBeNull()

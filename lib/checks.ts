@@ -1,20 +1,22 @@
 // Goal checks for guided steps and challenges. Everything here is pure: the doc and the
-// health record are only read (toNetlist copies part params, so forcing controls edits a copy).
+// health record are only read (toNetlist copies part params, so forcing controls or knobs edits a copy).
 import { solve } from '../engine/solve'
-import { derive, LIT_MIN, type LightKind } from '../engine/derive'
+import { derive, LIT_MIN, type OutputKind } from '../engine/derive'
+import { SPIN_V } from '../engine/models'
 import type { PartHealth } from '../engine/health'
-import type { Netlist, NetPart, SolveResult } from '../engine/types'
+import type { Netlist, NetPart, PartParams, PartResult, SolveResult } from '../engine/types'
 import { toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
 import type { Check } from '../content/schema'
-
-type Solved = Extract<SolveResult, { ok: true }>
 
 const DEFAULT_MIN = LIT_MIN
 const DEFAULT_MAX = 1
 const REVERSE_V = -0.5 // volts across an LED (anode − cathode) that count as "connected backwards"
 const PROBE_OHMS = 1000 // stand-in for the LED when checking that it sits in a closed loop
 const PROBE_MIN_A = 1e-4 // 0.1 mA: a real loop with any World 1 source carries far more
+const KNOB_LOW = 0.05 // the two knob positions knobControls compares
+const KNOB_HIGH = 0.95
+const DEFAULT_SPREAD = 0.5
 
 /** Every check in the tree (depth-first, the root first): the check itself and everything inside its allOf. */
 export function walkChecks(c: Check | null | undefined): Check[] {
@@ -27,24 +29,26 @@ export function findChecks<T extends Check['type']>(c: Check | null | undefined,
   return walkChecks(c).filter((x): x is Extract<Check, { type: T }> => x.type === type)
 }
 
-function brightness(res: Solved, part: NetPart): number {
-  const r = res.parts[part.id]
-  return r ? derive(part, r).lit : 0
+/** A copy of a netlist or doc with `patch` laid over the params of every part of one of `kinds`. */
+export function withParams<T extends { parts: ReadonlyArray<{ kind: string; params: PartParams }> }>(x: T, kinds: readonly string[], patch: PartParams): T {
+  return { ...x, parts: x.parts.map((p) => (kinds.includes(p.kind) ? { ...p, params: { ...p.params, ...patch } } : p)) } as T
 }
 
 /** `known` when it is a solved result for exactly `net`, else a fresh solve. */
 const solved = (net: Netlist, known?: SolveResult | null): SolveResult => (known?.ok ? known : solve(net))
 
-/** Brightness of every unpopped light of `kind`, or null when the circuit doesn't solve. */
-function lights(net: Netlist, kind: LightKind, known?: SolveResult | null): number[] | null {
+/** `read` for every unpopped output of `kind`, in netlist order, or null when the circuit doesn't solve. */
+function eachOutput<T>(net: Netlist, kind: OutputKind, read: (part: NetPart, r: PartResult | undefined) => T, known?: SolveResult | null): T[] | null {
   const res = solved(net, known)
   if (!res.ok) return null
-  return net.parts.filter((p) => p.kind === kind).map((p) => brightness(res, p))
+  return net.parts.filter((p) => p.kind === kind).map((p) => read(p, res.parts[p.id]))
 }
 
-function withControls(net: Netlist, control: 'switch' | 'button', closed: boolean): Netlist {
-  return { parts: net.parts.map((p) => (p.kind === control ? { ...p, params: { ...p.params, closed } } : p)) }
-}
+/** The 0..1 level of an output (a light's brightness, a buzzer's loudness, a motor's speed). */
+const level = (part: NetPart, r: PartResult | undefined): number => (r ? derive(part, r).lit : 0)
+/** The volts V(+) − V(−) across a motor. */
+const volts = (_: NetPart, r: PartResult | undefined): number => r?.voltage ?? 0
+const launchReady = (part: NetPart, r: PartResult | undefined): boolean => r !== undefined && derive(part, r).launchReady
 
 /**
  * Reversed: an unpopped LED with V(anode) − V(cathode) < −0.5 V that sits in a closed loop
@@ -83,7 +87,7 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       return doc.parts.some((p) => p.kind === check.kind && health[p.id]?.popped === true)
 
     case 'lit': {
-      const lit = lights(toNetlist(doc, health), check.kind, result)
+      const lit = eachOutput(toNetlist(doc, health), check.kind, level, result)
       if (!lit) return false
       const min = check.min ?? DEFAULT_MIN
       const max = check.max ?? DEFAULT_MAX
@@ -96,10 +100,33 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       if (!controls.length) return false
       // The known result already answers for whichever state the controls are in right now.
       const now = (closed: boolean) => (controls.every((p) => (p.params.closed === true) === closed) ? result : undefined)
-      const closed = lights(withControls(net, check.control, true), check.kind, now(true))
+      const at = (closed: boolean) => eachOutput(withParams(net, [check.control], { closed }), check.kind, level, now(closed))
+      const closed = at(true)
       if (!closed || closed.filter((b) => b >= LIT_MIN).length < (check.count ?? 1)) return false
-      const open = lights(withControls(net, check.control, false), check.kind, now(false))
+      const open = at(false)
       return open !== null && open.every((b) => b === 0)
+    }
+
+    case 'knobControls': {
+      const net = toNetlist(doc, health)
+      if (!net.parts.some((p) => p.kind === 'knob')) return false
+      const at = (position: number) => eachOutput(withParams(net, ['knob'], { position }), check.kind, level)
+      const low = at(KNOB_LOW)
+      const high = low && at(KNOB_HIGH)
+      if (!low || !high) return false
+      const spread = check.spread ?? DEFAULT_SPREAD
+      const moved = low.filter((l, i) => Math.abs(l - high[i]!) >= spread && Math.max(l, high[i]!) >= LIT_MIN)
+      return moved.length >= (check.count ?? 1)
+    }
+
+    case 'launched':
+      return eachOutput(toNetlist(doc, health), 'motor', launchReady, result)?.includes(true) ?? false
+
+    case 'spins': {
+      const motors = eachOutput(toNetlist(doc, health), 'motor', volts, result)
+      if (!motors) return false
+      const turning = motors.filter((v) => (check.direction === 'forward' ? v > SPIN_V : v < -SPIN_V))
+      return turning.length >= (check.count ?? 1)
     }
 
     case 'reversed':

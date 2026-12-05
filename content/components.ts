@@ -77,4 +77,52 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
     },
     try: { es: 'Prueba: aprieta el botón sin soltarlo. ¿Qué hace el foco?', en: 'Try: press and hold the button. What does the lamp do?' },
   },
+  knob: {
+    name: { es: 'Perilla', en: 'Dimmer knob' },
+    what: { es: 'Una perilla es una resistencia que puedes cambiar al girarla.', en: 'A dimmer knob is a resistor you can change by turning it.' },
+    does: {
+      es: 'Al girarla, cambia la resistencia entre la pata central y las otras dos. Con más resistencia, pasa menos corriente.',
+      en: 'Turning it changes the resistance between the middle leg and the other two. More resistance lets less current through.',
+    },
+    try: {
+      es: 'Prueba: conecta la pata central y una de las otras dos a un LED con su resistencia. Luego gírala despacio. ¿Cuándo brilla más?',
+      en: 'Try: wire the middle leg and one of the other two to an LED and its resistor. Then turn it slowly. When is it brightest?',
+    },
+    unitsNote: {
+      es: 'Se mide en ohmios (Ω). La perilla de 1 kΩ va bien con los LED. La de 50 Ω va bien con los motores.',
+      en: 'It is measured in ohms (Ω). The 1 kΩ knob suits LEDs. The 50 Ω knob suits motors.',
+    },
+  },
+  buzzer: {
+    name: { es: 'Zumbador', en: 'Buzzer' },
+    what: { es: 'Un zumbador es una pieza que hace ruido cuando la corriente pasa por ella.', en: 'A buzzer is a part that makes a sound when current flows through it.' },
+    does: {
+      es: 'Con una pila más fuerte, el sonido sube de volumen y se hace más agudo. Si el camino se corta, se calla.',
+      en: 'A stronger battery makes it sound louder and higher. If the path is broken, it goes quiet.',
+    },
+    try: {
+      es: 'Prueba: conecta el zumbador con un botón y toca un ritmo. ¡Es tu propio timbre!',
+      en: 'Try: wire the buzzer to a button and tap out a rhythm. It’s your very own doorbell!',
+    },
+    unitsNote: {
+      es: 'Su resistencia es de 300 ohmios (Ω). No tiene lado + ni −: suena igual en los dos sentidos.',
+      en: 'Its resistance is 300 ohms (Ω). It has no + or − side: it sounds the same either way round.',
+    },
+  },
+  motor: {
+    name: { es: 'Motor', en: 'Motor' },
+    what: { es: 'Un motor usa la corriente para girar. Este hace dar vueltas a una hélice.', en: 'A motor uses current to spin. This one turns a propeller round and round.' },
+    does: {
+      es: 'El punto rojo marca su lado +. Si intercambias sus dos cables, gira al revés. Con más corriente, va más rápido.',
+      en: 'The red dot marks its + side. Swap its two wires and it spins backwards. More current makes it go faster.',
+    },
+    try: {
+      es: 'Prueba: conecta el punto rojo al + de la pila y la otra punta al −. Luego intercambia los cables. ¿Hacia dónde gira ahora?',
+      en: 'Try: connect the red dot to the battery’s + and the other end to the −. Then swap the wires. Which way does it spin?',
+    },
+    unitsNote: {
+      es: 'Su resistencia es de solo 10 ohmios (Ω), así que pide mucha corriente. Aguanta hasta 12 voltios (V).',
+      en: 'Its resistance is only 10 ohms (Ω), so it draws lots of current. It can take up to 12 volts (V).',
+    },
+  },
 }

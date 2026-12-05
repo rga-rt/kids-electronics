@@ -2,10 +2,10 @@ import { describe, it, expect } from 'vitest'
 import { solve } from '../../engine/solve'
 import type { NetPart, SolveResult } from '../../engine/types'
 
-const bat = (id: string, a: string, b: string, voltage: 1.5 | 3 | 9 = 3): NetPart => ({ id, kind: 'battery', a, b, params: { voltage } })
-const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', a, b, params: {} })
-const lamp = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', a, b, params: {} })
-const sw = (id: string, a: string, b: string, closed: boolean): NetPart => ({ id, kind: 'switch', a, b, params: { closed } })
+const bat = (id: string, a: string, b: string, voltage: 1.5 | 3 | 9 = 3): NetPart => ({ id, kind: 'battery', nodes: { a, b }, params: { voltage } })
+const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', nodes: { a, b }, params: {} })
+const lamp = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', nodes: { a, b }, params: {} })
+const sw = (id: string, a: string, b: string, closed: boolean): NetPart => ({ id, kind: 'switch', nodes: { a, b }, params: { closed } })
 
 function ok(r: SolveResult) {
   if (!r.ok) throw new Error('solve failed: ' + r.reason)
@@ -40,7 +40,7 @@ describe('linear solve', () => {
   })
 
   it('button conducts only when pressed', () => {
-    const btn = (closed?: boolean): NetPart => ({ id: 'K', kind: 'button', a: 'p', b: 'x', params: closed === undefined ? {} : { closed } })
+    const btn = (closed?: boolean): NetPart => ({ id: 'K', kind: 'button', nodes: { a: 'p', b: 'x' }, params: closed === undefined ? {} : { closed } })
     const on = ok(solve({ parts: [bat('B', 'p', 'n'), btn(true), lamp('L', 'x', 'n')] }))
     const off = ok(solve({ parts: [bat('B', 'p', 'n'), btn(), lamp('L', 'x', 'n')] }))
     expect(on.L.current).toBeCloseTo(0.2726, 3)
@@ -63,7 +63,7 @@ describe('linear solve', () => {
   })
 
   it('invalid resistor is treated as open', () => {
-    const r = (ohms?: number): NetPart => ({ id: 'R', kind: 'resistor', a: 'p', b: 'n', params: { ohms } })
+    const r = (ohms?: number): NetPart => ({ id: 'R', kind: 'resistor', nodes: { a: 'p', b: 'n' }, params: { ohms } })
     for (const o of [undefined, 0, -5]) {
       const p = ok(solve({ parts: [bat('B', 'p', 'n'), r(o)] }))
       expect(p.R.current).toBe(0)
@@ -81,10 +81,10 @@ describe('linear solve', () => {
   it('solves 50 parts under 4 ms', () => {
     const parts: NetPart[] = [bat('B', 'n0', 'g', 9)]
     for (let i = 0; i < 24; i++) {
-      parts.push({ id: `s${i}`, kind: 'resistor', a: `n${i}`, b: `n${i + 1}`, params: { ohms: 100 } })
-      parts.push({ id: `h${i}`, kind: 'resistor', a: `n${i + 1}`, b: 'g', params: { ohms: 220 } })
+      parts.push({ id: `s${i}`, kind: 'resistor', nodes: { a: `n${i}`, b: `n${i + 1}` }, params: { ohms: 100 } })
+      parts.push({ id: `h${i}`, kind: 'resistor', nodes: { a: `n${i + 1}`, b: 'g' }, params: { ohms: 220 } })
     }
-    parts.push({ id: 'last', kind: 'resistor', a: 'n24', b: 'g', params: { ohms: 330 } })
+    parts.push({ id: 'last', kind: 'resistor', nodes: { a: 'n24', b: 'g' }, params: { ohms: 330 } })
     expect(parts).toHaveLength(50)
     for (let i = 0; i < 10; i++) solve({ parts })
     const times: number[] = []

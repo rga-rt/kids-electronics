@@ -16,6 +16,19 @@ describe('safe update points', () => {
     }
   })
 
+  it('the Taller libre is never safe: a reload mid-build would drop the last edit', () => {
+    for (const v of ['visible', 'hidden'] as const) {
+      expect(isSafePoint('/taller', v)).toBe(false)
+      expect(isSafePoint('/taller/', v)).toBe(false)
+    }
+  })
+
+  it('protected routes are matched whatever their case', () => {
+    for (const v of ['visible', 'hidden'] as const) {
+      for (const p of ['/Taller', '/TALLER/', '/Proyecto/w1-p1', '/PROYECTO', '/Bienvenida']) expect(isSafePoint(p, v), p).toBe(false)
+    }
+  })
+
   it('any other page is safe once hidden', () => {
     expect(isSafePoint('/otra', 'visible')).toBe(false)
     expect(isSafePoint('/otra', 'hidden')).toBe(true)
@@ -24,11 +37,12 @@ describe('safe update points', () => {
 
 describe('createSafeUpdate', () => {
   function setup(path: string, visibility: DocumentVisibilityState = 'visible') {
-    const state = { path, visibility }
+    const state = { path, visibility, idle: false }
     const needRefresh = ref(false)
     const apply = vi.fn()
-    const u = createSafeUpdate({ needRefresh, apply, path: () => state.path, visibility: () => state.visibility })
-    return { state, needRefresh, apply, u }
+    const reload = vi.fn()
+    const u = createSafeUpdate({ needRefresh, apply, reload, path: () => state.path, visibility: () => state.visibility, idle: () => state.idle })
+    return { state, needRefresh, apply, reload, u }
   }
 
   it('does nothing without a waiting update', () => {
@@ -67,5 +81,63 @@ describe('createSafeUpdate', () => {
     state.path = '/'
     u.check()
     expect(apply).toHaveBeenCalledTimes(1)
+  })
+
+  // Another tab applied the update: the new version took control of this page too (vite-pwa's onNeedReload).
+  it('reloads at once when the new version takes control on the map', () => {
+    const { reload, u } = setup('/mapa')
+    u.needReload()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('never reloads mid-project because another tab applied the update: it waits for the map', () => {
+    const { state, reload, u } = setup('/proyecto/w2-p3')
+    u.needReload()
+    state.visibility = 'hidden'
+    u.check()
+    state.visibility = 'visible'
+    state.path = '/proyecto/w2-p4'
+    u.check()
+    expect(reload).not.toHaveBeenCalled()
+    state.path = '/mapa'
+    expect(u.check()).toBe(true)
+    expect(reload).toHaveBeenCalledTimes(1)
+    u.check()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('waits through onboarding and the Taller libre too', () => {
+    for (const path of ['/bienvenida', '/taller']) {
+      const { state, reload, u } = setup(path)
+      u.needReload()
+      state.visibility = 'hidden'
+      u.check()
+      expect(reload, path).not.toHaveBeenCalled()
+      state.visibility = 'visible'
+      state.path = '/'
+      u.check()
+      expect(reload, path).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('reloads instead of applying again when the update is already in control', async () => {
+    const { state, needRefresh, apply, reload, u } = setup('/proyecto/w1-p1')
+    needRefresh.value = true
+    await nextTick()
+    u.needReload()
+    state.path = '/mapa'
+    u.check()
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('treats a page still waiting behind the blocked-storage message as safe: there is nothing to lose', async () => {
+    const { state, needRefresh, apply, reload, u } = setup('/proyecto/w1-p1')
+    state.idle = true
+    needRefresh.value = true
+    await nextTick()
+    expect(apply).toHaveBeenCalledTimes(1)
+    u.needReload()
+    expect(reload).toHaveBeenCalledTimes(1)
   })
 })

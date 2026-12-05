@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StarRow from '~/components/celebrate/StarRow.vue'
+import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import { vTap } from '~/lib/tap'
 
 // Challenge met: a small banner docked above the tray. It never blocks the workbench: the kid keeps
@@ -11,7 +12,7 @@ import { vTap } from '~/lib/tap'
 // Layout follows the dock's width (container queries): one row on a wide canvas; on a narrow one the
 // title and the small round buttons share the first row and the two big buttons the second.
 const props = defineProps<{ name: string; stars: number; hasNext: boolean; muted: boolean; reduced: boolean; busy: boolean }>()
-const emit = defineEmits<{ next: []; map: []; again: [] }>()
+const emit = defineEmits<{ next: []; map: []; again: []; workshop: [] }>()
 const { t } = useI18n()
 
 const collapsed = ref(false)
@@ -33,6 +34,7 @@ const btn = 'min-h-12 shrink-0 rounded-2xl px-4 text-base font-extrabold leading
 // The next and map buttons look the same expanded and collapsed.
 const nextBtn = `${btn} bg-lime text-night shadow-[0_4px_0_var(--lime-deep)]`
 const mapBtn = `${btn} border-2 border-cyan bg-night text-cyan`
+const workshopBtn = `${btn} flex items-center gap-1.5 bg-cyan text-night shadow-[0_4px_0_var(--edge)]`
 const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white'
 </script>
 
@@ -55,12 +57,16 @@ const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist t
           <StarRow :stars="stars" :muted="muted" :reduced="reduced" small />
           <h3 id="done-title" ref="heading" tabindex="-1" class="text-center text-xl font-extrabold leading-tight text-lime outline-none">{{ t('play.doneTitle', { name }) }}</h3>
         </div>
-        <div class="order-3 flex basis-full items-center justify-center gap-2 @min-[40rem]:order-2 @min-[40rem]:basis-auto">
+        <div class="order-3 flex basis-full flex-wrap items-center justify-center gap-2 @min-[40rem]:order-2 @min-[40rem]:basis-auto">
           <button v-if="hasNext" type="button" data-action="next" :class="nextBtn" v-tap="() => emit('next')">
             {{ t('play.next') }}
           </button>
           <button type="button" data-action="map" :class="mapBtn" v-tap="() => emit('map')">
             {{ t('play.map') }}
+          </button>
+          <button type="button" data-action="workshop" :class="workshopBtn" v-tap="() => emit('workshop')">
+            <WrenchIcon class="size-5 shrink-0" />
+            {{ t('play.workshop') }}
           </button>
         </div>
         <div class="order-2 flex items-center gap-1 @min-[40rem]:order-3">

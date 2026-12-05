@@ -3,6 +3,16 @@ import type { BatteryVoltage, LedColor, NetPart } from './types'
 export const BATTERY_R_INT: Record<BatteryVoltage, number> = { 1.5: 0.5, 3: 1, 9: 2 } // ohms
 export const WIRE_R = 1e-3 // wires and closed switches/buttons
 export const LAMP_R = 10 // ohms
+export const BUZZER_R = 300 // ohms
+export const BUZZER_ON_V = 1 // volts, either way round, below which the buzzer is silent
+export const BUZZER_SPAN_V = 8 // volts above BUZZER_ON_V that take it to full level
+export const MOTOR_R = 10 // ohms
+export const MOTOR_FULL_V = 6 // volts, either way round, for full speed
+export const MOTOR_MAX_V = 12 // volts above which the motor is overloaded
+export const LAUNCH_V = 7 // volts from which the motor launches its propeller
+export const SPIN_V = 1 // volts, with a sign, beyond which a motor counts as spinning that way
+export const KNOB_OHMS = [50, 1000] as const // the total resistances a knob comes in, lowest first
+export const POT_MIN_R = 1 // ohms: a knob section never drops below this, even with the slider at an end
 export const LAMP_NOMINAL_W = 0.9 // the lamp's rated power: full brightness
 export const LED_NOMINAL_A = 0.02 // the LED's rated current: full brightness, and where Vf is specified
 export const GMIN = 1e-12 // siemens from every node to its island reference
@@ -14,23 +24,10 @@ export function batteryNorton(p: NetPart): { v: number; r: number } | null {
   return { v, r: BATTERY_R_INT[v] }
 }
 
-/** Linear conductance of a part in siemens; 0 means it contributes nothing. Batteries are handled separately. */
-export function linearConductance(p: NetPart): number {
-  switch (p.kind) {
-    case 'resistor': {
-      const o = p.params.ohms
-      return typeof o === 'number' && Number.isFinite(o) && o > 0 ? 1 / o : 0
-    }
-    case 'lamp':
-      return 1 / LAMP_R
-    case 'wire':
-      return 1 / WIRE_R
-    case 'switch':
-    case 'button':
-      return p.params.closed === true ? 1 / WIRE_R : 0
-    default:
-      return 0
-  }
+/** A part's `ohms` param, or null when it is missing or not a positive number. */
+export function validOhms(p: NetPart): number | null {
+  const o = p.params.ohms
+  return typeof o === 'number' && Number.isFinite(o) && o > 0 ? o : null
 }
 
 export const LED_N_VT = 2 * 0.025852 // emission coefficient x thermal voltage

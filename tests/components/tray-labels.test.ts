@@ -21,6 +21,26 @@ describe('tray value labels', () => {
     expect(w.findAll('[data-tray-item]')[4]!.attributes('aria-label')).toBe('Resistencia, 1 kΩ')
   })
 
+  it('shows the knob with its name, value and passive-part border', async () => {
+    const w = await mountSuspended(Tray, { props: { items: [{ kind: 'knob', params: { ohms: 1000 } }] } })
+    const item = w.find('[data-tray-item="knob"]')
+    expect(item.attributes('aria-label')).toBe('Perilla, 1 kΩ')
+    expect(item.find('[data-value]').text()).toBe('1 kΩ')
+    expect(item.classes()).toContain('border-yellow')
+    expect(item.find('svg').element.children.length).toBeGreaterThan(0)
+  })
+
+  it('shows the buzzer and the motor with their names and the mockup legend colours', async () => {
+    const w = await mountSuspended(Tray, { props: { items: [{ kind: 'buzzer' }, { kind: 'motor' }] } })
+    for (const [kind, name, border] of [['buzzer', 'Zumbador', 'border-lime'], ['motor', 'Motor', 'border-yellow']] as const) {
+      const item = w.find(`[data-tray-item="${kind}"]`)
+      expect(item.attributes('aria-label')).toBe(name)
+      expect(item.classes()).toContain(border)
+      expect(item.find('[data-value]').exists()).toBe(false)
+      expect(item.find('svg').element.children.length).toBeGreaterThan(0)
+    }
+  })
+
   it('names each LED colour, and paints the LED art in it', async () => {
     const w = await mountSuspended(Tray, {
       props: { items: (['red', 'yellow', 'green', 'blue'] as const).map((color) => ({ kind: 'led' as const, params: { color } })) },

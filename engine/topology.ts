@@ -6,9 +6,11 @@ export interface Topology {
   refs: Set<string>
 }
 
-// Groups nodes into islands (connected components over every part's a/b edge,
-// open switches included) and picks the lexicographically smallest node of each
-// island as its reference. Every other node gets a matrix row 0..size-1, assigned
+// Groups nodes into islands (connected components, every part joining all of its pin
+// nodes, open switches included) and picks each island's reference: the smallest battery
+// pin in it, or its smallest node when it has no battery. A battery pin is always driven, so a
+// floating pin (say an LED wired by one leg only) never becomes the
+// reference, whatever the part ids are. Every other node gets a matrix row 0..size-1, assigned
 // in sorted node-id order so the result does not depend on part order.
 export function buildTopology(net: Netlist): Topology {
   const parent = new Map<string, string>()
@@ -27,18 +29,31 @@ export function buildTopology(net: Netlist): Topology {
   }
 
   for (const p of net.parts) {
-    for (const n of [p.a, p.b]) if (!parent.has(n)) parent.set(n, n)
-    const ra = find(p.a)
-    const rb = find(p.b)
-    if (ra !== rb) parent.set(ra, rb)
+    let first: string | undefined
+    for (const n of Object.values(p.nodes)) {
+      if (!parent.has(n)) parent.set(n, n)
+      if (first === undefined) {
+        first = n
+        continue
+      }
+      const ra = find(first)
+      const rb = find(n)
+      if (ra !== rb) parent.set(ra, rb)
+    }
   }
 
-  // Smallest node id per island root.
+  const batteryPins = new Set(net.parts.filter((p) => p.kind === 'battery').flatMap((p) => Object.values(p.nodes)))
+  // Reference per island root: the smallest battery pin, else the smallest node.
+  const before = (n: string, cur: string): boolean => {
+    const nb = batteryPins.has(n)
+    const cb = batteryPins.has(cur)
+    return nb !== cb ? nb : n < cur
+  }
   const minByRoot = new Map<string, string>()
   for (const n of parent.keys()) {
     const r = find(n)
     const cur = minByRoot.get(r)
-    if (cur === undefined || n < cur) minByRoot.set(r, n)
+    if (cur === undefined || before(n, cur)) minByRoot.set(r, n)
   }
   const refs = new Set(minByRoot.values())
 

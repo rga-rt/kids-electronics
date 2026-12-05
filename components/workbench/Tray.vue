@@ -5,7 +5,8 @@ import type { TrayItem } from '~/lib/circuit/doc'
 import { useMotion } from '~/composables/useMotion'
 import { valueLabel } from '~/lib/circuit/values'
 import { TAP_THRESHOLD } from '~/composables/usePointerDrag'
-import { pointInEl } from '~/lib/dom'
+import { capturePointer, pointInEl } from '~/lib/dom'
+import { vTap } from '~/lib/tap'
 import { artExtras, partArt } from './partArt'
 
 const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
@@ -27,7 +28,7 @@ const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick:
 // Part art is drawn around (0, 0); this box fits every kind.
 const ART_VIEWBOX = '-60 -66 120 132'
 // Static class names so Tailwind can see them.
-const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow' }
+const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow', buzzer: 'border-lime', motor: 'border-yellow' }
 
 const root = ref<HTMLElement | null>(null)
 const ghost = ref<{ item: TrayItem; x: number; y: number } | null>(null)
@@ -36,7 +37,7 @@ let suppressClick = false
 
 function onDown(e: PointerEvent, item: TrayItem) {
   drag = { item, sx: e.clientX, sy: e.clientY, moved: false }
-  try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId) } catch { /* synthetic pointer */ }
+  capturePointer(e)
 }
 function onMove(e: PointerEvent) {
   if (!drag) return
@@ -52,7 +53,9 @@ function end(e: PointerEvent, cancelled: boolean) {
   setTimeout(() => { suppressClick = false }, 0)
   if (!cancelled && !pointInEl(root.value, e.clientX, e.clientY)) emit('drop', d.item, e.clientX, e.clientY)
 }
-function onClick(item: TrayItem) {
+// Tap-to-place, through v-tap: Chrome sometimes never sends the click (lib/tap.ts). The @pointerup handler runs
+// before v-tap's own, so a drag has already set suppressClick by the time a small one reaches here.
+function pick(item: TrayItem) {
   if (!suppressClick) emit('pick', item)
 }
 </script>
@@ -74,7 +77,7 @@ function onClick(item: TrayItem) {
       @pointermove="onMove"
       @pointerup="end($event, false)"
       @pointercancel="end($event, true)"
-      @click="onClick(item)"
+      v-tap="() => pick(item)"
     >
       <svg :viewBox="ART_VIEWBOX" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
         <component :is="partArt[item.kind]" :lit="0" :closed="false" v-bind="artExtras(item.kind, item.params)" />

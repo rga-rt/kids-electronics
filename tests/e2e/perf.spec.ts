@@ -1,9 +1,11 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import { onboard } from './helpers'
 
 // 4x CPU throttle on a fast dev machine approximates the reference device (Galaxy Tab A7 Lite class): 16 ms x 4 = 64 ms.
 // Shared CI runners are already several times slower than a dev machine, so 4x on top would overshoot the reference
 // device; there the test runs unthrottled against the same 64 ms budget as a regression gate. The engine's own CI proxy
-// (< 4 ms per solve) lives in tests/engine/solve-linear.test.ts.
+// (< 4 ms per solve) lives in tests/engine/solve-linear.test.ts. The CDP throttle slows the page's main thread only, not
+// the engine's Web Worker, so these gates time the main-thread work around a solve; the real tablet check still matters.
 const THROTTLE = process.env.CI ? 1 : 4
 
 test(`toggling a switch in a 50-part circuit relights the lamp in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
@@ -11,6 +13,10 @@ test(`toggling a switch in a 50-part circuit relights the lamp in under 64 ms at
   await page.goto('/dev/workbench?fixture=perf50')
   await expect(page.locator('[data-part-id]')).toHaveCount(50)
   await expect.poll(async () => Number(await page.locator('[data-part-id="lamp"]').getAttribute('data-lit'))).toBeGreaterThan(0.5)
+  // The fixture must be able to sit still: a part that overloads would pop on a slow start (after 600 ms) and
+  // leave the toggles with nothing to relight.
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-part-id][data-state="ok"]')).toHaveCount(50)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
 
   const times = await page.evaluate(async () => {
@@ -40,4 +46,108 @@ test(`toggling a switch in a 50-part circuit relights the lamp in under 64 ms at
   const median = (sorted[9]! + sorted[10]!) / 2
   console.log(`PERF toggle->lit median ${median.toFixed(1)} ms (min ${sorted[0]!.toFixed(1)}, max ${sorted[19]!.toFixed(1)}) at ${THROTTLE}x CPU`)
   expect(median).toBeLessThan(64)
+})
+
+const KNOB_FIXTURE = '/dev/workbench?fixture=perf50knobs'
+
+/** The fixture is what the budget is quoted for: 50 parts, 4 knobs, 2 motors and 2 buzzers, all of them working. */
+async function expectKnobFixture(page: Page) {
+  await expect(page.locator('[data-part-id]')).toHaveCount(50)
+  for (const [kind, n] of [['knob', 4], ['motor', 2], ['buzzer', 2]] as const) await expect(page.locator(`[data-part-id][data-kind="${kind}"]`)).toHaveCount(n)
+  for (const id of ['m0', 'm1', 'bz0', 'bz1', 'l0', 'l19']) await expect.poll(async () => Number(await page.locator(`[data-part-id="${id}"]`).getAttribute('data-lit')), { message: id }).toBeGreaterThan(0)
+}
+
+/**
+ * Turns knob k0 20 times on its dial, between 0.3 and 0.7, and times each turn from the finger going down to
+ * the motor behind it showing its new speed (gesture, store, autosave watcher if any, worker solve, render).
+ * Fails unless every turn landed where it was aimed and nothing popped.
+ */
+async function measureKnobTurns(page: Page, label: string) {
+  // A real tap on an empty corner first: audio may only start after a gesture, and the buzzers' tones are part of the cost.
+  const bench = (await page.locator('[data-workbench]').boundingBox())!
+  await page.mouse.click(bench.x + 4, bench.y + 4)
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
+
+  const turns = await page.evaluate(async () => {
+    const motor = document.querySelector('[data-part-id="m0"]')!
+    const knob = document.querySelector('[data-part-id="k0"]')!
+    const cap = knob.querySelector('[data-knob-cap]')!
+    const out: { ms: number; aimed: number; got: number }[] = []
+    for (let i = 0; i < 20; i++) {
+      const aimed = i % 2 === 0 ? 0.3 : 0.7
+      const r = cap.getBoundingClientRect()
+      const opts = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 }
+      // The dial runs from -135 degrees (position 0) to +135 (position 1), clockwise from straight up.
+      const on = (position: number) => {
+        const a = ((2 * position - 1) * 135 * Math.PI) / 180
+        return { ...opts, clientX: r.x + r.width / 2 + 0.4 * r.width * Math.sin(a), clientY: r.y + r.height / 2 - 0.4 * r.width * Math.cos(a) }
+      }
+      const from = Number(knob.getAttribute('data-position'))
+      const before = motor.getAttribute('data-lit')
+      const changed = new Promise<number>((resolve, reject) => {
+        const mo = new MutationObserver(() => {
+          if (motor.getAttribute('data-lit') !== before) { mo.disconnect(); resolve(performance.now()) }
+        })
+        mo.observe(motor, { attributes: true, attributeFilter: ['data-lit'] })
+        setTimeout(() => reject(new Error(`turn ${i}: the motor never changed from ${before}`)), 5000)
+      })
+      const t0 = performance.now()
+      cap.dispatchEvent(new PointerEvent('pointerdown', { ...on(from), buttons: 1 }))
+      cap.dispatchEvent(new PointerEvent('pointermove', { ...on(aimed), buttons: 1 }))
+      cap.dispatchEvent(new PointerEvent('pointerup', on(aimed)))
+      const ms = (await changed) - t0
+      out.push({ ms, aimed, got: Number(knob.getAttribute('data-position')) })
+      await new Promise((r2) => setTimeout(r2, 100))
+    }
+    return out
+  })
+  for (const t of turns) expect(Math.abs(t.got - t.aimed)).toBeLessThan(0.05)
+  await expect(page.locator('[data-part-id][data-state="popped"]')).toHaveCount(0)
+  const sorted = turns.map((t) => t.ms).sort((a, b) => a - b)
+  const median = (sorted[9]! + sorted[10]!) / 2
+  console.log(`PERF ${label} median ${median.toFixed(1)} ms (min ${sorted[0]!.toFixed(1)}, max ${sorted[19]!.toFixed(1)}) at ${THROTTLE}x CPU`)
+  expect(median).toBeLessThan(64)
+}
+
+test(`turning a knob in a 50-part circuit (4 knobs, 2 motors, 2 buzzers) updates in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+  await page.goto(KNOB_FIXTURE)
+  await expectKnobFixture(page)
+  await measureKnobTurns(page, 'knob->motor')
+})
+
+// The Taller libre adds the autosave: every change of the bench copies the whole circuit (stores/sandbox.ts).
+test.describe('in the Taller libre', () => {
+  test.use({ hasTouch: true, locale: 'es-MX' })
+
+  test(`turning a knob in a saved 50-part circuit updates in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+    // The same fixture, read off the dev bench, saved over a new circuit of a fresh profile.
+    await page.goto(KNOB_FIXTURE)
+    await expect(page.locator('[data-part-id]')).toHaveCount(50)
+    const doc = await page.evaluate(() => {
+      const app = (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $pinia: { state: { value: { workbench: { doc: unknown } } } } } } } }).__vue_app__
+      return JSON.stringify(app.config.globalProperties.$pinia.state.value.workbench.doc)
+    })
+    await onboard(page)
+    await page.locator('[data-action="sandbox"]').tap()
+    await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
+    await page.locator('[data-taller] [data-action="back"]').tap()
+    await expect(page).toHaveURL(/\/mapa$/)
+    await page.evaluate((json) => new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('chispa')
+      open.onerror = () => reject(open.error)
+      open.onsuccess = () => {
+        const tx = open.result.transaction('circuits', 'readwrite')
+        const store = tx.objectStore('circuits')
+        const all = store.getAll()
+        all.onsuccess = () => { store.put({ ...all.result[0], doc: JSON.parse(json) }) }
+        tx.oncomplete = () => { open.result.close(); resolve() }
+        tx.onerror = () => reject(tx.error)
+      }
+    }), doc)
+    await page.goto('/taller')
+    await expectKnobFixture(page)
+    await measureKnobTurns(page, 'Taller libre knob->motor')
+    await expect(page.locator('[data-saved]')).toBeVisible() // the autosave was running all along
+  })
 })

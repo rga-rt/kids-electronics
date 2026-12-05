@@ -4,24 +4,13 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import Workbench from '~/components/workbench/Workbench.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
-import { solve } from '~/engine/solve'
 import type { CircuitDoc } from '~/lib/circuit/doc'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
 const sound = vi.hoisted(() => ({ calls: [] as Array<[string, boolean]> }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
 vi.mock('~/lib/sound', () => ({ playSound: (n: string, m: boolean) => { sound.calls.push([n, m]) } }))
-vi.mock('~/composables/useSimulation', async () => {
-  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
-  return {
-    useSimulation: () => {
-      const sim = createSimulation((m) => {
-        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
-      })
-      return sim
-    },
-  }
-})
+vi.mock('~/composables/useSimulation', () => import('./fixtures/sync-simulation'))
 
 const noResistor: CircuitDoc = {
   parts: [

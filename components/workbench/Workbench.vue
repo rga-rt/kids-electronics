@@ -4,17 +4,22 @@ import { useI18n } from 'vue-i18n'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
-import { derive, UNLIT } from '~/engine/derive'
-import { terminalOf } from '~/lib/circuit/geometry'
+import { derive, UNLIT, type PartVisual } from '~/engine/derive'
+import { pinOf, terminalOf, terminalsOf } from '~/lib/circuit/geometry'
+import { PART_DEFS } from '~/lib/circuit/parts'
+import { knobStep } from '~/lib/circuit/knob'
+import { knobPosition } from '~/engine/parts/potentiometer'
 import { playSound } from '~/lib/sound'
 import { pointInEl } from '~/lib/dom'
 import { useHealthTicker } from '~/composables/useHealthTicker'
-import type { TrayItem, PlacedPart } from '~/lib/circuit/doc'
+import type { TrayItem, PlacedPart, TerminalId, Wire } from '~/lib/circuit/doc'
 import type { Netlist, SolveResult } from '~/engine/types'
 import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
 import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
 import { useTimers } from '~/composables/useTimers'
+import { useBuzzerSound } from '~/composables/useBuzzerSound'
+import { useLaunchClock } from '~/composables/useLaunch'
 import PartView from './PartView.vue'
 import WireView from './WireView.vue'
 import TerminalView from './TerminalView.vue'
@@ -58,6 +63,15 @@ const stopActions = store.$onAction(({ name, args, after }) => {
       })
     })
   } else if (name === 'toggleSwitch') playSound('click', props.muted)
+  else if (name === 'setPosition') {
+    // A soft click each time a knob crosses a step.
+    const step = () => {
+      const p = store.partsById.get(args[0] as string)
+      return p && knobStep(knobPosition(p))
+    }
+    const before = step()
+    after(() => { if (step() !== before) playSound('tick', props.muted) })
+  }
 })
 const drag = usePointerDrag({
   store,
@@ -150,18 +164,36 @@ watch(sim.confused, (c) => {
   later(5000, () => { confusedToast.value = false })
 })
 
-const netPartsById = computed(() => new Map(store.netlist.parts.map((q) => [q.id, q])))
-function visual(p: PlacedPart) {
-  const net = netPartsById.value.get(p.id)
+// What each part still in the circuit (popped ones are not) is doing, according to the latest result.
+const derived = computed(() => {
+  const out = new Map<string, PartVisual>()
   const r = sim.result.value
-  const res = r && r.ok ? r.parts[p.id] : undefined
-  const v = net && res ? derive(net, res) : UNLIT
+  if (!r?.ok) return out
+  for (const q of store.netlist.parts) {
+    const res = r.parts[q.id]
+    if (res) out.set(q.id, derive(q, res))
+  }
+  return out
+})
+function visual(p: PlacedPart) {
+  const v = derived.value.get(p.id) ?? UNLIT
   const state = store.health[p.id]?.popped ? 'popped' : v.hot ? 'hot' : v.overloaded ? 'overloaded' : 'ok'
-  return { lit: v.lit, state } as const
+  return { lit: v.lit, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
 }
 
-function wireGeom(wire: { from: string; to: string }) {
-  const end = (tid: string) => {
+// Buzzers sound by their level; one that is popped or removed drops out of the levels and goes quiet.
+const buzzerLevels = computed(() => Object.fromEntries(
+  store.netlist.parts.filter((q) => q.kind === 'buzzer').map((q) => [q.id, derived.value.get(q.id)?.lit ?? 0]),
+))
+useBuzzerSound(() => buzzerLevels.value, () => props.muted)
+// Motors with enough volts for long enough throw their propeller.
+const launch = useLaunchClock(() => [...derived.value].filter(([, v]) => v.launchReady).map(([id]) => id))
+/** Propeller off the shaft: in the air, or, with reduced motion, tagged as launched while the power lasts. */
+const flying = (p: PlacedPart) =>
+  !store.health[p.id]?.popped && (launch.flying.value.has(p.id) || (reduced.value && launch.launched.value.has(p.id)))
+
+function wireGeom(wire: Wire) {
+  const end = (tid: TerminalId) => {
     const t = terminalOf(store.partsById, tid)
     if (!t) return null
     const { part: p, pos } = t
@@ -172,7 +204,7 @@ function wireGeom(wire: { from: string; to: string }) {
   const a = end(wire.from), b = end(wire.to)
   return a && b ? { from: a.pos, to: b.pos, fromDir: a.dir, toDir: b.dir } : null
 }
-// Each wire's geometry, computed once per change (wires whose part is gone are skipped).
+// Each wire's geometry, computed once per change (wires whose part or pin is gone are skipped).
 const wires = computed(() => store.doc.wires.flatMap((w) => {
   const geom = wireGeom(w)
   return geom ? [{ id: w.id, geom }] : []
@@ -180,9 +212,9 @@ const wires = computed(() => store.doc.wires.flatMap((w) => {
 
 // Terminal labels for screen readers ("plus of the battery"), built here once instead of per terminal.
 const { t: tr } = useI18n()
-function terminalLabel(p: PlacedPart, side: 'a' | 'b') {
-  const polar = p.kind === 'battery' || p.kind === 'led'
-  const pole = tr(polar ? (side === 'a' ? 'terminal.plus' : 'terminal.minus') : `terminal.${side}`)
+function terminalLabel(p: PlacedPart, tid: TerminalId) {
+  const pin = pinOf(tid)
+  const pole = tr(`terminal.${PART_DEFS[p.kind].poles?.[pin] ?? pin}`)
   return tr('terminal.label', { pole, part: tr(`parts.${p.kind}`) })
 }
 
@@ -222,6 +254,11 @@ function wireCurrent(id: string) {
           <feGaussianBlur stdDeviation="2.5" result="b" />
           <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
+        <!-- The knob's lit arc: nearly flat near the start of its travel, so a fixed region around the dial. -->
+        <filter id="neon-arc" filterUnits="userSpaceOnUse" x="-48" y="-48" width="96" height="96">
+          <feGaussianBlur stdDeviation="2.5" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
         <pattern id="bench-dots" width="22" height="22" patternUnits="userSpaceOnUse">
           <circle cx="2" cy="2" r="2" fill="#2C2B78" />
         </pattern>
@@ -242,6 +279,8 @@ function wireCurrent(id: string) {
           :selected="store.selectedId === p.id"
           :reduced="reduced"
           :flash="racing"
+          :cap-r="view.capR.value"
+          :flying="flying(p)"
         />
         <path
           v-if="drag.draft.value"
@@ -253,14 +292,14 @@ function wireCurrent(id: string) {
         <!-- Terminals sit in their own layer after the parts so Tab visits parts first, then terminals. -->
         <template v-for="p in store.doc.parts" :key="p.id">
           <TerminalView
-            v-for="t in (['a', 'b'] as const)"
-            :key="t"
+            v-for="tid in terminalsOf(p)"
+            :key="tid"
             :part="p"
-            :t="t"
-            :label="terminalLabel(p, t)"
-            :near="drag.near.value.has(`${p.id}:${t}`)"
-            :pending="keys.pending.value === `${p.id}:${t}`"
-            :flash="flash.has(`${p.id}:${t}`)"
+            :tid="tid"
+            :label="terminalLabel(p, tid)"
+            :near="drag.near.value.has(tid)"
+            :pending="keys.pending.value === tid"
+            :flash="flash.has(tid)"
             :reduced="reduced"
             :hit-r="view.hitR.value"
           />
@@ -272,6 +311,8 @@ function wireCurrent(id: string) {
           :vr="view.visR.value"
           :side="side"
           :popped="store.health[selectedPart.id]?.popped === true"
+          :bounds="view.visible.value"
+          :to-canvas="view.toCanvas"
           @repair="store.repair(selectedPart.id)"
           @rotate="store.rotatePart(selectedPart.id)"
           @cycle="store.cycleValue(selectedPart.id)"

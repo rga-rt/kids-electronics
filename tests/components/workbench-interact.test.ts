@@ -4,22 +4,12 @@ import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
 import Workbench from '~/components/workbench/Workbench.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
-import { solve } from '~/engine/solve'
 import type { CircuitDoc, TrayItem } from '~/lib/circuit/doc'
+import { PART_DEFS } from '~/lib/circuit/parts'
 
 const motion = vi.hoisted(() => ({ reduced: false }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(motion.reduced) }) }))
-vi.mock('~/composables/useSimulation', async () => {
-  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
-  return {
-    useSimulation: () => {
-      const sim = createSimulation((m) => {
-        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
-      })
-      return sim
-    },
-  }
-})
+vi.mock('~/composables/useSimulation', () => import('./fixtures/sync-simulation'))
 
 // Coordinates: happy-dom has no getScreenCTM and a zero-origin bounding rect, so the screen->canvas
 // mapping falls back to canvas = (client - pan) / zoom. With the initial pan (0,0) and zoom 1,
@@ -373,6 +363,67 @@ describe('Workbench interaction', () => {
       await svg.trigger('pointerup', ptr(248, 100))
       expect(store.doc.wires).toHaveLength(1)
     })
+  })
+})
+
+describe('a part with a third pin', () => {
+  const original = PART_DEFS.lamp
+  beforeEach(() => { PART_DEFS.lamp = { ...original, pins: { ...original.pins, w: { dx: 0, dy: 30 } }, poles: { w: 'plus' } } })
+  afterEach(() => { PART_DEFS.lamp = original })
+
+  it('gets a named, focusable terminal for every declared pin, in order', async () => {
+    const { w } = await render(two)
+    const terms = w.findAll('[data-terminal^="l1:"]')
+    expect(terms.map((t) => t.attributes('data-terminal'))).toEqual(['l1:a', 'l1:b', 'l1:w'])
+    expect(terms[2]!.attributes('tabindex')).toBe('0')
+    expect(terms[2]!.attributes('aria-label')).toBe('Terminal + de Foco')
+  })
+
+  it('snaps a dragged wire to it and draws the wire', async () => {
+    const { w, store, svg } = await render(two)
+    await w.find('[data-terminal="b1:a"]').trigger('pointerdown', ptr(200, 150))
+    await svg.trigger('pointermove', ptr(400, 300))
+    await svg.trigger('pointermove', ptr(500, 240)) // l1:w is at (500, 230)
+    await svg.trigger('pointerup', ptr(500, 240))
+    expect(store.doc.wires[0]).toMatchObject({ from: 'b1:a', to: 'l1:w' })
+    await flushPromises()
+    expect(w.find(`[data-wire-id="${store.doc.wires[0]!.id}"] path`).attributes('d')).toMatch(/ 500 230$/)
+  })
+})
+
+describe('the knob', () => {
+  const doc: CircuitDoc = { parts: [{ id: 'k1', kind: 'knob', x: 500, y: 200, rotation: 0, params: { ohms: 1000 } }], wires: [] }
+  it('renders with its three named terminals and switches between 1 kΩ and 50 Ω', async () => {
+    const { w, store } = await render(doc)
+    expect(w.findAll('[data-terminal^="k1:"]').map((t) => t.attributes('aria-label'))).toEqual(['Terminal A de Perilla', 'Terminal central de Perilla', 'Terminal B de Perilla'])
+    store.selectedId = 'k1'
+    await flushPromises()
+    expect(w.find('[data-action="value"]').text()).toContain('1 kΩ')
+    await w.find('[data-action="value"]').trigger('click')
+    await flushPromises()
+    expect(store.doc.parts[0]!.params).toEqual({ ohms: 50 })
+    expect(w.find('[data-action="value"]').text()).toContain('50 Ω')
+  })
+})
+
+describe('the buzzer and the motor', () => {
+  const doc: CircuitDoc = {
+    parts: [
+      { id: 'z1', kind: 'buzzer', x: 300, y: 200, rotation: 0, params: {} },
+      { id: 'm1', kind: 'motor', x: 600, y: 200, rotation: 0, params: {} },
+    ],
+    wires: [],
+  }
+  it('render with named terminals, the motor ones by pole, and no value button', async () => {
+    const { w, store } = await render(doc)
+    const labels = (id: string) => w.findAll(`[data-terminal^="${id}:"]`).map((t) => t.attributes('aria-label'))
+    expect(labels('z1')).toEqual(['Terminal A de Zumbador', 'Terminal B de Zumbador'])
+    expect(labels('m1')).toEqual(['Terminal + de Motor', 'Terminal − de Motor'])
+    for (const id of ['z1', 'm1']) {
+      store.selectedId = id
+      await flushPromises()
+      expect(w.find('[data-action="value"]').exists()).toBe(false)
+    }
   })
 })
 

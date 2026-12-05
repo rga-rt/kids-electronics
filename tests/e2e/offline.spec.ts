@@ -1,7 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
-import { dropFromTray, partId, terminal, touchDrag } from './helpers'
+import { completeOnboarding, dropFromTray, partId, terminal, touchDrag } from './helpers'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
+
+const PROJECT_ROUTES = [...[1, 2, 3, 4, 5].map((n) => `/proyecto/w1-p${n}`), ...[1, 2, 3, 4, 5, 6].map((n) => `/proyecto/w2-p${n}`)]
 
 // Real signal: the SW controls the page and its precache holds every entry listed in sw.js.
 async function waitForPrecache(page: Page) {
@@ -33,12 +35,7 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   const reloaded = await page.reload()
   expect(reloaded?.fromServiceWorker()).toBe(true)
   await expect(page).toHaveURL(/\/bienvenida$/)
-  await page.locator('#name').fill('Sofi')
-  await page.getByTestId('next').tap()
-  await page.locator('[data-age="10"]').tap()
-  await page.getByTestId('next').tap()
-  await page.locator('[data-avatar="lumi"]').tap()
-  await page.getByTestId('go').tap()
+  await completeOnboarding(page)
   await expect(page).toHaveURL(/\/mapa$/)
   await page.locator('[data-node="w1-p1"]').tap()
   await expect(page).toHaveURL(/\/proyecto\/w1-p1$/)
@@ -53,19 +50,30 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   await touchDrag(cdp, await terminal(page, lamp, 'b'), await terminal(page, bat, 'b'))
   await expect.poll(async () => Number(await page.locator(`[data-part-id="${lamp}"]`).getAttribute('data-lit'))).toBeGreaterThan(0.5)
 
+  // With a profile, the Taller libre and a World 2 project render their own content, not just the shell.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await page.goto('/taller')
+  await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
+  await expect(page.locator('[data-tray-item]')).toHaveCount(16)
+  await dropFromTray(page, cdp, 'battery', 0.3, 0.5)
+  await expect(page.locator('[data-part-id]')).toHaveCount(1)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  await page.goto('/proyecto/w2-p1')
+  await expect(page.locator('[data-phase="intro"]')).toContainText('La perilla mágica')
+
   expect(failed).toEqual([])
   expect([...hosts]).toEqual([origin])
 })
 
-test('every World 1 route loads offline from the service worker, with its own content and no failed requests', async ({ page, context }) => {
+test('every route, both worlds and the Taller libre included, loads offline from the service worker, with its own content and no failed requests', async ({ page, context }) => {
   await page.goto('/')
   await waitForPrecache(page)
   await context.setOffline(true)
   const failed: string[] = []
   page.on('requestfailed', r => failed.push(`FAILED ${r.url()}`))
   page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`) })
-  // No profile yet, so /mapa and /proyecto/* redirect to onboarding; the welcome form proves the shell + routing ran offline.
-  for (const path of ['/', '/bienvenida', '/mapa', '/proyecto/w1-p1', '/proyecto/w1-p2', '/proyecto/w1-p3', '/proyecto/w1-p4', '/proyecto/w1-p5']) {
+  // No profile yet, so /mapa, /taller and /proyecto/* redirect to onboarding; the welcome form proves the shell + routing ran offline.
+  for (const path of ['/', '/bienvenida', '/mapa', '/taller', ...PROJECT_ROUTES]) {
     const res = await page.goto(path)
     expect(res?.status(), path).toBeLessThan(400)
     expect(res?.fromServiceWorker(), path).toBe(true)
@@ -79,7 +87,7 @@ test('every World 1 route loads offline from the service worker, with its own co
 // First visit, online, no service worker yet: a static host must serve every deep link itself.
 test.describe('first online visit without a service worker', () => {
   test.use({ serviceWorkers: 'block' })
-  for (const path of ['/mapa', '/proyecto/w1-p1', '/proyecto/w1-p5']) {
+  for (const path of ['/mapa', '/taller', '/proyecto/w1-p1', '/proyecto/w1-p5', '/proyecto/w2-p1', '/proyecto/w2-p6']) {
     test(`direct load of ${path} is 200 and renders the app`, async ({ page }) => {
       const res = await page.goto(path)
       expect(res?.status()).toBe(200)

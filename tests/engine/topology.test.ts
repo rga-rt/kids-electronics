@@ -5,8 +5,7 @@ import type { Netlist, NetPart } from '../../engine/types'
 const part = (id: string, a: string, b: string, kind: NetPart['kind'] = 'resistor'): NetPart => ({
   id,
   kind,
-  a,
-  b,
+  nodes: { a, b },
   params: {},
 })
 
@@ -55,6 +54,13 @@ describe('buildTopology', () => {
     expect(topo.refs.size).toBe(1)
     expect(topo.refs.has('p')).toBe(true)
     expect(topo.size).toBe(2)
+  })
+
+  it('joins every pin node of a part into one island', () => {
+    const threePins: NetPart = { ...part('t1', 'p', 'q'), nodes: { a: 'p', w: 'q', b: 'r' } }
+    const topo = buildTopology({ parts: [threePins, part('r1', 'r', 's')] })
+    expect([...topo.refs]).toEqual(['p'])
+    expect([...topo.index.keys()]).toEqual(['q', 'r', 's'])
   })
 
   it('returns an empty topology for an empty netlist', () => {

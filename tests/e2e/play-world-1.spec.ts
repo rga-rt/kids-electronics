@@ -1,24 +1,20 @@
 import { test, expect } from '@playwright/test'
-import { touchDrag, dropFromTray, terminal, partId, wireMid } from './helpers'
+import { touchDrag, dropFromTray, terminal, partId, wireMid, completeOnboarding } from './helpers'
 import type { Page } from '@playwright/test'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
 
-async function onboard(page: Page) {
+/** `onboard`, checking on the way that a first launch lands on the welcome form. */
+async function firstLaunch(page: Page) {
   await page.goto('/')
   await expect(page).toHaveURL(/\/bienvenida$/)
-  await page.locator('#name').fill('Sofi')
-  await page.getByTestId('next').tap()
-  await page.locator('[data-age="10"]').tap()
-  await page.getByTestId('next').tap()
-  await page.locator('[data-avatar="lumi"]').tap()
-  await page.getByTestId('go').tap()
+  await completeOnboarding(page)
   await expect(page).toHaveURL(/\/mapa$/)
 }
 
 test('onboard as Sofi, play w1-p1 to the end by touch, keep playing, and see the stars on the map', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
-  await onboard(page)
+  await firstLaunch(page)
 
   const node1 = page.locator('[data-node="w1-p1"]')
   await expect(node1).toHaveAttribute('data-recommended', 'true')
@@ -62,11 +58,11 @@ test('onboard as Sofi, play w1-p1 to the end by touch, keep playing, and see the
   await touchDrag(cdp, await terminal(page, lamp2, 'b'), await terminal(page, bat, 'b'))
   await expect(player).toHaveAttribute('data-phase', 'done')
 
-  // The banner shows, nothing blocks the bench, and the tray now offers every World 1 part.
+  // The banner shows, nothing blocks the bench, and the tray now offers every World 1 and World 2 part.
   const banner = page.locator('[data-done]')
   await expect(banner).toBeVisible()
   await expect(banner).toContainText('¡Reto logrado, Sofi!')
-  await expect(page.locator('[data-tray-item]')).toHaveCount(12)
+  await expect(page.locator('[data-tray-item]')).toHaveCount(16)
   await dropFromTray(page, cdp, 'switch', 0.2, 0.2)
   await expect(page.locator('[data-part-id]')).toHaveCount(4)
   await expect(page.locator('[data-part-id][data-kind="switch"]')).toHaveCount(1)
@@ -82,7 +78,7 @@ test('onboard as Sofi, play w1-p1 to the end by touch, keep playing, and see the
 
 test('w1-p2: the switch goals wait until the kid toggles the switch by touch', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
-  await onboard(page)
+  await firstLaunch(page)
   await page.locator('[data-node="w1-p2"]').tap()
   await expect(page).toHaveURL(/\/proyecto\/w1-p2$/)
   const player = page.locator('[data-phase]')

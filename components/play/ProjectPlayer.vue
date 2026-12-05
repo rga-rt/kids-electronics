@@ -2,26 +2,29 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TopBar from '~/components/TopBar.vue'
+import BackButton from '~/components/BackButton.vue'
+import NotSavedNotice from '~/components/NotSavedNotice.vue'
 import Workbench from '~/components/workbench/Workbench.vue'
 import AvatarPeek from '~/components/celebrate/AvatarPeek.vue'
 import SparkBurst from '~/components/celebrate/SparkBurst.vue'
 import type { Peek } from '~/components/celebrate/AvatarPeek.vue'
 import PlayerPanel from './PlayerPanel.vue'
 import DoneBanner from './DoneBanner.vue'
-import { createProjectPlayer, hasPop } from '~/composables/useProjectPlayer'
+import { createProjectPlayer, hasPop, nudgeKey } from '~/composables/useProjectPlayer'
 import type { PlayerEvent } from '~/composables/useProjectPlayer'
 import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
-import { WORLD_1 } from '~/content/world-1'
+import { useSandboxStore } from '~/stores/sandbox'
+import { nextProject } from '~/content/worlds'
 import type { Localized, Project } from '~/content/schema'
+import { FROM_PROJECT } from '~/content/sandbox'
 import { playSound } from '~/lib/sound'
 import { localized } from '~/lib/locale'
-import { vTap } from '~/lib/tap'
 
 const props = defineProps<{ project: Project }>()
-const emit = defineEmits<{ next: [id: string]; map: []; completed: [] }>()
+const emit = defineEmits<{ next: [id: string]; map: []; completed: []; workshop: [circuitId: string] }>()
 const { t, locale } = useI18n()
 const { reduced } = useMotion()
 const store = useWorkbenchStore()
@@ -29,12 +32,10 @@ const profiles = useProfilesStore()
 
 const name = computed(() => profiles.active?.name ?? '')
 const avatar = computed(() => profiles.active?.avatar ?? 'chispa')
-const muted = computed(() => profiles.active?.muted === true)
-const showUnits = computed(() => (profiles.active?.age ?? 0) >= 11)
 /** Localized content in the UI language, with `{name}` filled in. */
 const L = (x: Localized) => localized(x, locale.value).replaceAll('{name}', name.value)
 const steps = computed(() => props.project.guided.map((s) => L(s.text)))
-const next = computed(() => WORLD_1[WORLD_1.findIndex((p) => p.id === props.project.id) + 1] ?? null)
+const next = computed(() => nextProject(props.project.id) ?? null)
 
 // Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated
 // on render, so a language switch updates an open bubble. Cheers fade out on their own; hints wait for a tap.
@@ -66,10 +67,10 @@ const peek = computed<Peek | null>(() => {
   return s ? { kind: s.kind, reaction: s.reaction, label: s.label && resolve(s.label), text: resolve(s.text) } : null
 })
 const hint = (n: number): Said => ({ kind: 'hint', reaction: 'curious', label: { key: 'play.hint' }, text: { hint: Math.max(1, n) } })
-/** "Try your switch/button": not a hint (no label, no star cost). It goes when the goal moves on. */
+/** "Try your switch/button/knob": not a hint (no label, no star cost). It goes when the goal moves on. */
 let nudgeSaid: Said | null = null
-function sayNudge(control: 'switch' | 'button') {
-  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: control === 'switch' ? 'play.nudgeSwitch' : 'play.nudgeButton' } }
+function sayNudge(e: Extract<PlayerEvent, { type: 'nudge' }>) {
+  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: nudgeKey(e) } }
   if (said.value?.kind === 'oops') followUp = nudgeSaid
   else say(nudgeSaid)
 }
@@ -78,17 +79,17 @@ const dropNudge = () => { if (nudgeSaid && said.value === nudgeSaid) say(null) }
 function onEvent(e: PlayerEvent) {
   if (e.type === 'firstLight') {
     celebrate.value++
-    playSound('cheer', muted.value)
+    playSound('cheer', profiles.muted)
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
-  else if (e.type === 'nudge') sayNudge(e.control)
+  else if (e.type === 'nudge') sayNudge(e)
   else if (e.type === 'step' || e.type === 'challenge') {
     dropNudge()
-    if (e.type === 'step') playSound('ding', muted.value)
+    if (e.type === 'step') playSound('ding', profiles.muted)
   } else if (e.type === 'done') {
     say(null)
     emit('completed')
-    playSound('cheer', muted.value)
+    playSound('cheer', profiles.muted)
     party.value = true
     timers.cancel(partyTimer)
     partyTimer = timers.later(CELEBRATION_MS, () => { party.value = false })
@@ -112,6 +113,25 @@ const player = createProjectPlayer({
   onEvent,
 })
 store.loadDoc({ parts: [], wires: [] })
+
+// "Llévalo al taller libre": copy the circuit on the bench into a new saved circuit (once, however
+// many taps) and let the page open it.
+// If the copy cannot be saved (no profile, storage failing), the kid stays here and is told so.
+const sandbox = useSandboxStore()
+const workshopFailed = ref(false)
+let copying = false
+async function toWorkshop() {
+  if (copying) return
+  copying = true
+  try {
+    const name = localized(FROM_PROJECT, locale.value).replace('{title}', localized(props.project.title, locale.value))
+    emit('workshop', await sandbox.importDoc(store.doc, name))
+  } catch {
+    workshopFailed.value = true
+  } finally {
+    copying = false
+  }
+}
 
 function onPopped() {
   if (hasPop(player.goal.value)) {
@@ -148,17 +168,10 @@ onBeforeUnmount(() => {
   >
     <p class="sr-only" aria-live="polite" data-live>{{ announcement }}</p>
     <TopBar :avatar="avatar" :name="name" :reaction="topReaction">
-      <button
-        type="button"
-        data-action="back"
-        :aria-label="t('topbar.back')"
-        class="grid size-12 shrink-0 place-items-center rounded-full border-2 border-edge bg-panel text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white"
-        v-tap="() => emit('map')"
-      >
-        <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </button>
+      <BackButton @back="emit('map')" />
       <h2 class="min-w-0 truncate text-xl font-extrabold text-yellow min-[760px]:text-2xl">{{ L(project.title) }}</h2>
     </TopBar>
+    <NotSavedNotice v-if="workshopFailed" />
     <div class="flex min-h-0 flex-1 flex-col min-[760px]:flex-row">
       <PlayerPanel
         :phase="player.phase.value"
@@ -176,8 +189,8 @@ onBeforeUnmount(() => {
       <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40 min-[760px]:ml-0">
         <Workbench
           :tray="player.phase.value === 'intro' ? [] : player.tray.value"
-          :show-units="showUnits"
-          :muted="muted"
+          :show-units="profiles.showUnits"
+          :muted="profiles.muted"
           :highlight="player.highlight.value"
           :celebrate="celebrate"
           @result="player.onResult"
@@ -189,12 +202,13 @@ onBeforeUnmount(() => {
               :name="name"
               :stars="player.stars.value"
               :has-next="next !== null"
-              :muted="muted"
+              :muted="profiles.muted"
               :reduced="reduced"
               :busy="pointersDown > 0"
               @next="next && emit('next', next.id)"
               @map="emit('map')"
               @again="player.replay()"
+              @workshop="toWorkshop"
             />
           </template>
         </Workbench>
