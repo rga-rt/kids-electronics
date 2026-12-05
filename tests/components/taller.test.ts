@@ -277,13 +277,32 @@ describe('Taller libre', { timeout: 20_000 }, () => {
   })
 
   it('autosaves after a second and says "Guardado"', async () => {
+    // This file's storage is memory only: let it say it persists, as IndexedDB would.
+    const st = await useProfilesStore().store()
+    st.persistent = true
+    try {
+      const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
+      const w = await taller()
+      expect(w.find('[data-saved]').exists()).toBe(false)
+      useWorkbenchStore().addPart('lamp', 300, 300)
+      await until(() => w.find('[data-saved]').exists())
+      expect(w.find('[data-saved]').text()).toBe('Guardado')
+      expect((await stored(kid.id))[0]!.doc.parts).toHaveLength(1)
+    } finally {
+      st.persistent = false
+    }
+  })
+
+  it('never says "Guardado" when storage is not persistent', async () => {
     const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
     const w = await taller()
-    expect(w.find('[data-saved]').exists()).toBe(false)
+    const before = useSandboxStore().savedAt
     useWorkbenchStore().addPart('lamp', 300, 300)
-    await until(() => w.find('[data-saved]').exists())
-    expect(w.find('[data-saved]').text()).toBe('Guardado')
+    await until(() => useSandboxStore().savedAt !== before)
+    await flushPromises()
     expect((await stored(kid.id))[0]!.doc.parts).toHaveLength(1)
+    expect(w.find('[data-saved]').exists()).toBe(false)
+    expect(w.find('[data-notice="not-saved"]').exists()).toBe(true)
   })
 
   it('shows the not-saved notice when storage is not persistent', async () => {

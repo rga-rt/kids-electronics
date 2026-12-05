@@ -103,7 +103,7 @@ function nameInAddress() {
 }
 watch(() => sandbox.currentId, nameInAddress)
 
-// "Guardado" fades in after each autosave and goes again after a moment.
+// "Guardado" fades in after each autosave and goes again after a moment; never while storage is not persistent.
 const savedNote = ref(false)
 let savedTimer: ReturnType<typeof setTimeout> | null = null
 watch(() => sandbox.savedAt, (at) => {
@@ -151,7 +151,7 @@ const headBtn = 'flex min-h-12 shrink-0 items-center justify-center gap-2 rounde
         <div class="flex min-w-0 items-baseline gap-2">
           <h2 class="min-w-0 truncate text-lg font-extrabold leading-tight text-yellow min-[600px]:text-xl min-[760px]:text-2xl">{{ current?.name }}</h2>
           <Transition enter-from-class="opacity-0" leave-to-class="opacity-0" enter-active-class="transition-opacity duration-150" leave-active-class="transition-opacity duration-300">
-            <span v-if="savedNote" data-saved class="flex shrink-0 items-center gap-1 text-sm font-bold text-mint">
+            <span v-if="savedNote && profiles.storageOk" data-saved class="flex shrink-0 items-center gap-1 text-sm font-bold text-mint">
               <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
               <span class="max-[599px]:sr-only">{{ t('sandbox.saved') }}</span>
             </span>
