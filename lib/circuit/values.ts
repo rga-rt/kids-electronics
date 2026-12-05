@@ -1,7 +1,7 @@
 import type { PartParams } from '../../engine/types'
 import type { PlaceableKind } from './doc'
 import { PART_DEFS } from './parts'
-import { toLocale, type Locale } from '../locale'
+import { INTL_TAG, toLocale } from '../locale'
 
 // The values a kid can switch a part between from the workbench are fixed, kid-friendly sets (spec §6), in PART_DEFS.
 export const hasValue = (kind: PlaceableKind): boolean => PART_DEFS[kind].value !== undefined
@@ -14,9 +14,6 @@ export function nextValue(kind: PlaceableKind, params: PartParams): PartParams |
   // The next higher value (also from anything off the list), else back to the lowest.
   return { [key]: options.find((v) => v > (params[key] ?? 0)) ?? options[0]! } as PartParams
 }
-
-// Intl tag per UI language (Spanish numbers use the Latin American format).
-const INTL_TAG: Record<Locale, string> = { es: 'es-419', en: 'en' }
 
 type Translate = (key: string, named?: Record<string, unknown>) => string
 

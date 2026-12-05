@@ -5,6 +5,7 @@ import { useRouter } from '#imports'
 import { NuxtLink } from '#components'
 import TopBar from '~/components/TopBar.vue'
 import WorldMap from '~/components/map/WorldMap.vue'
+import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import { WORLDS } from '~/content/worlds'
 import { takeLeaving, zoomOut } from '~/lib/flight'
 import { useProfilesStore } from '~/stores/profiles'
@@ -52,7 +53,7 @@ function centre(box: HTMLElement, el: Element) {
           data-action="sandbox"
           class="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-cyan px-4 text-lg font-extrabold text-night shadow-[0_4px_0_var(--edge)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white max-[599px]:order-last max-[599px]:mb-1 max-[599px]:basis-full"
         >
-          <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.1L4 16.8 7.2 20l5.2-5.2a4 4 0 0 0 5.1-5.3L15 12l-3-3z" /></svg>
+          <WrenchIcon class="size-6" />
           {{ t('map.sandbox') }}
         </NuxtLink>
       </template>

@@ -5,7 +5,7 @@ import type { TrayItem } from '~/lib/circuit/doc'
 import { useMotion } from '~/composables/useMotion'
 import { valueLabel } from '~/lib/circuit/values'
 import { TAP_THRESHOLD } from '~/composables/usePointerDrag'
-import { pointInEl } from '~/lib/dom'
+import { capturePointer, pointInEl } from '~/lib/dom'
 import { artExtras, partArt } from './partArt'
 
 const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
@@ -36,7 +36,7 @@ let suppressClick = false
 
 function onDown(e: PointerEvent, item: TrayItem) {
   drag = { item, sx: e.clientX, sy: e.clientY, moved: false }
-  try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId) } catch { /* synthetic pointer */ }
+  capturePointer(e)
 }
 function onMove(e: PointerEvent) {
   if (!drag) return

@@ -4,8 +4,10 @@ import { isNavigationFailure, NavigationFailureType, onBeforeRouteLeave } from '
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from '#imports'
 import TopBar from '~/components/TopBar.vue'
+import BackButton from '~/components/BackButton.vue'
 import Workbench from '~/components/workbench/Workbench.vue'
 import MisCircuitos from '~/components/sandbox/MisCircuitos.vue'
+import NewCircuitButton from '~/components/sandbox/NewCircuitButton.vue'
 import { FREE_PLAY_TRAY } from '~/content/parts'
 import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
@@ -143,15 +145,7 @@ const headBtn = 'flex min-h-12 shrink-0 items-center justify-center gap-2 rounde
   <div v-if="ready && profiles.active" data-taller :data-circuit="sandbox.currentId ?? undefined" class="flex h-dvh flex-col overflow-hidden">
     <!-- Phones: the two actions take their own row under the name. -->
     <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name" class="flex-wrap">
-      <button
-        type="button"
-        data-action="back"
-        :aria-label="t('topbar.back')"
-        class="grid size-12 shrink-0 place-items-center rounded-full border-2 border-edge bg-panel text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white"
-        v-tap="() => router.push('/mapa')"
-      >
-        <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </button>
+      <BackButton @back="router.push('/mapa')" />
       <div class="min-w-0">
         <p class="text-sm font-extrabold uppercase leading-none tracking-wide text-cyan">{{ t('sandbox.title') }}</p>
         <div class="flex min-w-0 items-baseline gap-2">
@@ -177,17 +171,9 @@ const headBtn = 'flex min-h-12 shrink-0 items-center justify-center gap-2 rounde
             <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>
             {{ t('sandbox.myCircuits') }}
           </button>
-          <button
-            type="button"
-            data-action="new-circuit"
-            :class="headBtn"
-            class="bg-lime text-night shadow-[0_4px_0_var(--lime-deep)] max-[599px]:flex-1"
-            :aria-label="t('sandbox.new')"
-            v-tap="fresh"
-          >
-            <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          <NewCircuitButton icon-class="size-6" :class="headBtn" class="max-[599px]:flex-1" @new="fresh">
             {{ t('sandbox.newShort') }}
-          </button>
+          </NewCircuitButton>
         </div>
       </template>
     </TopBar>

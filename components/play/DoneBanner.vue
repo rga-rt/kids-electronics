@@ -2,6 +2,7 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import StarRow from '~/components/celebrate/StarRow.vue'
+import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import { vTap } from '~/lib/tap'
 
 // Challenge met: a small banner docked above the tray. It never blocks the workbench: the kid keeps
@@ -64,7 +65,7 @@ const round = 'grid size-12 shrink-0 place-items-center rounded-full text-mist t
             {{ t('play.map') }}
           </button>
           <button type="button" data-action="workshop" :class="workshopBtn" v-tap="() => emit('workshop')">
-            <svg viewBox="0 0 24 24" class="size-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 6.5a4 4 0 0 0-5.3 5.1L4 16.8 7.2 20l5.2-5.2a4 4 0 0 0 5.1-5.3L15 12l-3-3z" /></svg>
+            <WrenchIcon class="size-5 shrink-0" />
             {{ t('play.workshop') }}
           </button>
         </div>

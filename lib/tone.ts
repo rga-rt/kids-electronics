@@ -1,5 +1,7 @@
 // The buzzer's continuous tone: one oscillator per sounding buzzer, retuned as its level (0..1) changes.
 // Like every sound it is decoration: without an AudioContext it does nothing, and it never throws.
+import { resumeIfSuspended } from './audio'
+
 export const MAX_TONE_GAIN = 0.15
 const PITCH_BASE_HZ = 600
 const PITCH_SPAN_HZ = 400
@@ -49,7 +51,7 @@ export function createToneBank(ctxFactory: () => AudioContext | null): {
       try {
         const ctx = ctxFactory()
         if (!ctx) return
-        if (ctx.state === 'suspended') void ctx.resume?.()?.catch?.(() => {})
+        resumeIfSuspended(ctx)
         for (const [id, raw] of wanted) {
           const level = Math.min(1, raw)
           const hz = PITCH_BASE_HZ + PITCH_SPAN_HZ * level

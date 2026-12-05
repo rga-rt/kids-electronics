@@ -8,6 +8,9 @@ export function pickLocale(saved: string | null, navLang: string | undefined): L
   return navLang?.toLowerCase().startsWith('en') ? 'en' : 'es'
 }
 
+/** Intl tag per UI language (Spanish numbers and dates use the Latin American format). */
+export const INTL_TAG: Record<Locale, string> = { es: 'es-419', en: 'en' }
+
 /** Narrows any UI locale string to a supported one: English only for 'en', Spanish otherwise. */
 export const toLocale = (l: string): Locale => (l === 'en' ? 'en' : 'es')
 

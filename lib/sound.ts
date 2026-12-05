@@ -1,3 +1,5 @@
+import { resumeIfSuspended } from './audio'
+
 export type SoundName = 'zap' | 'ding' | 'pop' | 'cheer' | 'click' | 'tick'
 
 interface Note { type: OscillatorType; from: number; to: number; at: number; dur: number; vol: number }
@@ -33,7 +35,7 @@ export function sharedAudioContext(): AudioContext | null {
   if (!Ctor) return null
   ctx = new Ctor()
   // Autoplay policy: a context made outside a gesture starts suspended; wake it on the first tap.
-  const wake = () => { if (ctx && ctx.state === 'suspended') void ctx.resume?.()?.catch?.(() => {}) }
+  const wake = () => { if (ctx) resumeIfSuspended(ctx) }
   globalThis.addEventListener?.('pointerdown', wake, { once: true, capture: true })
   return ctx
 }
@@ -43,7 +45,7 @@ export function playSound(name: SoundName, muted: boolean): void {
   try {
     const c = sharedAudioContext()
     if (!c) return
-    if (c.state === 'suspended') void c.resume?.()?.catch?.(() => {})
+    resumeIfSuspended(c)
     const t0 = c.currentTime
     for (const n of RECIPES[name]) {
       const osc = c.createOscillator()

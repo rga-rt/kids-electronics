@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import type { Pt } from '~/composables/useCanvasView'
 import { knobPosition } from '~/engine/parts/potentiometer'
+import { capturePointer } from '~/lib/dom'
 import { useWorkbenchStore } from '~/stores/workbench'
 
 // The selected knob's big slider, drawn on the canvas beside it. (x, y) is its centre and r half its touch
@@ -27,7 +28,7 @@ const slideTo = (e: PointerEvent) =>
 function onDown(e: PointerEvent) {
   if (sliding !== null || e.button > 0) return
   sliding = e.pointerId
-  try { (e.currentTarget as Element).setPointerCapture?.(e.pointerId) } catch { /* synthetic pointer */ }
+  capturePointer(e)
   slideTo(e)
 }
 function onMove(e: PointerEvent) {

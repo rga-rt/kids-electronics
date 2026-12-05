@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import ConfirmDialog from '~/components/ConfirmDialog.vue'
 import CircuitThumb from './CircuitThumb.vue'
+import NewCircuitButton from './NewCircuitButton.vue'
+import { INTL_TAG, toLocale } from '~/lib/locale'
 import { vTap } from '~/lib/tap'
 import type { SavedCircuit } from '~/lib/storage'
 
@@ -36,8 +38,10 @@ function onKey(e: KeyboardEvent) {
   else emit('close')
 }
 
-const when = (ms: number) =>
-  new Intl.DateTimeFormat(locale.value === 'en' ? 'en' : 'es-419', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(ms)
+// One formatter per language, however many cards there are.
+const dateFormat = computed(() =>
+  new Intl.DateTimeFormat(INTL_TAG[toLocale(locale.value)], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }))
+const when = (ms: number) => dateFormat.value.format(ms)
 
 async function startRename(c: SavedCircuit) {
   renaming.value = c.id
@@ -80,17 +84,14 @@ const round = 'grid size-11 shrink-0 place-items-center rounded-full border-2 bo
         <div class="mx-auto mt-2 h-1.5 w-12 rounded-full bg-edge" aria-hidden="true" />
         <header class="flex items-center gap-2 px-4 pb-3 pt-2 sm:px-5">
           <h2 id="circuits-title" ref="heading" tabindex="-1" class="min-w-0 flex-1 truncate text-2xl font-extrabold text-yellow outline-none">{{ t('sandbox.myCircuits') }}</h2>
-          <button
-            type="button"
-            data-action="new-circuit"
-            :aria-label="t('sandbox.new')"
-            class="flex min-h-12 shrink-0 items-center gap-1.5 rounded-2xl bg-lime px-4 text-base font-extrabold text-night shadow-[0_4px_0_var(--lime-deep)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
-            v-tap="() => emit('new')"
+          <NewCircuitButton
+            icon-class="size-5"
+            class="flex min-h-12 shrink-0 items-center gap-1.5 rounded-2xl px-4 text-base font-extrabold transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+            @new="emit('new')"
           >
-            <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             <span class="max-[479px]:hidden">{{ t('sandbox.new') }}</span>
             <span class="min-[480px]:hidden">{{ t('sandbox.newShort') }}</span>
-          </button>
+          </NewCircuitButton>
           <button type="button" data-action="close-sheet" :aria-label="t('sandbox.close')" :class="round" class="size-12 text-2xl leading-none" v-tap="() => emit('close')">×</button>
         </header>
         <ul class="grid min-h-0 grid-cols-2 gap-3 overflow-y-auto overscroll-contain px-4 pb-5 sm:grid-cols-3 sm:px-5 lg:grid-cols-4">

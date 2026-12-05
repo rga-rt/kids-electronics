@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import TopBar from '~/components/TopBar.vue'
+import BackButton from '~/components/BackButton.vue'
 import Workbench from '~/components/workbench/Workbench.vue'
 import AvatarPeek from '~/components/celebrate/AvatarPeek.vue'
 import SparkBurst from '~/components/celebrate/SparkBurst.vue'
@@ -20,7 +21,6 @@ import type { Localized, Project } from '~/content/schema'
 import { FROM_PROJECT } from '~/content/sandbox'
 import { playSound } from '~/lib/sound'
 import { localized } from '~/lib/locale'
-import { vTap } from '~/lib/tap'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ next: [id: string]; map: []; completed: []; workshop: [circuitId: string] }>()
@@ -163,15 +163,7 @@ onBeforeUnmount(() => {
   >
     <p class="sr-only" aria-live="polite" data-live>{{ announcement }}</p>
     <TopBar :avatar="avatar" :name="name" :reaction="topReaction">
-      <button
-        type="button"
-        data-action="back"
-        :aria-label="t('topbar.back')"
-        class="grid size-12 shrink-0 place-items-center rounded-full border-2 border-edge bg-panel text-mist transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-white"
-        v-tap="() => emit('map')"
-      >
-        <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-      </button>
+      <BackButton @back="emit('map')" />
       <h2 class="min-w-0 truncate text-xl font-extrabold text-yellow min-[760px]:text-2xl">{{ L(project.title) }}</h2>
     </TopBar>
     <div class="flex min-h-0 flex-1 flex-col min-[760px]:flex-row">

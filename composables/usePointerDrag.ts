@@ -3,6 +3,7 @@ import type { useWorkbenchStore } from '~/stores/workbench'
 import type { useCanvasView, Pt } from '~/composables/useCanvasView'
 import { pinOf, terminalOf, terminalPosition, terminalsOf } from '~/lib/circuit/geometry'
 import { dialPosition, followDial } from '~/lib/circuit/knob'
+import { capturePointer } from '~/lib/dom'
 import type { TerminalId } from '~/lib/circuit/doc'
 
 export const TAP_THRESHOLD = 6
@@ -103,7 +104,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     if ((e.target as Element | null)?.closest?.('[data-sel-action]')) return
     view.refreshScale()
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
-    try { (e.currentTarget as Element | null)?.setPointerCapture?.(e.pointerId) } catch { /* synthetic pointer */ }
+    capturePointer(e)
     if (pointers.size >= 2) {
       endSingle(false)
       const [a, b] = two()
