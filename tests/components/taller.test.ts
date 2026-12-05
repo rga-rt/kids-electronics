@@ -426,4 +426,39 @@ describe('Taller libre', { timeout: 20_000 }, () => {
     expect(shown(w)).toBe(list[0]!.id)
     expect(store.doc).toEqual(built)
   })
+
+  it('"Llévalo al taller libre" that cannot save shows the not-saved notice and stays, with no unhandled rejection', async () => {
+    await useProfilesStore().create('Sofi', 10, 'lumi')
+    const w = await visit('/proyecto/w1-p1')
+    await until(() => w.find('[data-action="start"]').exists())
+    await w.find('[data-action="start"]').trigger('click')
+    const store = useWorkbenchStore()
+    const phase = () => w.find('[data-phase]').attributes('data-phase')
+    const bat = store.addPart('battery', 250, 300, { voltage: 3 })
+    const lamp = store.addPart('lamp', 650, 300)
+    store.connect(`${bat}:a`, `${lamp}:a`)
+    store.connect(`${lamp}:b`, `${bat}:b`)
+    await until(() => phase() === 'challenge')
+    const lamp2 = store.addPart('lamp', 650, 500)
+    store.removeWire(store.doc.wires.find((x) => x.from === `${lamp}:b` || x.to === `${lamp}:b`)!.id)
+    store.connect(`${lamp}:b`, `${lamp2}:a`)
+    store.connect(`${lamp2}:b`, `${bat}:b`)
+    await until(() => phase() === 'done')
+    const failing = vi.spyOn(useSandboxStore(), 'importDoc').mockRejectedValue(new Error('no profile for the sandbox'))
+    const rejections: unknown[] = []
+    const onRejection = (e: unknown) => { rejections.push(e) }
+    process.on('unhandledRejection', onRejection)
+    try {
+      expect(w.find('[data-notice="not-saved"]').exists()).toBe(false)
+      await w.find('[data-done] [data-action="workshop"]').trigger('click')
+      await until(() => w.find('[data-notice="not-saved"]').exists())
+      expect(w.find('[data-notice="not-saved"]').text()).toBe('Tu progreso no se guardará en este dispositivo.')
+      await new Promise((r) => setTimeout(r, 50))
+      expect(rejections).toEqual([])
+      expect(useRouter().currentRoute.value.path).toBe('/proyecto/w1-p1')
+    } finally {
+      process.off('unhandledRejection', onRejection)
+      failing.mockRestore()
+    }
+  })
 })

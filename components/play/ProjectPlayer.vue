@@ -115,7 +115,9 @@ store.loadDoc({ parts: [], wires: [] })
 
 // "Llévalo al taller libre": copy the circuit on the bench into a new saved circuit (once, however
 // many taps) and let the page open it.
+// If the copy cannot be saved (no profile, storage failing), the kid stays here and is told so.
 const sandbox = useSandboxStore()
+const workshopFailed = ref(false)
 let copying = false
 async function toWorkshop() {
   if (copying) return
@@ -123,6 +125,8 @@ async function toWorkshop() {
   try {
     const name = localized(FROM_PROJECT, locale.value).replace('{title}', localized(props.project.title, locale.value))
     emit('workshop', await sandbox.importDoc(store.doc, name))
+  } catch {
+    workshopFailed.value = true
   } finally {
     copying = false
   }
@@ -166,6 +170,7 @@ onBeforeUnmount(() => {
       <BackButton @back="emit('map')" />
       <h2 class="min-w-0 truncate text-xl font-extrabold text-yellow min-[760px]:text-2xl">{{ L(project.title) }}</h2>
     </TopBar>
+    <p v-if="workshopFailed" data-notice="not-saved" role="status" class="mx-2 mb-1.5 rounded-2xl bg-panel px-3 py-1 text-center text-sm font-bold text-yellow">{{ t('storage.notSaved') }}</p>
     <div class="flex min-h-0 flex-1 flex-col min-[760px]:flex-row">
       <PlayerPanel
         :phase="player.phase.value"
