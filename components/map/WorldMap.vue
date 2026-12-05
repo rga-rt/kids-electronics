@@ -77,7 +77,13 @@ function remember(e: MouseEvent) {
   >
     <svg data-map-wires :viewBox="`0 0 ${layout.w} ${layout.h}`" class="absolute inset-0 size-full overflow-visible" aria-hidden="true">
       <defs>
+        <!-- The wires: one map-sized region (flat wires have no box to size it by), filtered once per group. -->
         <filter id="map-neon" filterUnits="userSpaceOnUse" x="-100" y="-100" :width="layout.w + 200" :height="layout.h + 200">
+          <feGaussianBlur stdDeviation="5" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+        <!-- The moving pulse's round dots: a region around their own box, so each frame filters few pixels. -->
+        <filter id="map-neon-dot" x="-100%" y="-100%" width="300%" height="300%">
           <feGaussianBlur stdDeviation="5" result="b" />
           <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
@@ -86,21 +92,22 @@ function remember(e: MouseEvent) {
         v-for="w in worldBlocks" :key="w.title" x="0" :y="w.top" :width="layout.w" :height="w.bottom - w.top" rx="28"
         :fill="w.tone.wire" :stroke="w.tone.wire" fill-opacity=".06" stroke-opacity=".3" stroke-width="2"
       />
-      <path
-        v-for="(s, i) in segments" :key="`halo${i}`" :d="s.d" fill="none" :stroke="s.color" stroke-width="6"
-        stroke-linecap="round" opacity=".18" filter="url(#map-neon)"
-      />
+      <g filter="url(#map-neon)" opacity=".18">
+        <path v-for="(s, i) in segments" :key="`halo${i}`" :d="s.d" fill="none" :stroke="s.color" stroke-width="6" stroke-linecap="round" />
+      </g>
       <path
         v-for="(s, i) in segments" :key="`base${i}`" :d="s.d" fill="none" stroke="var(--edge)" stroke-width="10"
         stroke-linecap="round" stroke-dasharray="2 18" opacity=".9"
       />
-      <path
-        v-for="(s, i) in segments" v-show="s.lit" :key="`lit${i}`" :d="s.d" fill="none" :stroke="s.color" stroke-width="9"
-        stroke-linecap="round" filter="url(#map-neon)" data-lit-segment :data-join-wire="s.join ? '' : undefined"
-      />
+      <g filter="url(#map-neon)">
+        <path
+          v-for="(s, i) in segments" v-show="s.lit" :key="`lit${i}`" :d="s.d" fill="none" :stroke="s.color" stroke-width="9"
+          stroke-linecap="round" data-lit-segment :data-join-wire="s.join ? '' : undefined"
+        />
+      </g>
       <g v-if="pulseFrom >= 0 && showPulse" ref="pulse" data-path-pulse :style="{ transform: `translate(${layout.nodes[pulseFrom]!.x}px, ${layout.nodes[pulseFrom]!.y}px)` }">
-        <circle r="22" :fill="segments[pulseFrom]!.color" opacity=".45" filter="url(#map-neon)" />
-        <circle r="10" fill="#fff" filter="url(#map-neon)" />
+        <circle r="22" :fill="segments[pulseFrom]!.color" opacity=".45" filter="url(#map-neon-dot)" />
+        <circle r="10" fill="#fff" filter="url(#map-neon-dot)" />
       </g>
     </svg>
 

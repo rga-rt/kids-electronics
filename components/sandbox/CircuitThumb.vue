@@ -6,7 +6,8 @@ import { terminalOf } from '~/lib/circuit/geometry'
 import type { CircuitDoc } from '~/lib/circuit/doc'
 
 // A small picture of a saved circuit, drawn from its doc (nothing is stored): the parts in their own art,
-// unlit, and the wires as plain cyan strokes. Scaled to fit; an empty circuit shows a dotted plus.
+// unlit and without the art's glow filters (a list of these has many), and the wires as plain cyan strokes.
+// Scaled to fit; an empty circuit shows a dotted plus.
 const props = defineProps<{ doc: CircuitDoc }>()
 
 const PAD = 40
@@ -50,3 +51,11 @@ const viewBox = computed(() => {
     </svg>
   </div>
 </template>
+
+<style scoped>
+/* The art's SVG filters are not worth their paint cost at this size. Each also laid a glass body over its
+   own blur, which made it denser: the two fill opacities the art uses are raised to match (1 − (1 − a)²). */
+[data-thumb] :deep([filter]) { filter: none; }
+[data-thumb] :deep([filter][fill-opacity=".38"]) { fill-opacity: 0.62; }
+[data-thumb] :deep([filter][fill-opacity=".5"]) { fill-opacity: 0.75; }
+</style>

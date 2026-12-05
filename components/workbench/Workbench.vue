@@ -254,6 +254,11 @@ function wireCurrent(id: string) {
           <feGaussianBlur stdDeviation="2.5" result="b" />
           <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
+        <!-- The knob's lit arc: nearly flat near the start of its travel, so a fixed region around the dial. -->
+        <filter id="neon-arc" filterUnits="userSpaceOnUse" x="-48" y="-48" width="96" height="96">
+          <feGaussianBlur stdDeviation="2.5" result="b" />
+          <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
         <pattern id="bench-dots" width="22" height="22" patternUnits="userSpaceOnUse">
           <circle cx="2" cy="2" r="2" fill="#2C2B78" />
         </pattern>

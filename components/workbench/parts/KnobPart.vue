@@ -17,9 +17,9 @@ const angle = computed(() => dialAngle(props.position))
 
 <template>
   <path d="M-33 16.5 L-44 22 M33 16.5 L44 22 M0 36 L0 44" fill="none" stroke="var(--yellow)" stroke-width="7" stroke-linecap="round" />
-  <circle r="38" fill="var(--yellow)" fill-opacity=".38" stroke="var(--yellow)" stroke-width="4" filter="url(#neon)" />
+  <circle r="38" fill="var(--yellow)" fill-opacity=".38" stroke="var(--yellow)" stroke-width="4" filter="url(#neon-dot)" />
   <path :d="ring(DIAL_END)" fill="none" stroke="var(--night-3)" stroke-width="8" stroke-linecap="round" />
-  <path v-if="position > 0" data-knob-glow :d="ring(angle)" fill="none" stroke="var(--yellow)" stroke-width="8" stroke-linecap="round" filter="url(#neon)" />
+  <path v-if="position > 0" data-knob-glow :d="ring(angle)" fill="none" stroke="var(--yellow)" stroke-width="8" stroke-linecap="round" filter="url(#neon-arc)" />
   <circle :r="CAP_R - 1.5" fill="var(--panel)" stroke="#fff" stroke-width="3" />
   <ellipse cx="-7" cy="-10" rx="8" ry="4.5" transform="rotate(-36 -7 -10)" fill="#fff" opacity=".3" />
   <g data-knob-pointer :transform="`rotate(${angle})`">
