@@ -36,6 +36,24 @@ describe('tone bank', () => {
     expect(audio.oscillators[0]!.frequency.value).toBe(1000)
   })
 
+  it('never sums past full scale, however many buzzers sound (no clipping)', () => {
+    const { audio, tones } = bank()
+    /** Peak output: every sounding voice's gain times the gains after it, added up. */
+    const peak = () =>
+      audio.sounding().reduce((sum, o) => {
+        let g = o.gain!.gain.value
+        for (let node = o.gain!.to as { gain?: { value: number }; to?: unknown } | null; node?.gain; node = node.to as typeof node) g *= node.gain.value
+        return sum + g
+      }, 0)
+    const many = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`z${i}`, 1]))
+    tones.update(many, false)
+    expect(audio.sounding()).toHaveLength(12)
+    expect(peak()).toBeLessThanOrEqual(1)
+    // One buzzer alone still plays at its full 0.15.
+    tones.update({ z0: 1 }, false)
+    expect(peak()).toBeCloseTo(MAX_TONE_GAIN)
+  })
+
   it('keeps one oscillator per buzzer and retunes it instead of restarting', () => {
     const { audio, tones } = bank()
     tones.update({ z1: 0.25, z2: 1 }, false)

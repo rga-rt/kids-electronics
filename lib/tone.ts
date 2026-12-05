@@ -9,6 +9,8 @@ const PITCH_SPAN_HZ = 400
 const GLIDE_S = 0.01
 const RELEASE_S = 0.003
 const STOP_AFTER_S = 0.015
+/** The most all the voices may add up to: one shared master gain scales them down past it, so many buzzers never clip. */
+const HEADROOM = 0.9
 
 interface Voice { ctx: AudioContext; osc: OscillatorNode; gain: GainNode }
 
@@ -18,6 +20,16 @@ export function createToneBank(ctxFactory: () => AudioContext | null): {
   stopAll(): void
 } {
   const voices = new Map<string, Voice>()
+  let master: { ctx: AudioContext; gain: GainNode } | null = null
+
+  function masterFor(ctx: AudioContext): GainNode {
+    if (master?.ctx !== ctx) {
+      const gain = ctx.createGain()
+      gain.connect(ctx.destination)
+      master = { ctx, gain }
+    }
+    return master.gain
+  }
 
   function stop(id: string) {
     const v = voices.get(id)
@@ -37,7 +49,7 @@ export function createToneBank(ctxFactory: () => AudioContext | null): {
     osc.frequency.setValueAtTime(hz, ctx.currentTime)
     gain.gain.setValueAtTime(0, ctx.currentTime)
     osc.connect(gain)
-    gain.connect(ctx.destination)
+    gain.connect(masterFor(ctx))
     osc.start()
     return { ctx, osc, gain }
   }
@@ -52,14 +64,17 @@ export function createToneBank(ctxFactory: () => AudioContext | null): {
         const ctx = ctxFactory()
         if (!ctx) return
         resumeIfSuspended(ctx)
+        let total = 0
         for (const [id, raw] of wanted) {
           const level = Math.min(1, raw)
+          total += MAX_TONE_GAIN * level
           const hz = PITCH_BASE_HZ + PITCH_SPAN_HZ * level
           let v = voices.get(id)
           if (v) v.osc.frequency.setTargetAtTime(hz, v.ctx.currentTime, GLIDE_S)
           else voices.set(id, (v = start(ctx, hz)))
           v.gain.gain.setTargetAtTime(MAX_TONE_GAIN * level, v.ctx.currentTime, GLIDE_S)
         }
+        masterFor(ctx).gain.setTargetAtTime(Math.min(1, HEADROOM / total), ctx.currentTime, GLIDE_S)
       } catch { /* never break the workbench */ }
     },
     stopAll() {
