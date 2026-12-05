@@ -76,8 +76,8 @@ export const WORLD_2: Project[] = [
           en: 'Bring another LED. Put it on the same path, right after the first one, like train cars.',
         },
         {
-          es: 'Borra el segundo LED. Pon uno nuevo: su pata + va con el primer LED y la otra con el −. Gira la perilla.',
-          en: 'Delete the second LED. Bring a new one: its + leg goes to the first LED, the other leg to the −. Turn the knob.',
+          es: 'Borra el segundo LED y el cable del primero al −. Ahí, une la pata + de otro LED. Su otra pata, al −.',
+          en: 'Delete the second LED and the first LED’s wire to the −. Put a new LED’s + leg there. Its other leg, to the −.',
         },
       ],
     },
@@ -187,8 +187,8 @@ export const WORLD_2: Project[] = [
           en: 'Bring the lamp. After the button, make two paths: one through the buzzer and one through the lamp.',
         },
         {
-          es: 'Une el botón también con el foco. Une la otra punta del foco con el −. Luego aprieta el botón.',
-          en: 'Connect the button to the lamp too. Connect the lamp’s other end to the −. Then press the button.',
+          es: 'Une el foco con la punta del botón que va al zumbador. La otra punta del foco, al −. Luego aprieta el botón.',
+          en: 'Connect the lamp to the button end that goes to the buzzer. Connect the lamp’s other end to the −. Then press the button.',
         },
       ],
     },
@@ -343,8 +343,8 @@ export const WORLD_2: Project[] = [
       },
       {
         text: {
-          es: 'Une en fila: el +, la perilla, el motor y el −. En la perilla, usa una punta y la pata central.',
-          en: 'Connect in a row: the +, knob, motor and −. On the knob, use one end and the middle leg.',
+          es: 'Une en fila: el + de la pila, la perilla, el motor y el −. En la perilla, usa una punta y la pata central.',
+          en: 'Connect in a row: the battery’s +, the knob, the motor and the −. On the knob, use one end and the middle leg.',
         },
         check: { type: 'lit', kind: 'motor' },
       },
@@ -374,8 +374,8 @@ export const WORLD_2: Project[] = [
           en: 'Put the switch on the same path, in a row with the knob and the motor.',
         },
         {
-          es: 'Borra el cable del + de la pila. Une el + con el interruptor, y el interruptor con la perilla. ¡Prueba los dos!',
-          en: 'Delete the wire on the battery’s +. Connect the + to the switch, and the switch to the knob. Try them both!',
+          es: 'Borra el cable del + de la pila. Une el + al interruptor, y el interruptor a la pata que tenía ese cable. ¡Pruébalos!',
+          en: 'Delete the wire on the battery’s +. Connect the + to the switch, and the switch to the leg that had that wire. Try both!',
         },
       ],
     },

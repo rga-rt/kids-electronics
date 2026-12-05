@@ -13,6 +13,8 @@ export interface Edit {
   dropParts?: string[]
   /** Wires to delete, by their two ends (either order). */
   dropWires?: [TerminalId, TerminalId][]
+  /** Wires deleted when they are there (a hint's "and the wire from … to …" a kid may already have removed). */
+  dropWiresIfAny?: [TerminalId, TerminalId][]
   /** Every wire on these terminals is deleted. */
   dropWiresAt?: TerminalId[]
   /** Delete every wire. */
@@ -28,13 +30,16 @@ const partOf = (t: TerminalId) => t.split(':')[0]!
 export function edit(doc: CircuitDoc, e: Edit): CircuitDoc {
   const gone = new Set(e.dropParts ?? [])
   const at = new Set<string>(e.dropWiresAt ?? [])
-  const pairs = (e.dropWires ?? []).map(([a, b]) => `${a}|${b}`)
+  const pairs = [...(e.dropWires ?? []), ...(e.dropWiresIfAny ?? [])].map(([a, b]) => `${a}|${b}`)
   const wires = e.dropAllWires ? [] : doc.wires.filter((w) =>
     !gone.has(partOf(w.from)) && !gone.has(partOf(w.to))
     && !at.has(w.from) && !at.has(w.to)
     && !pairs.includes(`${w.from}|${w.to}`) && !pairs.includes(`${w.to}|${w.from}`))
   const removed = doc.wires.length - wires.length
   if ((e.dropWires?.length ?? 0) + (e.dropWiresAt?.length ?? 0) > 0 && removed === 0) throw new Error('the hint deletes a wire that is not there')
+  for (const [a, b] of e.dropWires ?? []) {
+    if (!doc.wires.some((w) => (w.from === a && w.to === b) || (w.from === b && w.to === a))) throw new Error(`the hint deletes a wire that is not there: ${a}–${b}`)
+  }
   const parts = [...doc.parts.filter((p) => !gone.has(p.id)), ...(e.addParts ?? [])].map((p) =>
     e.set?.[p.id] ? { ...p, params: { ...p.params, ...e.set[p.id] } } : p)
   return { parts, wires: [...wires, ...(e.addWires ?? []).map(([a, b]) => wire(a, b))] }
@@ -48,17 +53,17 @@ export const GUIDED_BUILDS: Record<string, () => CircuitDoc> = Object.fromEntrie
 /** Each last hint, quoted, with the edit it names. */
 export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
   'w2-p1': {
-    // Read after hint 2, with a second LED in the path either way round (W2_P1_AFTER_HINT_2): deleting it takes
-    // its wires along, so the new one starts clean.
-    quote: 'Borra el segundo LED. Pon uno nuevo: su pata + va con el primer LED y la otra con el −. Gira la perilla.',
-    edit: { dropParts: ['l2'], addParts: [led('l3')], addWires: [['led:b', 'l3:a'], ['l3:b', 'bat:b']] },
+    // Read after hint 2, with a second LED in the path (W2_P1_AFTER_HINT_2): deleting it takes its wires along,
+    // and the first LED's old wire to the − goes too when the kid kept it.
+    quote: 'Borra el segundo LED y el cable del primero al −. Ahí, une la pata + de otro LED. Su otra pata, al −.',
+    edit: { dropParts: ['l2'], dropWiresIfAny: [['led:b', 'bat:b']], addParts: [led('l3')], addWires: [['led:b', 'l3:a'], ['l3:b', 'bat:b']] },
   },
   'w2-p2': {
     quote: 'Borra los cables. Une una punta de cada foco con el +, y la otra punta de cada foco con el −.',
     edit: { dropAllWires: true, addWires: [['bat:a', 'l1:a'], ['bat:a', 'l2:a'], ['l1:b', 'bat:b'], ['l2:b', 'bat:b']] },
   },
   'w2-p3': {
-    quote: 'Une el botón también con el foco. Une la otra punta del foco con el −. Luego aprieta el botón.',
+    quote: 'Une el foco con la punta del botón que va al zumbador. La otra punta del foco, al −. Luego aprieta el botón.',
     edit: { addParts: [lamp('l1')], addWires: [['btn:b', 'l1:a'], ['l1:b', 'bat:b']] },
   },
   'w2-p4': {
@@ -70,8 +75,8 @@ export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
     edit: { dropParts: ['bat'], addParts: [bat(9, 'bat9')], addWires: [['bat9:a', 'm:a'], ['m:b', 'bat9:b']] },
   },
   'w2-p6': {
-    // The switch comes from the tray open; "¡Prueba los dos!" leaves it closed after trying it.
-    quote: 'Borra el cable del + de la pila. Une el + con el interruptor, y el interruptor con la perilla. ¡Prueba los dos!',
+    // The switch comes from the tray open; "¡Pruébalos!" leaves it closed after trying it.
+    quote: 'Borra el cable del + de la pila. Une el + al interruptor, y el interruptor a la pata que tenía ese cable. ¡Pruébalos!',
     edit: {
       dropWires: [['bat:a', 'k:a']],
       addParts: [part('sw', 'switch', { closed: false })],
@@ -83,22 +88,95 @@ export const LAST_HINT_EDITS: Record<string, { quote: string; edit: Edit }> = {
 
 /**
  * w2-p1 after hint 2 ("Trae otro LED. Ponlo en el mismo camino, justo después del primero"): the second LED
- * after the first, the right way round or backwards.
+ * after the first, the right way round or backwards, with the first LED's wire to the − moved onto it or kept
+ * (kept, the second LED has both ends on the − and stays dark).
  */
-export const W2_P1_AFTER_HINT_2: Record<'right' | 'reversed', Edit> = {
+export const W2_P1_AFTER_HINT_2 = {
   right: { dropWires: [['led:b', 'bat:b']], addParts: [led('l2')], addWires: [['led:b', 'l2:a'], ['l2:b', 'bat:b']] },
   reversed: { dropWires: [['led:b', 'bat:b']], addParts: [led('l2')], addWires: [['led:b', 'l2:b'], ['l2:a', 'bat:b']] },
-}
+  rightKept: { addParts: [led('l2')], addWires: [['led:b', 'l2:a'], ['l2:b', 'bat:b']] },
+  reversedKept: { addParts: [led('l2')], addWires: [['led:b', 'l2:b'], ['l2:a', 'bat:b']] },
+} satisfies Record<string, Edit>
+export type AfterHint2 = keyof typeof W2_P1_AFTER_HINT_2
 
 /** Where each last hint is read: the guided build, or (w2-p1) the bench after hint 2. */
-export function beforeLastHint(id: string, w2p1: 'right' | 'reversed' = 'right'): CircuitDoc {
+export function beforeLastHint(id: string, w2p1: AfterHint2 = 'right'): CircuitDoc {
   const g = GUIDED_BUILDS[id]!()
   return id === 'w2-p1' ? edit(g, W2_P1_AFTER_HINT_2[w2p1]) : g
 }
 
 /** The bench after following the last hint. */
-export const afterLastHint = (id: string, w2p1: 'right' | 'reversed' = 'right'): CircuitDoc =>
+export const afterLastHint = (id: string, w2p1: AfterHint2 = 'right'): CircuitDoc =>
   edit(beforeLastHint(id, w2p1), LAST_HINT_EDITS[id]!.edit)
+
+export interface HintPath { name: string; before: CircuitDoc; edit: Edit }
+
+/** w2-p3's guided loop with the button either way round: `near` is its end on the battery's +. */
+function doorbell(near: 'a' | 'b'): CircuitDoc {
+  const far = near === 'a' ? 'b' : 'a'
+  return { parts: [bat(3), part('btn', 'button', { closed: false }), part('bz', 'buzzer')], wires: [wire('bat:a', `btn:${near}`), wire(`btn:${far}`, 'bz:a'), wire('bz:b', 'bat:b')] }
+}
+
+/** w2-p6's guided row with any legs step 3 allows ("una punta y la pata central"): `plus` on the battery's +, `motor` to the motor. */
+function knobFan(plus: 'a' | 'b' | 'w', toMotor: 'a' | 'b' | 'w'): CircuitDoc {
+  return { parts: [bat(9), part('k', 'knob', { ohms: 50, position: 0.5 }), part('m', 'motor')], wires: [wire('bat:a', `k:${plus}`), wire(`k:${toMotor}`, 'm:a'), wire('m:b', 'bat:b')] }
+}
+const KNOB_LEGS = [['a', 'w'], ['b', 'w'], ['w', 'a'], ['w', 'b']] as const
+const freeLeg = (plus: string, toMotor: string) => (['a', 'b', 'w'] as const).find((l) => l !== plus && l !== toMotor)!
+
+/**
+ * Every bench a last hint can be read on, and every choice its wording leaves to the kid, followed as worded.
+ * Each must meet the challenge safely.
+ */
+export const HINT_PATHS: Record<'w2-p1' | 'w2-p3' | 'w2-p6', () => HintPath[]> = {
+  'w2-p1': () => (Object.keys(W2_P1_AFTER_HINT_2) as AfterHint2[]).map((from) => ({ name: `second LED ${from}`, before: beforeLastHint('w2-p1', from), edit: LAST_HINT_EDITS['w2-p1']!.edit })),
+  'w2-p3': () => (['a', 'b'] as const).flatMap((near) => {
+    const toBuzzer = near === 'a' ? 'btn:b' : 'btn:a'
+    return (['a', 'b'] as const).map((lampEnd) => ({
+      name: `button ${near} on the +, lamp by its ${lampEnd} end`,
+      before: doorbell(near),
+      edit: { addParts: [lamp('l1')], addWires: [[toBuzzer, `l1:${lampEnd}`], [`l1:${lampEnd === 'a' ? 'b' : 'a'}`, 'bat:b']] } satisfies Edit,
+    }))
+  }),
+  'w2-p6': () => KNOB_LEGS.map(([plus, toMotor]) => ({
+    name: `knob ${plus} on the +, ${toMotor} to the motor`,
+    before: knobFan(plus, toMotor),
+    edit: {
+      dropWires: [['bat:a', `k:${plus}`]],
+      addParts: [part('sw', 'switch', { closed: false })],
+      addWires: [['bat:a', 'sw:a'], ['sw:b', `k:${plus}`]],
+      set: { sw: { closed: true } },
+    } satisfies Edit,
+  })),
+}
+
+/** The choices the old hint wording also allowed, which never meet the challenge (why the hints now name them). */
+export const OLD_WORDING_DEAD_ENDS: Record<'w2-p1' | 'w2-p3' | 'w2-p6', () => HintPath[]> = {
+  // "Borra el segundo LED. Pon uno nuevo: su pata + va con el primer LED y la otra con el −", old wire kept.
+  'w2-p1': () => (['rightKept', 'reversedKept'] as const).map((from) => ({
+    name: `second LED ${from}, old wire left`,
+    before: beforeLastHint('w2-p1', from),
+    edit: { dropParts: ['l2'], addParts: [led('l3')], addWires: [['led:b', 'l3:a'], ['l3:b', 'bat:b']] },
+  })),
+  // "Une el botón también con el foco": the button's end on the battery.
+  'w2-p3': () => (['a', 'b'] as const).map((near) => ({
+    name: `button ${near} on the +, lamp on that end`,
+    before: doorbell(near),
+    edit: { addParts: [lamp('l1')], addWires: [[`btn:${near}`, 'l1:a'], ['l1:b', 'bat:b']] },
+  })),
+  // "…y el interruptor con la perilla": the knob's leg that was free all along. With the slider on the + the
+  // current then crosses the whole track (a constant 50 Ω); with an end leg on the + the free end still works.
+  'w2-p6': () => KNOB_LEGS.filter(([plus]) => plus === 'w').map(([plus, toMotor]) => ({
+    name: `knob ${plus} on the +, switch to the free leg ${freeLeg(plus, toMotor)}`,
+    before: knobFan(plus, toMotor),
+    edit: {
+      dropWires: [['bat:a', `k:${plus}`]],
+      addParts: [part('sw', 'switch', { closed: false })],
+      addWires: [['bat:a', 'sw:a'], ['sw:b', `k:${freeLeg(plus, toMotor)}`]],
+      set: { sw: { closed: true } },
+    },
+  })),
+}
 
 /** Every way the circuit can be: switches and buttons closed and open, knobs at both ends and the middle. */
 function variants(doc: CircuitDoc): CircuitDoc[] {

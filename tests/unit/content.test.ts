@@ -9,7 +9,7 @@ import { evaluate } from '../../lib/checks'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { SOLUTIONS, bat, btn, healthy, led, loop, part, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
-import { GUIDED_BUILDS, LAST_HINT_EDITS, W2_P1_AFTER_HINT_2, afterLastHint, beforeLastHint, dangers, edit } from './fixtures/world2-hints'
+import { GUIDED_BUILDS, HINT_PATHS, LAST_HINT_EDITS, OLD_WORDING_DEAD_ENDS, W2_P1_AFTER_HINT_2, afterLastHint, beforeLastHint, dangers, edit } from './fixtures/world2-hints'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
 const byId = (id: string) => WORLD_1.find((p) => p.id === id)!
@@ -311,8 +311,8 @@ describe('World 2 content', () => {
     const wiring = byId2('w2-p1').guided.find((s) => s.check.type === 'lit')!.text
     expect(wiring.es).toContain('pata + del LED')
     expect(wiring.en).toContain('LED’s + leg')
-    expect(byId2('w2-p1').challenge.hints[2].es).toContain('su pata + va con el primer LED')
-    expect(byId2('w2-p1').challenge.hints[2].en).toContain('its + leg goes to the first LED')
+    expect(byId2('w2-p1').challenge.hints[2].es).toContain('el cable del primero al −. Ahí, une la pata + de otro LED')
+    expect(byId2('w2-p1').challenge.hints[2].en).toContain('the first LED’s wire to the −. Put a new LED’s + leg there')
   })
 
   for (const p of WORLD_2) {
@@ -447,6 +447,43 @@ describe('World 2 content', () => {
         expect(dangers(doc), from).toEqual([])
       }
       expect(W2_P1_AFTER_HINT_2.reversed.addWires).toContainEqual(['led:b', 'l2:b'])
+    })
+
+    it('w2-p1: a second LED added while the first LED’s wire to the − stays is dark, either way round', () => {
+      for (const from of ['rightKept', 'reversedKept'] as const) {
+        expect(evaluate(byId2('w2-p1').challenge.check, beforeLastHint('w2-p1', from), healthy), from).toBe(false)
+      }
+    })
+
+    for (const id of ['w2-p1', 'w2-p3', 'w2-p6'] as const) {
+      it(`${id}: the last hint, followed as worded, meets the challenge safely from every bench and every choice it leaves open`, () => {
+        const paths = HINT_PATHS[id]()
+        expect(paths.length).toBeGreaterThanOrEqual(2)
+        for (const { name, before, edit: e } of paths) {
+          const doc = edit(before, e)
+          expect(evaluate(byId2(id).challenge.check, doc, healthy), name).toBe(true)
+          expect(dangers(doc), name).toEqual([])
+        }
+      })
+
+      it(`${id}: the choices the old hint wording allowed are dead ends (why the hint names them)`, () => {
+        for (const { name, before, edit: e } of OLD_WORDING_DEAD_ENDS[id]()) {
+          expect(evaluate(byId2(id).challenge.check, edit(before, e), healthy), name).toBe(false)
+        }
+      })
+    }
+
+    it('w2-p3 and w2-p6: the last hint names the button end and the knob leg', () => {
+      expect(byId2('w2-p3').challenge.hints[2].es).toContain('la punta del botón que va al zumbador')
+      expect(byId2('w2-p3').challenge.hints[2].en).toContain('the button end that goes to the buzzer')
+      expect(byId2('w2-p6').challenge.hints[2].es).toContain('la pata que tenía ese cable')
+      expect(byId2('w2-p6').challenge.hints[2].en).toContain('the leg that had that wire')
+    })
+
+    it('w2-p6: step 3 says the battery’s +, not just "el +" (the motor has a + too)', () => {
+      const step = byId2('w2-p6').guided[2]!.text
+      expect(step.es).toContain('el + de la pila')
+      expect(step.en).toContain('the battery’s +')
     })
 
     it('w2-p5: 3 V spins the motor but does not launch it', () => {
