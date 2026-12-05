@@ -187,6 +187,35 @@ describe('upgrading a Release 0 device (IndexedDB v1)', () => {
     expect(await s.getProgress('p1')).toEqual(progress)
   })
 
+  it('a second tab whose open is queued behind the blocked upgrade (no blocked event of its own) waits too', async () => {
+    g.indexedDB = new IDBFactory()
+    const oldTab = await openRelease0()
+    const first = vi.fn()
+    const second = vi.fn()
+    const tabs = [openStorage(100, first)]
+    await new Promise((r) => setTimeout(r, 20))
+    let settled = false
+    tabs.push(openStorage(100, second).then((s) => { settled = true; return s }))
+    await new Promise((r) => setTimeout(r, 800))
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(settled).toBe(false)
+
+    oldTab.close()
+    for (const s of await Promise.all(tabs)) {
+      expect(s.persistent).toBe(true)
+      expect(await s.listProfiles()).toEqual([profile])
+    }
+  })
+
+  it('falls back to memory when an open hangs on a device with no Release 0 database to upgrade', async () => {
+    const fresh = new IDBFactory()
+    g.indexedDB = { open: () => new IDBOpenDBRequest(), databases: () => fresh.databases() }
+    const onBlocked = vi.fn()
+    expect((await openStorage(50, onBlocked)).persistent).toBe(false)
+    expect(onBlocked).not.toHaveBeenCalled()
+  })
+
   it('keeps waiting while an old Release 0 tab blocks the upgrade past the gate, then loads everything once it closes', async () => {
     g.indexedDB = new IDBFactory()
     const oldTab = await openRelease0() // like Release 0, it ignores versionchange

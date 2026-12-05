@@ -119,6 +119,19 @@ class MemoryFirstStorage implements Storage {
 
 const OPEN_TIMEOUT_MS = 2500
 
+/** Is a Release 0 database (version 1) still waiting for our upgrade? False when unknown. */
+async function upgradePending(): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const list = await Promise.race([indexedDB.databases(), new Promise<undefined>((r) => { timer = setTimeout(r, 500) })])
+    return list?.some((d) => d.name === DB_NAME && (d.version ?? 0) < 2) ?? false
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 /**
  * IndexedDB 'chispa' v2 (stores 'profiles', 'progress', 'circuits'); falls back to memory with persistent=false.
  *
@@ -126,7 +139,9 @@ const OPEN_TIMEOUT_MS = 2500
  * - blocked: an older tab still holds the database (Release 0 never lets go of it). We keep waiting, however
  *   long, and call `onBlocked` once so the app can ask the kid to close it. Falling back to memory here would
  *   show an empty app, where a kid could make a throwaway profile, and would never recover.
- * - hung (no `blocked` event): we fall back to memory, and close the open if it ever finishes.
+ *   An open queued behind another tab's blocked upgrade gets no `blocked` event of its own: the Release 0
+ *   database still at version 1 at the gate tells it apart, and it waits the same way.
+ * - hung (no `blocked` event, nothing to upgrade): we fall back to memory, and close the open if it ever finishes.
  */
 export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS, onBlocked?: () => void): Promise<Storage> {
   const fallback = () => new MemoryFirstStorage(null)
@@ -157,7 +172,7 @@ export async function openStorage(timeoutMs = OPEN_TIMEOUT_MS, onBlocked?: () =>
     let opened: IDBPDatabase | null
     if (first !== 'gate') {
       opened = first as unknown as IDBPDatabase | null
-    } else if (blocked) {
+    } else if (blocked || (await upgradePending())) {
       onBlocked?.()
       opened = (await opening.catch(() => null)) as unknown as IDBPDatabase | null
     } else {
