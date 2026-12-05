@@ -13,7 +13,7 @@ export default defineNuxtConfig({
   modules: ['@pinia/nuxt', '@nuxtjs/i18n', '@vite-pwa/nuxt'],
   // Offline-first: every built asset (js, css, html, fonts, icons, worker + i18n chunks) is precached; SPA routes fall back to index.html.
   pwa: {
-    // 'prompt': a new version waits and is applied only at a safe point (plugins/safe-update.client.ts).
+    // 'prompt': a new version waits and is applied, and each tab reloaded into it, only at a safe point.
     registerType: 'prompt',
     strategies: 'generateSW',
     manifest: {
@@ -40,7 +40,9 @@ export default defineNuxtConfig({
       cleanupOutdatedCaches: true,
     },
     maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-    client: { installPrompt: false },
+    // plugins/safe-update.client.ts registers the worker itself: the module's plugin reloads every tab as soon as
+    // any tab applies an update, even mid-project. ($pwa is then the module's disabled stand-in: nothing reads it.)
+    client: { installPrompt: false, registerPlugin: false },
     devOptions: { enabled: false },
   },
   // Visit counting (GA4, page views only, no ad signals — lib/analytics.ts). Off unless NUXT_PUBLIC_GA_ID is set at build time.
