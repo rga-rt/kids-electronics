@@ -79,6 +79,27 @@ for (const [width, height, tag] of [[1024, 600, '1024'], [390, 844, '390']] as c
   })
 }
 
+test('a battery and a buzzer placed in the Taller libre are still there after a reload; Mis circuitos lists "Mi circuito 1"', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 })
+  const cdp = await page.context().newCDPSession(page)
+  await onboard(page)
+  await page.locator('[data-action="sandbox"]').tap()
+  await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
+  await dropFromTray(page, cdp, 'battery', 0.3, 0.5)
+  await dropFromTray(page, cdp, 'buzzer', 0.7, 0.5)
+  await expect(page.locator('[data-part-id]')).toHaveCount(2)
+  await page.waitForTimeout(1200) // past the autosave second
+  await expect(page.locator('[data-saved]')).toBeVisible() // saved by the timer, not just on the way out
+  await page.reload()
+  await expect(page.locator('[data-part-id]')).toHaveCount(2)
+  await expect(page.locator('[data-part-id][data-kind="battery"]')).toHaveCount(1)
+  await expect(page.locator('[data-part-id][data-kind="buzzer"]')).toHaveCount(1)
+  await page.locator('[data-action="my-circuits"]').tap()
+  const items = page.locator('[data-sheet="circuits"] [data-circuit-item]')
+  await expect(items).toHaveCount(1)
+  await expect(items).toContainText('Mi circuito 1')
+})
+
 test('"Llévalo al taller libre" copies a finished project into a new circuit and opens it', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 })
   const cdp = await page.context().newCDPSession(page)

@@ -31,6 +31,18 @@ export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx
   await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
 }
 
+/** First launch to the map, by touch, as Sofi (10, Lumi). Needs `hasTouch` and a Spanish locale. */
+export async function onboard(page: Page) {
+  await page.goto('/')
+  await page.locator('#name').fill('Sofi')
+  await page.getByTestId('next').tap()
+  await page.locator('[data-age="10"]').tap()
+  await page.getByTestId('next').tap()
+  await page.locator('[data-avatar="lumi"]').tap()
+  await page.getByTestId('go').tap()
+  await page.waitForURL(/\/mapa$/)
+}
+
 export const terminal = (page: Page, id: string, p: 'a' | 'b') => centre(page, `[data-terminal="${id}:${p}"]`)
 export const partId = async (page: Page, kind: string, n = 0) =>
   (await page.locator(`[data-part-id][data-kind="${kind}"]`).nth(n).getAttribute('data-part-id'))!

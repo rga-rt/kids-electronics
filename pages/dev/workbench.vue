@@ -42,6 +42,48 @@ function perf50Doc(): CircuitDoc {
   }
   return { parts, wires }
 }
+// ?fixture=perf50knobs: 50 parts with 4 knobs, 2 motors and 2 buzzers (plus battery, switch and 20 resistor+LED
+// branches) for the knob-turning perf gate. Knobs k0 and k1 drive the motors, k2 a buzzer and k3 an LED;
+// nothing overloads and no motor launches with k0 between 0.3 and 0.7.
+const perf50knobs = route.query.fixture === 'perf50knobs'
+function perf50KnobsDoc(): CircuitDoc {
+  const parts: PlacedPart[] = [
+    { id: 'bat', kind: 'battery', x: 40, y: 300, rotation: 0, params: { voltage: 9 } },
+    { id: 'sw', kind: 'switch', x: 900, y: 40, rotation: 0, params: { closed: true } },
+    ...[50, 50, 1000, 1000].map((ohms, i): PlacedPart => ({ id: `k${i}`, kind: 'knob', x: 160 + i * 180, y: 50, rotation: 0, params: { ohms, position: 0.5 } })),
+    { id: 'm0', kind: 'motor', x: 160, y: 160, rotation: 0, params: {} },
+    { id: 'm1', kind: 'motor', x: 340, y: 160, rotation: 0, params: {} },
+    { id: 'bz0', kind: 'buzzer', x: 520, y: 160, rotation: 0, params: {} },
+    { id: 'bz1', kind: 'buzzer', x: 900, y: 160, rotation: 0, params: {} },
+  ]
+  const wires: Wire[] = []
+  const wire = (from: Wire['from'], to: Wire['to']) => wires.push({ id: `w${wires.length}`, from, to })
+  // Knob as a variable resistor (end a and the slider) in front of each load.
+  const behind = (knob: string, load: string) => {
+    wire('bat:a', `${knob}:a`)
+    wire(`${knob}:w`, `${load}:a`)
+    wire(`${load}:b`, 'bat:b')
+  }
+  behind('k0', 'm0')
+  behind('k1', 'm1')
+  behind('k2', 'bz0')
+  wire('bat:a', 'k3:a')
+  wire('k3:w', 'r0:a')
+  wire('bat:a', 'sw:a')
+  wire('sw:b', 'bz1:a')
+  wire('bz1:b', 'bat:b')
+  for (let i = 0; i < 20; i++) {
+    const x = 160 + (i % 7) * 120
+    const y = 260 + Math.floor(i / 7) * 130
+    parts.push({ id: `r${i}`, kind: 'resistor', x, y, rotation: 0, params: { ohms: 680 } })
+    parts.push({ id: `l${i}`, kind: 'led', x, y: y + 60, rotation: 0, params: { color: 'red' } })
+    // r0 is fed by knob k3 (above); the others straight from the battery.
+    if (i > 0) wire('bat:a', `r${i}:a`)
+    wire(`r${i}:b`, `l${i}:a`)
+    wire(`l${i}:b`, 'bat:b')
+  }
+  return { parts, wires }
+}
 // ?demo=pop: 9 V straight into a red LED with no resistor, so the LED overloads and pops.
 // ?demo=lamp: a 3 V battery lighting a lamp (to switch the battery's voltage by hand).
 // ?demo=knob: 9 V, 330 Ω and a 1 kΩ knob dimming a red LED (laid out to fit a portrait phone too).
@@ -81,7 +123,7 @@ function outputsDoc(): CircuitDoc {
     ],
   }
 }
-store.loadDoc(perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
+store.loadDoc(perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
     { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },

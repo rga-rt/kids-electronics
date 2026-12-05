@@ -5,7 +5,7 @@ const sw = readFileSync(`${dir}/sw.js`, 'utf8')
 const urls = [...sw.matchAll(/url:[`"']([^`"']+)[`"']/g)].map(m => m[1])
 const has = re => urls.some(u => re.test(u))
 const problems = []
-const need = [[/latin-[0-9]+-normal.*\.woff2$/, 'latin woff2 fonts'], [/latin-ext-[0-9]+-normal.*\.woff2$/, 'latin-ext woff2 fonts'], [/worker-.*\.js$/, 'engine worker chunk'], [/icons\/icon-192\.png/, '192 icon'], [/icons\/icon-512\.png/, '512 icon'], [/icons\/icon-maskable-512\.png/, 'maskable icon'], [/^\/$|^index\.html$/, 'index.html (/)'], [/\.css$/, 'css'], [/manifest\.webmanifest$/, 'manifest']]
+const need = [[/latin-[0-9]+-normal.*\.woff2$/, 'latin woff2 fonts'], [/latin-ext-[0-9]+-normal.*\.woff2$/, 'latin-ext woff2 fonts'], [/worker-.*\.js$/, 'engine worker chunk'], [/icons\/icon-192\.png/, '192 icon'], [/icons\/icon-512\.png/, '512 icon'], [/icons\/icon-maskable-512\.png/, 'maskable icon'], [/^\/$|^index\.html$/, 'index.html (/)'], [/\.css$/, 'css'], [/manifest\.webmanifest$/, 'manifest'], [/^taller$/, 'prerendered /taller'], [/^proyecto\/w1-p1$/, 'prerendered World 1 projects'], [/^proyecto\/w2-p6$/, 'prerendered World 2 projects']]
 for (const [re, label] of need) if (!has(re)) problems.push(`precache missing ${label}`)
 // Fonts: Baloo 2 latin + latin-ext, woff2 only (assets/css/fonts.css).
 for (const u of urls) if (/\.woff$/.test(u) || (/\.woff2$/.test(u) && !/latin(-ext)?-[0-9]+-normal/.test(u))) problems.push(`unexpected font: ${u}`)
