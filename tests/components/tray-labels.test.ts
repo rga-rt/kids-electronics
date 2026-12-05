@@ -41,6 +41,15 @@ describe('tray value labels', () => {
     }
   })
 
+  it('shows the transistor with its name, the lime border and its labelled pins', async () => {
+    const w = await mountSuspended(Tray, { props: { items: [{ kind: 'transistor' }] } })
+    const item = w.find('[data-tray-item="transistor"]')
+    expect(item.attributes('aria-label')).toBe('Transistor')
+    expect(item.classes()).toContain('border-lime')
+    expect(item.find('[data-value]').exists()).toBe(false)
+    expect(item.findAll('[data-pin-label]').map((t) => t.text())).toEqual(['B', 'C', 'E'])
+  })
+
   it('names each LED colour, and paints the LED art in it', async () => {
     const w = await mountSuspended(Tray, {
       props: { items: (['red', 'yellow', 'green', 'blue'] as const).map((color) => ({ kind: 'led' as const, params: { color } })) },

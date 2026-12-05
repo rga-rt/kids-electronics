@@ -11,7 +11,8 @@
     "button": "Button",
     "knob": "Dimmer knob",
     "buzzer": "Buzzer",
-    "motor": "Motor"
+    "motor": "Motor",
+    "transistor": "Transistor"
   },
   "terminal": {
     "label": "{part} terminal {pole}",
@@ -19,7 +20,10 @@
     "minus": "−",
     "a": "A",
     "b": "B",
-    "w": "middle"
+    "w": "middle",
+    "collector": "collector",
+    "base": "base",
+    "emitter": "emitter"
   },
   "workbench": {
     "knobSlider": "Knob position",

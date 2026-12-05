@@ -16,6 +16,11 @@ export const POT_MIN_R = 1 // ohms: a knob section never drops below this, even 
 export const LAMP_NOMINAL_W = 0.9 // the lamp's rated power: full brightness
 export const LED_NOMINAL_A = 0.02 // the LED's rated current: full brightness, and where Vf is specified
 export const GMIN = 1e-12 // siemens from every node to its island reference
+// The NPN transistor: Ebers-Moll transport model, the same numbers as the ngspice reference (scripts/ngspice-ref.mjs).
+export const NPN_IS = 1e-14 // amps: junction saturation current
+export const NPN_BF = 100 // forward current gain
+export const NPN_BR = 1 // reverse current gain
+export const NPN_VT = 0.025852 // volts: thermal voltage at 27 °C
 
 /** Norton source of a battery, or null when its voltage is invalid. */
 export function batteryNorton(p: NetPart): { v: number; r: number } | null {

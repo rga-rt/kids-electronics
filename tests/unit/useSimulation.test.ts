@@ -6,7 +6,7 @@ import type { Netlist, SolveResult } from '../../engine/types'
 
 const mk = (id: string): Netlist => ({ parts: [{ id, kind: 'wire', nodes: { a: 'x', b: 'y' }, params: {} }] })
 const netA = mk('A'), netB = mk('B'), netC = mk('C')
-const res = (n: number): SolveResult => ({ ok: true, parts: { p: { current: n, voltage: n, power: n } }, iterations: n })
+const res = (n: number): SolveResult => ({ ok: true, parts: { p: { current: n, voltage: n, power: n } }, iterations: n, nodes: {}, islands: {} })
 const rA = res(1), rC = res(3)
 
 describe('useSimulation bridge', () => {

@@ -11,7 +11,8 @@
     "button": "Botón",
     "knob": "Perilla",
     "buzzer": "Zumbador",
-    "motor": "Motor"
+    "motor": "Motor",
+    "transistor": "Transistor"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",
@@ -19,7 +20,10 @@
     "minus": "−",
     "a": "A",
     "b": "B",
-    "w": "central"
+    "w": "central",
+    "collector": "colector",
+    "base": "base",
+    "emitter": "emisor"
   },
   "workbench": {
     "knobSlider": "Posición de la perilla",

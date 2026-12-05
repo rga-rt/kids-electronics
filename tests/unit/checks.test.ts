@@ -212,7 +212,7 @@ describe('evaluate with a known result', () => {
 
   it('uses the known result instead of solving again', () => {
     const doc = loop(bat(3), lamp('l1'))
-    const dark: SolveResult = { ok: true, iterations: 1, parts: Object.fromEntries(toNetlist(doc, healthy).parts.map((p) => [p.id, { current: 0, voltage: 0, power: 0 }])) }
+    const dark: SolveResult = { ok: true, iterations: 1, nodes: {}, islands: {}, parts: Object.fromEntries(toNetlist(doc, healthy).parts.map((p) => [p.id, { current: 0, voltage: 0, power: 0 }])) }
     expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy)).toBe(true)
     expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy, dark)).toBe(false)
   })

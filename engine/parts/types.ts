@@ -4,6 +4,8 @@ import type { NetPart, PartResult } from '../types'
 export interface Stamper {
   g(a: string, b: string, siemens: number): void // conductance between two node ids
   i(from: string, to: string, amps: number): void // ideal current source pushing `amps` out of `to`, back in at `from`
+  /** Voltage-controlled current source: `siemens × (v(cp) − v(cn))` flows through it from `from` to `to`. */
+  vccs(from: string, to: string, cp: string, cn: string, siemens: number): void
 }
 
 /** One part's nonlinear companion model: re-stamped on every Newton iteration from the latest node voltages. */

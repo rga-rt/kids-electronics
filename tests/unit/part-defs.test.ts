@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
 import { MODELS } from '../../engine/parts'
-import { PART_DEFS } from '../../lib/circuit/parts'
+import { PART_DEFS, terminalKey } from '../../lib/circuit/parts'
 import { pinOf, terminalPosition, terminalsOf } from '../../lib/circuit/geometry'
 import type { PlaceableKind, PlacedPart } from '../../lib/circuit/doc'
 import { useWorkbenchStore } from '../../stores/workbench'
@@ -34,6 +34,17 @@ describe('PART_DEFS', () => {
     expect(PART_DEFS.motor.poles).toEqual({ a: 'plus', b: 'minus' })
     expect([es.parts.buzzer, en.parts.buzzer, es.parts.motor, en.parts.motor]).toEqual(['Zumbador', 'Buzzer', 'Motor', 'Motor'])
   })
+  it('defines the transistor: square, base left, collector top right, emitter bottom right, each pin by name', () => {
+    expect(PART_DEFS.transistor.size).toEqual({ w: 88, h: 88 })
+    expect(PART_DEFS.transistor.pins).toEqual({ c: { dx: 22, dy: -44 }, b: { dx: -44, dy: 0 }, e: { dx: 22, dy: 44 } })
+    expect(PART_DEFS.transistor.poles).toBeUndefined()
+    expect(PART_DEFS.transistor.value).toBeUndefined()
+    expect(['c', 'b', 'e'].map((pin) => es.terminal[terminalKey('transistor', pin) as keyof typeof es.terminal])).toEqual(['colector', 'base', 'emisor'])
+    expect(['c', 'b', 'e'].map((pin) => en.terminal[terminalKey('transistor', pin) as keyof typeof en.terminal])).toEqual(['collector', 'base', 'emitter'])
+    // A resistor's b pin keeps its letter: the transistor's base has a name of its own.
+    expect(terminalKey('resistor', 'b')).toBe('b')
+    expect([es.parts.transistor, en.parts.transistor]).toEqual(['Transistor', 'Transistor'])
+  })
   it('lists every part\'s value options in ascending order, without repeats', () => {
     for (const k of kinds) {
       const options = PART_DEFS[k].value?.options
@@ -46,7 +57,7 @@ describe('PART_DEFS', () => {
       for (const k of kinds) {
         expect((messages.parts as Record<string, string>)[k], k).toBeTruthy()
         for (const pin of Object.keys(PART_DEFS[k].pins)) {
-          expect((messages.terminal as Record<string, string>)[PART_DEFS[k].poles?.[pin] ?? pin], `${k}:${pin}`).toBeTruthy()
+          expect((messages.terminal as Record<string, string>)[terminalKey(k, pin)], `${k}:${pin}`).toBeTruthy()
         }
       }
     }

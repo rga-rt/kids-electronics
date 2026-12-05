@@ -17,6 +17,8 @@ const knob = (id: string, a: string, w: string, b: string, ohms: number, positio
   nodes: { a, w, b },
   params: { ohms, position },
 })
+/** An NPN transistor: collector, base, emitter. */
+export const npn = (id: string, c: string, b: string, e: string): NetPart => ({ id, kind: 'transistor', nodes: { c, b, e }, params: {} })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
   id,
   kind,
@@ -32,6 +34,19 @@ const ledSeries = (v: V, color: LedColor, ohms: number, reversed = false): Netli
     res('R', 'x', 'y', ohms),
     reversed ? led('D', 'z', 'y', color) : led('D', 'y', 'z', color),
     wire('W2', 'z', 'n'),
+  ],
+})
+
+// The transistor as a switch: a resistor from + into the base (sense wire WB), the load from + into the
+// collector (sense wire WC), the emitter on −. `load` is the motor, or an LED with its 330 Ω.
+export const npnSwitch = (baseOhms: number, load: 'motor' | 'led' = 'motor'): Netlist => ({
+  parts: [
+    bat(9),
+    res('RB', 'p', 'rb', baseOhms),
+    wire('WB', 'rb', 'b'),
+    ...(load === 'motor' ? [motor('M', 'p', 'mc')] : [res('RL', 'p', 'la', 330), led('D', 'la', 'mc', 'red')]),
+    wire('WC', 'mc', 'c'),
+    npn('T', 'c', 'b', 'n'),
   ],
 })
 
@@ -60,4 +75,9 @@ export const FIXTURES: { name: string; net: Netlist }[] = [
   { name: 'buzzer-3v', net: { parts: [bat(3), buzzer('Z', 'p', 'n')] } },
   { name: 'motor-9v', net: { parts: [bat(9), motor('M', 'p', 'n')] } },
   { name: 'motor-3v', net: { parts: [bat(3), motor('M', 'p', 'n')] } },
+  { name: 'npn-motor-1k', net: npnSwitch(1000) },
+  { name: 'npn-motor-10k', net: npnSwitch(10000) },
+  { name: 'npn-led-10k', net: npnSwitch(10000, 'led') },
+  // Base pulled down to − through 10 kΩ: the transistor is off.
+  { name: 'npn-cutoff', net: { parts: [bat(9), res('RB', 'b', 'n', 10000), motor('M', 'p', 'c'), npn('T', 'c', 'b', 'n')] } },
 ]

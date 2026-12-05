@@ -5,6 +5,7 @@ import { contact, lamp, resistor, wire } from './conductance'
 import { led } from './led'
 import { motor } from './motor'
 import { potentiometer } from './potentiometer'
+import { transistor } from './transistor'
 import type { PartModel } from './types'
 
 export { pinNode } from './types'
@@ -20,4 +21,5 @@ export const MODELS: Record<PartKind, PartModel> = {
   knob: potentiometer,
   buzzer,
   motor,
+  transistor,
 }

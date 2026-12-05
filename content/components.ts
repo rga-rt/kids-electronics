@@ -125,4 +125,23 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'Its resistance is only 10 ohms (Ω), so it draws lots of current. It can take up to 12 volts (V).',
     },
   },
+  transistor: {
+    name: { es: 'Transistor', en: 'Transistor' },
+    what: {
+      es: 'Un transistor es un interruptor sin partes que se mueven: una corriente chiquita controla una grande.',
+      en: 'A transistor is a switch with no moving parts: a tiny current controls a big one.',
+    },
+    does: {
+      es: 'Una corriente pequeña en la base (B) deja pasar una corriente cien veces mayor del colector (C) al emisor (E).',
+      en: 'A small current into the base (B) lets a current a hundred times bigger flow from the collector (C) to the emitter (E).',
+    },
+    try: {
+      es: 'Prueba: pon el motor en el colector y una resistencia de 1 kΩ en la base. Luego usa una de 10 kΩ. ¿Qué cambia?',
+      en: 'Try: put the motor on the collector and a 1 kΩ resistor on the base. Then use a 10 kΩ one. What changes?',
+    },
+    unitsNote: {
+      es: 'Nunca conectes la base directo al +: sin resistencia, se quema. Aguanta hasta 2 vatios (W).',
+      en: 'Never wire the base straight to +: with no resistor, it burns out. It can take up to 2 watts (W).',
+    },
+  },
 }

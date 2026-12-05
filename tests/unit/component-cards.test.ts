@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { COMPONENT_CARDS } from '../../content/components'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
-const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button', 'knob', 'buzzer', 'motor'] as const
+const kinds = ['battery', 'lamp', 'led', 'resistor', 'switch', 'button', 'knob', 'buzzer', 'motor', 'transistor'] as const
 
 describe('component cards', () => {
   it('covers every placeable component', () => {

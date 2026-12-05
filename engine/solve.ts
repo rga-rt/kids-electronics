@@ -38,7 +38,7 @@ export function solve(net: Netlist, opts: { maxIter?: number } = {}): SolveResul
 }
 
 function solveInner(net: Netlist, maxIter: number): SolveResult {
-  const { index, size } = buildTopology(net)
+  const { index, size, islands } = buildTopology(net)
   const row = (node: string): number => index.get(node) ?? -1 // -1 = reference node
 
   const x = new Float64Array(size)
@@ -65,6 +65,17 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
       const b = row(to)
       if (b >= 0) rhs[b] += amps
       if (a >= 0) rhs[a] -= amps
+    },
+    vccs(from, to, cp, cn, siemens) {
+      const f = row(from)
+      const t = row(to)
+      const p = row(cp)
+      const n = row(cn)
+      // The current leaves `from` and enters `to`: KCL rows gain ±siemens in the control columns.
+      if (f >= 0 && p >= 0) M[f * size + p] += siemens
+      if (f >= 0 && n >= 0) M[f * size + n] -= siemens
+      if (t >= 0 && p >= 0) M[t * size + p] -= siemens
+      if (t >= 0 && n >= 0) M[t * size + n] += siemens
     },
   })
 
@@ -131,5 +142,7 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
     }
     parts[p.id] = result
   }
-  return { ok: true, parts, iterations }
+  const nodes: Record<string, number> = {}
+  for (const n of islands.keys()) nodes[n] = volt(n)
+  return { ok: true, parts, iterations, nodes, islands: Object.fromEntries(islands) }
 }

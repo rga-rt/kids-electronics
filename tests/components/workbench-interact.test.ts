@@ -427,6 +427,17 @@ describe('the buzzer and the motor', () => {
   })
 })
 
+describe('the transistor', () => {
+  it('renders with its collector, base and emitter terminals named', async () => {
+    const { w } = await render({ parts: [{ id: 't1', kind: 'transistor', x: 400, y: 200, rotation: 0, params: {} }], wires: [] })
+    expect(w.findAll('[data-terminal^="t1:"]').map((t) => t.attributes('aria-label'))).toEqual([
+      'Terminal colector de Transistor',
+      'Terminal base de Transistor',
+      'Terminal emisor de Transistor',
+    ])
+  })
+})
+
 describe('value button', () => {
   const doc: CircuitDoc = {
     parts: [

@@ -5,7 +5,7 @@ import { BUZZER_ON_V, BUZZER_SPAN_V, LAMP_NOMINAL_W, LAUNCH_V, LED_NOMINAL_A, MO
 // spin: which way a motor turns, 1 when V(a) > V(b); 0 when still. launchReady: enough volts to launch its propeller.
 export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean }
 
-export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, knobMaxW: 2, batteryHotA: 2 }
+export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, knobMaxW: 2, batteryHotA: 2, transistorMaxW: 2, transistorMaxBaseA: 0.05 }
 
 /** Below these a light shows nothing at all. */
 const LIT_MIN_A = 0.0005 // LED current
@@ -68,6 +68,9 @@ export function derive(part: NetPart, r: PartResult): PartVisual {
     case 'knob':
       // Each section heats up on its own: near an end, a short one can burn while the total looks fine.
       return { ...UNLIT, overloaded: r.sections?.some((w) => w > RATINGS.knobMaxW) ?? false }
+    case 'transistor':
+      // Too much heat, or a base wired with no resistor to hold its current back.
+      return { ...UNLIT, overloaded: r.power > RATINGS.transistorMaxW || Math.abs(r.base ?? 0) > RATINGS.transistorMaxBaseA }
     case 'battery':
       return { ...UNLIT, hot: absI > RATINGS.batteryHotA }
     default:

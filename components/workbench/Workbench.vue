@@ -6,7 +6,7 @@ import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
 import { derive, UNLIT, type PartVisual } from '~/engine/derive'
 import { pinOf, terminalOf, terminalsOf } from '~/lib/circuit/geometry'
-import { PART_DEFS } from '~/lib/circuit/parts'
+import { terminalKey } from '~/lib/circuit/parts'
 import { knobStep } from '~/lib/circuit/knob'
 import { knobPosition } from '~/engine/parts/potentiometer'
 import { playSound } from '~/lib/sound'
@@ -214,7 +214,7 @@ const wires = computed(() => store.doc.wires.flatMap((w) => {
 const { t: tr } = useI18n()
 function terminalLabel(p: PlacedPart, tid: TerminalId) {
   const pin = pinOf(tid)
-  const pole = tr(`terminal.${PART_DEFS[p.kind].poles?.[pin] ?? pin}`)
+  const pole = tr(`terminal.${terminalKey(p.kind, pin)}`)
   return tr('terminal.label', { pole, part: tr(`parts.${p.kind}`) })
 }
 

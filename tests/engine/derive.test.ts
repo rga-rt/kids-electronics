@@ -119,7 +119,7 @@ describe('UNLIT', () => {
 })
 
 describe('isActive', () => {
-  const solved = (r: PartResult) => ({ ok: true as const, parts: { p: r }, iterations: 1 })
+  const solved = (r: PartResult) => ({ ok: true as const, parts: { p: r }, iterations: 1, nodes: {}, islands: {} })
   it('covers the four output kinds', () => {
     expect(OUTPUT_KINDS).toEqual(['lamp', 'led', 'buzzer', 'motor'])
   })

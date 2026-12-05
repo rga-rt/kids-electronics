@@ -5,7 +5,7 @@ import type { Netlist, NetPart, PartResult, SolveResult } from '../../engine/typ
 type OkResult = Extract<SolveResult, { ok: true }>
 
 const part = (id: string, kind: NetPart['kind']): NetPart => ({ id, kind, nodes: { a: 'a', b: 'b' }, params: {} })
-const ok = (parts: Record<string, PartResult>): OkResult => ({ ok: true, parts, iterations: 1 })
+const ok = (parts: Record<string, PartResult>): OkResult => ({ ok: true, parts, iterations: 1, nodes: {}, islands: {} })
 const overloadedRes = ok({ r1: { current: 0.1, voltage: 1, power: 0.5 } }) // resistor > 0.25 W
 const fineRes = ok({ r1: { current: 0.01, voltage: 1, power: 0.01 } })
 const net: Netlist = { parts: [part('r1', 'resistor')] }
