@@ -8,7 +8,7 @@ import type { PartHealth } from '../engine/health'
 import type { Netlist, SolveResult } from '../engine/types'
 import type { Check } from '../content/schema'
 import type { CircuitDoc } from './circuit/doc'
-import { walkChecks } from './checks'
+import { walkChecks, withParams } from './checks'
 
 export type ControlsCheck = Extract<Check, { type: 'controls' }>
 export type KnobCheck = Extract<Check, { type: 'knobControls' }>
@@ -71,12 +71,7 @@ export function observeKnobs(prev: KnobTest, structureOk: boolean, net: Netlist,
 export const turned = (s: KnobTest): boolean => Object.values(s.ranges).some(([lo, hi]) => hi - lo >= KNOB_SWEEP)
 
 /** A copy of the doc with every switch and button closed. */
-export function closeControls(doc: CircuitDoc): CircuitDoc {
-  return {
-    ...doc,
-    parts: doc.parts.map((p) => (p.kind === 'switch' || p.kind === 'button' ? { ...p, params: { ...p.params, closed: true } } : p)),
-  }
-}
+export const closeControls = (doc: CircuitDoc): CircuitDoc => withParams(doc, ['switch', 'button'], { closed: true })
 
 /** What one look at the live circuit needs. `known` is the solve of exactly toNetlist(doc, health), when known. */
 export interface Look {

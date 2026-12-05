@@ -22,27 +22,23 @@ describe('PART_DEFS', () => {
     expect(PART_DEFS.knob.size).toEqual({ w: 88, h: 88 })
     expect(Object.entries(PART_DEFS.knob.pins)).toEqual([['a', { dx: -44, dy: 22 }], ['w', { dx: 0, dy: 44 }], ['b', { dx: 44, dy: 22 }]])
     expect(PART_DEFS.knob.poles).toBeUndefined()
-    expect(PART_DEFS.knob.values).toEqual([{ ohms: 50 }, { ohms: 1000 }])
+    expect(PART_DEFS.knob.value).toEqual({ key: 'ohms', options: [50, 1000] })
   })
   it('defines the buzzer and the motor: inline, no values, only the motor polarized (a = +)', () => {
     for (const k of ['buzzer', 'motor'] as const) {
       expect(PART_DEFS[k].size, k).toEqual({ w: 88, h: 44 })
       expect(PART_DEFS[k].pins, k).toEqual({ a: { dx: -44, dy: 0 }, b: { dx: 44, dy: 0 } })
-      expect(PART_DEFS[k].values, k).toBeUndefined()
+      expect(PART_DEFS[k].value, k).toBeUndefined()
     }
     expect(PART_DEFS.buzzer.poles).toBeUndefined()
     expect(PART_DEFS.motor.poles).toEqual({ a: 'plus', b: 'minus' })
     expect([es.parts.buzzer, en.parts.buzzer, es.parts.motor, en.parts.motor]).toEqual(['Zumbador', 'Buzzer', 'Motor', 'Motor'])
   })
-  it('lists every values list in ascending order, each setting the same one param', () => {
+  it('lists every part\'s value options in ascending order, without repeats', () => {
     for (const k of kinds) {
-      const values = PART_DEFS[k].values
-      if (!values) continue
-      const keys = values.map((v) => Object.keys(v))
-      const key = keys[0]![0] as 'voltage' | 'ohms'
-      expect(keys, k).toEqual(values.map(() => [key]))
-      const list = values.map((v) => v[key]!)
-      expect(list, k).toEqual([...new Set(list)].sort((a, b) => a - b))
+      const options = PART_DEFS[k].value?.options
+      if (!options) continue
+      expect(options, k).toEqual([...new Set(options)].sort((a, b) => a - b))
     }
   })
   it('has a name in both languages for every kind and every pin', () => {

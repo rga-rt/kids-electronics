@@ -41,7 +41,7 @@ const overloaded = (net: Netlist): boolean => derive(net.parts.find((p) => p.id 
 describe('potentiometer model', () => {
   it('declares the pins a, w (slider) and b, and its constants', () => {
     expect(MODELS.knob.pins).toEqual(['a', 'w', 'b'])
-    expect(KNOB_OHMS).toEqual([1000, 50])
+    expect(KNOB_OHMS).toEqual([50, 1000])
     expect(POT_MIN_R).toBe(1)
     expect(RATINGS.knobMaxW).toBe(2)
   })

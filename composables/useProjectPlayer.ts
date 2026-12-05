@@ -165,18 +165,16 @@ export function createProjectPlayer(opts: PlayerOptions) {
         built &&= r.structure
         tried &&= r.passed
       }
-      if (built && !tried) {
-        if (!nudged && !nudge) {
-          nudge = setTimeout(() => {
-            nudge = null
-            nudged = true
-            const e = nudgeFor(testsIn(goal.value))
-            if (e) onEvent?.(e)
-          }, NUDGE_MS)
-        }
-        return clearHold()
+      // A nudge (once per goal) waits only while everything is built right but something is still untried.
+      if (!built || tried) clearNudge()
+      else if (!nudged && !nudge) {
+        nudge = setTimeout(() => {
+          nudge = null
+          nudged = true
+          const e = nudgeFor(testsIn(goal.value))
+          if (e) onEvent?.(e)
+        }, NUDGE_MS)
       }
-      clearNudge()
       if (!tried) return clearHold()
     }
     if (!ok) return clearHold()
