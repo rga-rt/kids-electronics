@@ -107,6 +107,49 @@ describe('sandbox store', () => {
     expect((await stored(b))!.doc.parts).toHaveLength(0)
   })
 
+  it('an edit is only ever recorded against a circuit that is on the bench: a skipped load never lets the bench overwrite it', async () => {
+    const { sandbox, wb, stored } = await setup()
+    let owns = true
+    sandbox.attach(() => owns)
+    const a = await sandbox.newCircuit()
+    wb.addPart('lamp', 100, 100)
+    await sandbox.flush()
+    const b = await sandbox.newCircuit()
+    // Not the bench's owner now: opening A cannot load it, so A must not become the circuit edits go to.
+    owns = false
+    await sandbox.open(a)
+    expect(sandbox.currentId).not.toBe(a)
+    wb.loadDoc({ parts: [], wires: [] }) // someone else's bench
+    wb.addPart('led', 300, 100)
+    owns = true
+    wb.addPart('motor', 500, 100)
+    await vi.advanceTimersByTimeAsync(2000)
+    await sandbox.flush()
+    expect((await stored(a))!.doc.parts.map((p) => p.kind)).toEqual(['lamp'])
+    expect((await stored(b))!.doc.parts).toHaveLength(0)
+  })
+
+  it('a circuit loaded while owned is not overwritten after the bench changed hands and ownership came back', async () => {
+    const { sandbox, wb, stored } = await setup()
+    let owns = true
+    sandbox.attach(() => owns)
+    const a = await sandbox.newCircuit()
+    wb.addPart('lamp', 100, 100)
+    await sandbox.flush()
+    owns = false
+    wb.loadDoc({ parts: [], wires: [] })
+    owns = true
+    wb.addPart('led', 300, 100)
+    await vi.advanceTimersByTimeAsync(2000)
+    await sandbox.flush()
+    expect((await stored(a))!.doc.parts.map((p) => p.kind)).toEqual(['lamp'])
+    // Opening it again puts it back on the bench, and edits count again.
+    await sandbox.open(a)
+    wb.addPart('buzzer', 300, 300)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect((await stored(a))!.doc.parts.map((p) => p.kind)).toEqual(['lamp', 'buzzer'])
+  })
+
   it('once released, bench changes are not edits and a late newCircuit does not load onto the bench', async () => {
     const { sandbox, wb, stored, token } = await setup()
     const a = await sandbox.newCircuit()

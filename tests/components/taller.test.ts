@@ -112,6 +112,30 @@ describe('Taller libre', { timeout: 20_000 }, () => {
     expect(shown(w)).toBe(newer)
   })
 
+  for (const path of ['/Taller', '/TALLER/']) {
+    it(`${path} opens the saved circuit on the bench, and an edit adds to it`, async () => {
+      const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
+      const sandbox = useSandboxStore()
+      await sandbox.load(kid.id)
+      const id = await sandbox.importDoc({
+        parts: [
+          { id: 'l1', kind: 'lamp', x: 0, y: 0, rotation: 0, params: {} },
+          { id: 'z1', kind: 'buzzer', x: 200, y: 0, rotation: 0, params: {} },
+        ],
+        wires: [],
+      }, 'Mi alarma')
+      useWorkbenchStore().loadDoc({ parts: [], wires: [] }) // a fresh load: an empty bench
+      const w = await visit(`${path}?c=${id}`)
+      await until(() => w.find('[data-taller][data-circuit]').exists() && w.findAll('[data-part-id]').length === 2)
+      expect(shown(w)).toBe(id)
+      expect(w.findAll('[data-part-id]')).toHaveLength(2)
+      useWorkbenchStore().addPart('led', 400, 0)
+      await useSandboxStore().flush()
+      await new Promise((r) => setTimeout(r, 1200))
+      expect((await stored(kid.id)).find((c) => c.id === id)!.doc.parts.map((p) => p.kind)).toEqual(['lamp', 'buzzer', 'led'])
+    })
+  }
+
   it('an edit followed by leaving at 200 ms is saved (Review Focus 4)', async () => {
     const kid = (await useProfilesStore().create('Sofi', 10, 'lumi'))!
     const w = await taller()

@@ -39,7 +39,9 @@ let alive = true
 // The bench is the open circuit's only while the confirmed route is still /taller: through a pending or
 // cancelled leave edits keep saving, and from the moment a leave is confirmed (the next page may set up its
 // bench before this one unmounts) nothing more is recorded or loaded.
-const onTaller = () => /^\/taller\/?$/.test(router.currentRoute.value.path)
+// Compared by the matched route, not the path text: the router matches /Taller and /TALLER/ to this page too.
+const ownRoute = route.name
+const onTaller = () => router.currentRoute.value.name === ownRoute
 const token = sandbox.attach(() => alive && onTaller())
 // Is a navigation under way (a leave included)? Then the address is left alone: a replace now would cancel it.
 // A navigation cancelled by a newer one leaves that newer one pending; any other ending settles the router.

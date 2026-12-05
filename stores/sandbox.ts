@@ -62,15 +62,23 @@ export const useSandboxStore = defineStore('sandbox', () => {
   let tokens = 0
   let ownsNow: () => boolean = () => true
   const owned = () => owner !== 0 && ownsNow()
+  // The circuit whose doc is on the bench right now, or null. Edits are only ever recorded against it: set
+  // only by a load this store made while owning the bench, and cleared whenever that may no longer hold (the
+  // bench changed while not owned, a new owner, a release, a skipped load).
+  let onBench: string | null = null
 
   /** The Taller libre takes the bench; pass the token back to release(). */
   function attach(stillOwns: () => boolean = () => true): number {
     owner = ++tokens
     ownsNow = stillOwns
+    onBench = null
     return owner
   }
   function release(token: number) {
-    if (owner === token) owner = 0
+    if (owner === token) {
+      owner = 0
+      onBench = null
+    }
   }
 
   function cancelTimer() {
@@ -106,7 +114,11 @@ export const useSandboxStore = defineStore('sandbox', () => {
 
   /** Records an edit of the open circuit; it is saved AUTOSAVE_MS after the last one. */
   function edit(doc: CircuitDoc) {
-    if (!owned() || !currentId.value || !profileId.value) return
+    if (!owned()) {
+      onBench = null // someone else changed the bench: it no longer holds our circuit
+      return
+    }
+    if (!onBench || onBench !== currentId.value || !profileId.value) return
     // Still holding another circuit's edit (the bench switched while a save was on its way): write that one now.
     if (pending && pending.circuitId !== currentId.value && storage) {
       const old = pending
@@ -156,8 +168,15 @@ export const useSandboxStore = defineStore('sandbox', () => {
   }
 
   function show(c: SavedCircuit) {
+    if (!owned()) {
+      // Not ours to load: nothing may name this circuit as the one on the bench.
+      onBench = null
+      currentId.value = null
+      return
+    }
     currentId.value = c.id
-    if (owned()) bench.loadDoc(c.doc) // fresh history, and no popped parts: health is not saved
+    onBench = c.id
+    bench.loadDoc(c.doc) // fresh history, and no popped parts: health is not saved
   }
 
   async function open(id: string): Promise<void> {
