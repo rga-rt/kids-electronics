@@ -473,9 +473,9 @@ describe('World 2 content', () => {
       })
     }
 
-    it('w2-p3 and w2-p6: the last hint names the button end and the knob leg', () => {
-      expect(byId2('w2-p3').challenge.hints[2].es).toContain('la punta del botón que va al zumbador')
-      expect(byId2('w2-p3').challenge.hints[2].en).toContain('the button end that goes to the buzzer')
+    it('w2-p3 and w2-p6: the last hint puts the lamp beside the buzzer and names the knob leg', () => {
+      expect(byId2('w2-p3').challenge.hints[2].es).toContain('une cada punta del foco con una punta del zumbador')
+      expect(byId2('w2-p3').challenge.hints[2].en).toContain('connect each lamp end to one buzzer end')
       expect(byId2('w2-p6').challenge.hints[2].es).toContain('la pata que tenía ese cable')
       expect(byId2('w2-p6').challenge.hints[2].en).toContain('the leg that had that wire')
     })
