@@ -189,3 +189,18 @@ describe('world map', () => {
     expect(takeZoomOrigin()).toMatchObject({ left: 10, top: 20, width: 88 })
   })
 })
+
+describe('world map screen-reader labels', () => {
+  afterEach(() => {
+    for (const m of mounted.splice(0)) m.unmount()
+  })
+
+  it('name the world of each node, so "Proyecto 1" is never said twice the same way', async () => {
+    const w = await render({ 'w2-p1': done(2) })
+    const label = (id: string) => w.find(`[data-node="${id}"]`).attributes('aria-label')!
+    expect(label('w1-p1')).toMatch(/^Mundo 1: El circuito\. Proyecto 1: .+\. 0 de 3 estrellas$/)
+    expect(label('w2-p1')).toMatch(/^Mundo 2: Control\. Proyecto 1: .+\. 2 de 3 estrellas$/)
+    const labels = ALL_PROJECTS.map((p) => label(p.id))
+    expect(new Set(labels).size).toBe(labels.length)
+  })
+})

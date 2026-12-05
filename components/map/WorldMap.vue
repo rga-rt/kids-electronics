@@ -126,7 +126,7 @@ function remember(e: MouseEvent) {
         :data-node="p.id"
         :data-stars="stars(p.id)"
         :data-recommended="recommended === p.id ? 'true' : undefined"
-        :aria-label="`${t('map.node', { n: p.order, title: title(p) })}. ${t('map.starsOf', { n: stars(p.id) })}`"
+        :aria-label="`${t('map.node', { world: t(w.title), n: p.order, title: title(p) })}. ${t('map.starsOf', { n: stars(p.id) })}`"
         class="group absolute flex -translate-x-1/2 flex-col items-center gap-1 rounded-3xl text-center outline-none"
         :class="narrow ? 'w-36 -translate-y-[44px] sm:w-40' : 'w-[8.25rem] -translate-y-[38px]'"
         :style="pos(at)"
