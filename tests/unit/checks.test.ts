@@ -7,7 +7,7 @@ import { solve } from '../../engine/solve'
 import { derive } from '../../engine/derive'
 import { toNetlist } from '../../lib/circuit/doc'
 import { bat, btn, controlParallel, healthy, lamp, led, loop, part, poppedHealth, res, sw, wire } from './fixtures/world1-docs'
-import { SOLUTIONS_2, buzzer, knob, motor, rheo, switchedMotor } from './fixtures/world2-docs'
+import { SOLUTIONS_2, buzzer, knob, motor, npnMotor, rheo, sensorLed, transistorLed, switchedMotor } from './fixtures/world2-docs'
 
 const empty: CircuitDoc = { parts: [], wires: [] }
 
@@ -377,5 +377,62 @@ describe('World 2 checks', () => {
       const result = solve(toNetlist(doc, healthy))
       for (const c of checks) expect(evaluate(c, doc, healthy, result)).toBe(evaluate(c, doc, healthy))
     }
+  })
+})
+
+describe('evaluate: controls min and responds', () => {
+  const motorLevel = (baseOhms: number) => {
+    const net = toNetlist(npnMotor(baseOhms), healthy)
+    const res = solve(net)
+    if (!res.ok) throw new Error('no solve')
+    const m = net.parts.find((p) => p.id === 'm')!
+    return derive(m, res.parts.m!).lit
+  }
+  const push = (min?: number): Check => ({ type: 'controls', control: 'button', kind: 'motor', ...(min === undefined ? {} : { min }) })
+
+  it('a motor at 1 kΩ spins strongly, at 10 kΩ barely', () => {
+    expect(motorLevel(1000)).toBeGreaterThanOrEqual(0.5)
+    expect(motorLevel(10000)).toBeLessThan(0.5)
+  })
+
+  it('controls min: 1 kΩ passes 0.5, 10 kΩ fails it but passes the default', () => {
+    expect(evaluate(push(0.5), npnMotor(1000), healthy)).toBe(true)
+    expect(evaluate(push(0.5), npnMotor(10000), healthy)).toBe(false)
+    expect(evaluate(push(), npnMotor(10000), healthy)).toBe(true)
+  })
+
+  const ldrDoc = (light = 1) => sensorLed(part('s', 'ldr', { light }))
+  const touchDoc = () => transistorLed('touch')
+  const reedDoc = () => transistorLed('reed')
+  const r = (to: 'light' | 'dark' | 'magnetAway' | 'touch'): Check => ({ type: 'responds', to, kind: 'led' })
+  // 330 Ω + sensor: a light sensor in the dark still passes some current, so the "always on" nets use a wire instead.
+  const always = (): CircuitDoc => loop(bat(9), part('r', 'resistor', { ohms: 330 }), led())
+
+  it('responds light: an LED in series with a light sensor follows the light, not the dark', () => {
+    expect(evaluate(r('light'), ldrDoc(), healthy)).toBe(true)
+    expect(evaluate(r('dark'), ldrDoc(), healthy)).toBe(false)
+  })
+
+  it('responds touch: lit when held, off when not', () => {
+    expect(evaluate(r('touch'), touchDoc(), healthy)).toBe(true)
+  })
+
+  it('responds magnetAway: lit when the magnet is away, off when it is near', () => {
+    expect(evaluate(r('magnetAway'), reedDoc(), healthy)).toBe(true)
+    expect(evaluate(r('touch'), reedDoc(), healthy)).toBe(false)
+  })
+
+  it('is false without the sensor part, or with an always-on output', () => {
+    for (const to of ['light', 'dark', 'magnetAway', 'touch'] as const) {
+      expect(evaluate(r(to), always(), healthy)).toBe(false)
+      expect(evaluate(r(to), { parts: [], wires: [] }, healthy)).toBe(false)
+    }
+  })
+
+  it('does not change the doc', () => {
+    const doc = touchDoc()
+    const before = JSON.stringify(doc)
+    evaluate(r('touch'), doc, healthy)
+    expect(JSON.stringify(doc)).toBe(before)
   })
 })

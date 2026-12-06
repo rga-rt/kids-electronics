@@ -10,7 +10,7 @@ import SparkBurst from '~/components/celebrate/SparkBurst.vue'
 import type { Peek } from '~/components/celebrate/AvatarPeek.vue'
 import PlayerPanel from './PlayerPanel.vue'
 import DoneBanner from './DoneBanner.vue'
-import { createProjectPlayer, hasPop, nudgeKey } from '~/composables/useProjectPlayer'
+import { createProjectPlayer, hasPop, nudgeKey, weakKey } from '~/composables/useProjectPlayer'
 import type { PlayerEvent } from '~/composables/useProjectPlayer'
 import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
@@ -74,6 +74,11 @@ function sayNudge(e: Extract<PlayerEvent, { type: 'nudge' }>) {
   if (said.value?.kind === 'oops') followUp = nudgeSaid
   else say(nudgeSaid)
 }
+function sayWeak(e: Extract<PlayerEvent, { type: 'weak' }>) {
+  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: weakKey(e) } }
+  if (said.value?.kind === 'oops') followUp = nudgeSaid
+  else say(nudgeSaid)
+}
 const dropNudge = () => { if (nudgeSaid && said.value === nudgeSaid) say(null) }
 
 function onEvent(e: PlayerEvent) {
@@ -83,6 +88,7 @@ function onEvent(e: PlayerEvent) {
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
   else if (e.type === 'nudge') sayNudge(e)
+  else if (e.type === 'weak') sayWeak(e)
   else if (e.type === 'step' || e.type === 'challenge') {
     dropNudge()
     if (e.type === 'step') playSound('ding', profiles.muted)
@@ -133,13 +139,14 @@ async function toWorkshop() {
   }
 }
 
-function onPopped() {
+function onPopped(id: string) {
   if (hasPop(player.goal.value)) {
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.popGoal' } }, 3500)
     return
   }
   // Repair guidance first; in the challenge the current hint follows once the kid closes it.
-  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text: { key: 'play.oopsHint' } })
+  const transistor = store.doc.parts.some((p) => p.id === id && p.kind === 'transistor')
+  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text: { key: transistor ? 'play.oopsBase' : 'play.oopsHint' } })
   if (player.phase.value === 'challenge') followUp = hint(player.hintsShown.value)
 }
 

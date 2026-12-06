@@ -23,7 +23,9 @@ export type PlayerEvent =
    * The switch/button/knob circuit is right but the kid hasn't tried it yet (not a hint): both ways for a
    * switch or button, from one side to the other for a knob. `kind` is the output it drives.
    */
-  | { type: 'nudge'; control: 'switch' | 'button' | 'knob'; kind: OutputKind }
+  | { type: 'nudge'; control: 'switch' | 'button' | 'knob' | 'light' | 'magnetAway' | 'touch'; kind: OutputKind }
+  /** A `controls` check with a minimum level is built right but the output stays below it (a weak motor): once per goal. */
+  | { type: 'weak'; kind: OutputKind }
 
 /** A goal counts as met once it has stayed true this long without a break. */
 export const HOLD_MS = 500
@@ -58,9 +60,13 @@ const sameItem = (a: TrayItem, b: TrayItem) => a.kind === b.kind && JSON.stringi
 /** The i18n key of a nudge's text: the lamp wording for a switch that drives lights, a neutral one otherwise. */
 export function nudgeKey(e: Extract<PlayerEvent, { type: 'nudge' }>): string {
   if (e.control === 'knob') return 'play.nudgeKnob'
+  if (e.control === 'light' || e.control === 'magnetAway' || e.control === 'touch') return `play.nudgeSensor.${e.control}`
   if (e.control === 'button') return 'play.nudgeButton'
   return e.kind === 'lamp' || e.kind === 'led' ? 'play.nudgeSwitch' : 'play.nudgeSwitchAny'
 }
+
+/** The i18n key of a weak-output nudge: the motor wording, or a neutral one. */
+export const weakKey = (e: Extract<PlayerEvent, { type: 'weak' }>): string => (e.kind === 'motor' ? 'play.nudgeWeak' : 'play.nudgeWeakAny')
 
 /** The part kinds a check (or any check inside an allOf) asks to pop. */
 const poppedKinds = (c: Check | null | undefined): string[] => findChecks(c, 'popped').map((p) => p.kind)
@@ -93,6 +99,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
   const seen = new Map<TestCheck, { state: TestState; passed: boolean }>()
   let nudged = false
   let nudge: ReturnType<typeof setTimeout> | null = null
+  let weaked = false
+  let weak: ReturnType<typeof setTimeout> | null = null
 
   const goal = computed<Check | null>(() => {
     if (phase.value === 'guided') return project.guided[step.value]?.check ?? null
@@ -128,17 +136,25 @@ export function createProjectPlayer(opts: PlayerOptions) {
     if (nudge) clearTimeout(nudge)
     nudge = null
   }
-  /** A new goal: nothing seen yet, and it may nudge once. */
+  function clearWeak() {
+    if (weak) clearTimeout(weak)
+    weak = null
+  }
+  /** A new goal: nothing seen yet, and it may nudge (and say "weak") once. */
   function newGoal() {
     seen.clear()
     nudged = false
+    weaked = false
     clearNudge()
+    clearWeak()
   }
 
   /** The first of the goal's tests the kid hasn't done yet, as a nudge. */
   function nudgeFor(tests: TestCheck[]): PlayerEvent | null {
     const t = tests.find((x) => !seen.get(x)?.passed)
-    return t ? { type: 'nudge', control: t.type === 'controls' ? t.control : 'knob', kind: t.kind } : null
+    if (!t) return null
+    const control = t.type === 'controls' ? t.control : t.type === 'responds' ? (t.to === 'dark' ? 'light' : t.to) : 'knob'
+    return { type: 'nudge', control, kind: t.kind }
   }
 
   /**
@@ -158,12 +174,24 @@ export function createProjectPlayer(opts: PlayerOptions) {
       const look = { doc: store.doc, health: store.health, net: lastNet ?? store.netlist, result: lastResult, known: fresh, evaluate: check$ }
       let built = true
       let tried = true
+      let weakKind: OutputKind | null = null
       for (const t of tests) {
         // A goal that is just one controls check is its own structure: reuse its answer.
         const r = lookAt(t, seen.get(t)?.state, look, t === g ? ok : undefined)
         seen.set(t, { state: r.state, passed: r.passed })
         built &&= r.structure
         tried &&= r.passed
+        // Wired right, but the output stays under the level asked: it would pass at the default one.
+        if (t.type === 'controls' && t.min !== undefined && !r.structure && !weakKind && check$({ ...t, min: undefined }, store.doc, store.health)) weakKind = t.kind
+      }
+      if (!weakKind) clearWeak()
+      else if (!weaked && !weak) {
+        const kind = weakKind
+        weak = setTimeout(() => {
+          weak = null
+          weaked = true
+          onEvent?.({ type: 'weak', kind })
+        }, NUDGE_MS)
       }
       // A nudge (once per goal) waits only while everything is built right but something is still untried.
       if (!built || tried) clearNudge()
@@ -255,6 +283,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     clearHold()
     clearHints()
     clearNudge()
+    clearWeak()
   }
 
   // Popped goals change with health, not with the solve result.

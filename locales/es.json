@@ -126,6 +126,14 @@
     "nudgeButton": "Prueba tu botón: mantenlo presionado y luego suéltalo.",
     "nudgeSwitchAny": "Prueba tu interruptor: ¿se prende y se apaga?",
     "nudgeKnob": "Gira la perilla de un lado a otro. ¿Qué pasa?",
+    "nudgeWeak": "Casi no se mueve. Prueba una resistencia más pequeña en la base.",
+    "nudgeWeakAny": "Se nota muy poquito. Prueba una resistencia más pequeña en la base.",
+    "nudgeSensor": {
+      "light": "Tapa el sensor con la mano y luego destápalo. ¿Qué pasa?",
+      "magnetAway": "Acerca el imán al sensor y luego aléjalo. ¿Qué pasa?",
+      "touch": "Toca la placa con el dedo y luego suéltala. ¿Qué pasa?"
+    },
+    "oopsBase": "A la base le llegó demasiada corriente. Ponle una resistencia antes de la base y toca «Reparar».",
     "collapse": "Ocultar",
     "expand": "Ver mi reto logrado",
     "workshop": "Llévalo al taller libre"

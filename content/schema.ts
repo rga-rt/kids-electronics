@@ -22,8 +22,10 @@ export type Localized = { es: string; en: string }
  * - lit: at least `count` (default 1) unpopped parts of `kind` are on with a level in [min, max]
  *   (defaults 0.05 and 1).
  * - popped: some part of `kind` has popped.
- * - controls: with every `control` forced closed, at least `count` (default 1) of `kind` are on;
- *   with every `control` forced open, none are.
+ * - controls: with every `control` forced closed, at least `count` (default 1) of `kind` reach level `min`
+ *   (default 0.05, "on"); with every `control` forced open, none are on.
+ * - responds: a sensor drives `kind`: with the sensor forced "on" (`to`: light, dark, magnetAway or touch), at
+ *   least `count` (default 1) of `kind` are on, and with it forced the other way none are.
  * - knobControls: with every knob at 0.05 and then at 0.95, at least `count` (default 1) parts of `kind` change
  *   level by `spread` (default 0.5) or more, and are on at one of the two.
  * - launched: some motor has enough volts (7 V or more, either way round) to launch its propeller.
@@ -35,7 +37,8 @@ export type Check =
   | { type: 'hasPart'; kind: PlaceableKind; count?: number }
   | { type: 'lit'; kind: OutputKind; count?: number; min?: number; max?: number }
   | { type: 'popped'; kind: OutputKind }
-  | { type: 'controls'; control: 'switch' | 'button'; kind: OutputKind; count?: number }
+  | { type: 'controls'; control: 'switch' | 'button'; kind: OutputKind; count?: number; min?: number }
+  | { type: 'responds'; to: 'light' | 'dark' | 'magnetAway' | 'touch'; kind: OutputKind; count?: number }
   | { type: 'knobControls'; kind: OutputKind; count?: number; spread?: number }
   | { type: 'launched' }
   | { type: 'spins'; direction: 'forward' | 'backward'; count?: number }
@@ -89,7 +92,8 @@ export const CheckSchema: z.ZodType<Check> = z.lazy(() =>
     z.object({ type: z.literal('hasPart'), kind: PlaceableKindSchema, count }).strict(),
     z.object({ type: z.literal('lit'), kind: OutputKindSchema, count, min: level, max: level }).strict(),
     z.object({ type: z.literal('popped'), kind: OutputKindSchema }).strict(),
-    z.object({ type: z.literal('controls'), control: ControlKindSchema, kind: OutputKindSchema, count }).strict(),
+    z.object({ type: z.literal('controls'), control: ControlKindSchema, kind: OutputKindSchema, count, min: level }).strict(),
+    z.object({ type: z.literal('responds'), to: z.enum(['light', 'dark', 'magnetAway', 'touch']), kind: OutputKindSchema, count }).strict(),
     z.object({ type: z.literal('knobControls'), kind: OutputKindSchema, count, spread: z.number().positive().max(1).optional() }).strict(),
     z.object({ type: z.literal('launched') }).strict(),
     z.object({ type: z.literal('spins'), direction: z.enum(['forward', 'backward']), count }).strict(),

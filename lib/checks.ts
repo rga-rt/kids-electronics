@@ -17,6 +17,13 @@ const PROBE_MIN_A = 1e-4 // 0.1 mA: a real loop with any World 1 source carries 
 const KNOB_LOW = 0.05 // the two knob positions knobControls compares
 const KNOB_HIGH = 0.95
 const DEFAULT_SPREAD = 0.5
+/** What `responds` forces on a copy of the netlist: the sensor part, its params when "on" and when "off". */
+const RESPONDS: Record<Extract<Check, { type: 'responds' }>['to'], readonly [kind: string, on: PartParams, off: PartParams]> = {
+  light: ['ldr', { light: 1 }, { light: 0 }],
+  dark: ['ldr', { light: 0 }, { light: 1 }],
+  magnetAway: ['reed', { closed: false }, { closed: true }],
+  touch: ['touch', { closed: true }, { closed: false }],
+}
 
 /** Every check in the tree (depth-first, the root first): the check itself and everything inside its allOf. */
 export function walkChecks(c: Check | null | undefined): Check[] {
@@ -102,9 +109,20 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       const now = (closed: boolean) => (controls.every((p) => (p.params.closed === true) === closed) ? result : undefined)
       const at = (closed: boolean) => eachOutput(withParams(net, [check.control], { closed }), check.kind, level, now(closed))
       const closed = at(true)
-      if (!closed || closed.filter((b) => b >= LIT_MIN).length < (check.count ?? 1)) return false
+      if (!closed || closed.filter((b) => b >= (check.min ?? LIT_MIN)).length < (check.count ?? 1)) return false
       const open = at(false)
       return open !== null && open.every((b) => b === 0)
+    }
+
+    case 'responds': {
+      const net = toNetlist(doc, health)
+      const [kind, on, off] = RESPONDS[check.to]
+      if (!net.parts.some((p) => p.kind === kind)) return false
+      const at = (patch: PartParams) => eachOutput(withParams(net, [kind], patch), check.kind, level)
+      const lit = at(on)
+      if (!lit || lit.filter((b) => b >= LIT_MIN).length < (check.count ?? 1)) return false
+      const dark = at(off)
+      return dark !== null && dark.every((b) => b === 0)
     }
 
     case 'knobControls': {

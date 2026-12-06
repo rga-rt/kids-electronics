@@ -7,7 +7,7 @@ import { toNetlist } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { CircuitDoc, TrayItem } from '../../lib/circuit/doc'
 import type { Check, Project } from '../../content/schema'
-import { SOLUTIONS_2, switchedMotor } from './fixtures/world2-docs'
+import { SOLUTIONS_2, npnMotor, switchedMotor, transistorLed } from './fixtures/world2-docs'
 import { bat, loop, part } from './fixtures/world1-docs'
 import { fakeStore } from './fixtures/fake-player-store'
 
@@ -532,8 +532,8 @@ describe('useProjectPlayer: World 2 goals the kid must try out', () => {
 describe('nudgeKey', () => {
   it('keeps the lamp wording for lights and uses a neutral one for buzzers and motors', async () => {
     const { nudgeKey } = await import('../../composables/useProjectPlayer')
-    const es = (await import('../../locales/es.json')).default as { play: Record<string, string> }
-    const en = (await import('../../locales/en.json')).default as { play: Record<string, string> }
+    const es = (await import('../../locales/es.json')).default as unknown as { play: Record<string, string> }
+    const en = (await import('../../locales/en.json')).default as unknown as { play: Record<string, string> }
     expect(nudgeKey({ type: 'nudge', control: 'switch', kind: 'lamp' })).toBe('play.nudgeSwitch')
     expect(nudgeKey({ type: 'nudge', control: 'switch', kind: 'led' })).toBe('play.nudgeSwitch')
     expect(nudgeKey({ type: 'nudge', control: 'switch', kind: 'motor' })).toBe('play.nudgeSwitchAny')
@@ -546,5 +546,104 @@ describe('nudgeKey', () => {
         expect(text!.split(/\s+/).length).toBeLessThanOrEqual(25)
       }
     }
+  })
+})
+
+describe('useProjectPlayer: World 3 sensor goals and the weak nudge', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  const L = { es: 'x', en: 'x' }
+  const TRAY: TrayItem[] = [{ kind: 'battery', params: { voltage: 9 } }, { kind: 'button' }, { kind: 'motor' }, { kind: 'transistor' }]
+  const proj = (guided: Check): Project => ({
+    id: 'w3-p9', world: 3, order: 9, title: L, intro: L, tray: TRAY,
+    guided: [{ text: L, check: guided }],
+    challenge: { goal: L, tray: TRAY, check: { type: 'hasPart', kind: 'battery', count: 99 }, hints: [L, L, L] },
+    learned: L,
+  })
+  function setup3(project: Project) {
+    const store = fakeStore()
+    const events: PlayerEvent[] = []
+    const scope = effectScope()
+    const player = scope.run(() => createProjectPlayer({ project, store, record: vi.fn(), onEvent: (e) => events.push(e) }))!
+    player.start()
+    return { store, player, events }
+  }
+  function show(s: ReturnType<typeof setup3>, doc: CircuitDoc) {
+    s.store.doc = structuredClone(doc)
+    s.player.onResult(solve(s.store.netlist))
+  }
+  const weak = (s: ReturnType<typeof setup3>) => s.events.filter((e) => e.type === 'weak')
+  const strong: Check = { type: 'controls', control: 'button', kind: 'motor', min: 0.5 }
+
+  it('a motor at 1 kΩ meets controls min 0.5 once the button is tried both ways, with no weak nudge', async () => {
+    const s = setup3(proj(strong))
+    show(s, npnMotor(1000, true))
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 2)
+    expect(s.player.phase.value).toBe('guided') // not tried by hand yet
+    show(s, npnMotor(1000, false))
+    show(s, npnMotor(1000, true))
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(s.player.phase.value).toBe('challenge')
+    expect(weak(s)).toEqual([])
+  })
+
+  it('a motor at 10 kΩ emits weak once, after NUDGE_MS, and never meets the goal', async () => {
+    const s = setup3(proj(strong))
+    show(s, npnMotor(10000, true))
+    await vi.advanceTimersByTimeAsync(NUDGE_MS - 1)
+    expect(weak(s)).toEqual([])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(weak(s)).toEqual([{ type: 'weak', kind: 'motor' }])
+    show(s, npnMotor(10000, false))
+    show(s, npnMotor(10000, true))
+    await vi.advanceTimersByTimeAsync(NUDGE_MS * 3)
+    expect(weak(s)).toHaveLength(1)
+    expect(s.player.phase.value).toBe('guided')
+  })
+
+  it('no weak nudge when the circuit is not wired right at any level', async () => {
+    const s = setup3(proj(strong))
+    show(s, { parts: [bat(9), part('m', 'motor')], wires: [] })
+    await vi.advanceTimersByTimeAsync(NUDGE_MS * 2)
+    expect(weak(s)).toEqual([])
+  })
+
+  it('responds is not met until the kid has seen the output on and off by hand', async () => {
+    const s = setup3(proj({ type: 'responds', to: 'touch', kind: 'led' }))
+    const held = (closed: boolean): CircuitDoc => {
+      const d = transistorLed('touch')
+      return { ...d, parts: d.parts.map((p) => (p.id === 's' ? { ...p, params: { closed } } : p)) }
+    }
+    show(s, held(true))
+    await vi.advanceTimersByTimeAsync(HOLD_MS * 4)
+    expect(s.player.phase.value).toBe('guided')
+    await vi.advanceTimersByTimeAsync(NUDGE_MS)
+    expect(s.events.filter((e) => e.type === 'nudge')).toEqual([{ type: 'nudge', control: 'touch', kind: 'led' }])
+    show(s, held(false))
+    show(s, held(true))
+    await vi.advanceTimersByTimeAsync(HOLD_MS)
+    expect(s.player.phase.value).toBe('challenge')
+  })
+})
+
+describe('weakKey and nudgeKey for sensors', () => {
+  it('has short texts in both languages', async () => {
+    const flat = (o: Record<string, unknown>): string[] => Object.values(o).flatMap((v) => (typeof v === 'string' ? [v] : flat(v as Record<string, unknown>)))
+    for (const l of ['es', 'en'] as const) {
+      const play = (await import(`../../locales/${l}.json`)).default.play as Record<string, unknown>
+      const texts = [play.nudgeWeak, play.nudgeWeakAny, play.oopsBase, ...flat(play.nudgeSensor as Record<string, unknown>)] as string[]
+      expect(texts).toHaveLength(6)
+      for (const t of texts) expect(t.split(/\s+/).length).toBeLessThanOrEqual(25)
+    }
+  })
+
+  it('names the texts', async () => {
+    const { nudgeKey, weakKey } = await import('../../composables/useProjectPlayer')
+    expect(weakKey({ type: 'weak', kind: 'motor' })).toBe('play.nudgeWeak')
+    expect(weakKey({ type: 'weak', kind: 'buzzer' })).toBe('play.nudgeWeakAny')
+    expect(nudgeKey({ type: 'nudge', control: 'light', kind: 'led' })).toBe('play.nudgeSensor.light')
+    expect(nudgeKey({ type: 'nudge', control: 'magnetAway', kind: 'led' })).toBe('play.nudgeSensor.magnetAway')
+    expect(nudgeKey({ type: 'nudge', control: 'touch', kind: 'led' })).toBe('play.nudgeSensor.touch')
   })
 })

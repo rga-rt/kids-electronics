@@ -126,6 +126,14 @@
     "nudgeButton": "Try your button: hold it down, then let go.",
     "nudgeSwitchAny": "Try your switch: does it turn on and off?",
     "nudgeKnob": "Turn the knob all the way one way, then the other. What happens?",
+    "nudgeWeak": "It barely moves. Try a smaller resistor on the base.",
+    "nudgeWeakAny": "You can barely tell. Try a smaller resistor on the base.",
+    "nudgeSensor": {
+      "light": "Cover the sensor with your hand, then uncover it. What happens?",
+      "magnetAway": "Bring the magnet close to the sensor, then take it away. What happens?",
+      "touch": "Touch the pad with your finger, then let go. What happens?"
+    },
+    "oopsBase": "Too much current reached the base. Put a resistor before the base, then tap “Fix it”.",
     "collapse": "Hide",
     "expand": "Show my finished challenge",
     "workshop": "Take it to the free workshop"

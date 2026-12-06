@@ -4,11 +4,12 @@ import {
   type KnobCheck, type Look,
 } from '../../lib/controlTest'
 import { evaluate } from '../../lib/checks'
-import { SOLUTIONS_2, buzzer, knob, motor, rheo } from './fixtures/world2-docs'
+import { SOLUTIONS_2, buzzer, knob, motor, npnMotor, rheo } from './fixtures/world2-docs'
 import { bat, btn, loop, part } from './fixtures/world1-docs'
 import { toNetlist } from '../../lib/circuit/doc'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
+import type { Check } from '../../content/schema'
 
 const run = (steps: Array<[ok: boolean, lit: number | null]>, need = 1) =>
   steps.reduce((s, [ok, lit]) => observe(s, ok, lit, need), UNTESTED)
@@ -207,5 +208,20 @@ describe('lookAt: one test of a goal on the live circuit', () => {
     const doc = loop(bat(3), part('sw', 'switch', { closed: true }))
     expect(lookAt(ctl, undefined, lookOf(doc), true).structure).toBe(true)
     expect(lookAt(ctl, undefined, lookOf(doc)).structure).toBe(false)
+  })
+})
+
+describe('activeCount min and responds tests', () => {
+  it('counts outputs at or above a custom min', () => {
+    const net = toNetlist(npnMotor(10000), {})
+    const result = solve(net)
+    expect(activeCount(net, result, 'motor')).toBe(1)
+    expect(activeCount(net, result, 'motor', 0.5)).toBe(0)
+    expect(activeCount(net, null, 'motor', 0.5)).toBeNull()
+  })
+
+  it('testsIn finds responds checks', () => {
+    const c: Check = { type: 'allOf', checks: [{ type: 'responds', to: 'dark', kind: 'led' }, { type: 'hasPart', kind: 'led' }] }
+    expect(testsIn(c)).toEqual([{ type: 'responds', to: 'dark', kind: 'led' }])
   })
 })

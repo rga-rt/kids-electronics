@@ -2,7 +2,7 @@
 // structure (forcing controls or knobs on a copy); this tracks what the kid actually did with the real
 // circuit: for a switch or button, the outputs on (at least `count`) and off (none), in any order; for a
 // knob, turning it across at least half its travel while the outputs are on.
-import { isActive, type OutputKind } from '../engine/derive'
+import { derive, LIT_MIN, type OutputKind } from '../engine/derive'
 import { knobPosition } from '../engine/parts/potentiometer'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, SolveResult } from '../engine/types'
@@ -12,8 +12,9 @@ import { walkChecks, withParams } from './checks'
 
 export type ControlsCheck = Extract<Check, { type: 'controls' }>
 export type KnobCheck = Extract<Check, { type: 'knobControls' }>
+export type RespondsCheck = Extract<Check, { type: 'responds' }>
 /** A check the kid must also try out by hand. */
-export type TestCheck = ControlsCheck | KnobCheck
+export type TestCheck = ControlsCheck | KnobCheck | RespondsCheck
 
 export interface ControlTest { readonly sawOn: boolean; readonly sawOff: boolean }
 /** Knob id -> the lowest and highest positions seen while the outputs were on. */
@@ -27,12 +28,15 @@ export const KNOB_SWEEP = 0.5
 
 /** Every check in a goal that the kid must try out (itself, or inside an allOf), depth-first. */
 export const testsIn = (c: Check | null | undefined): TestCheck[] =>
-  walkChecks(c).filter((x): x is TestCheck => x.type === 'controls' || x.type === 'knobControls')
+  walkChecks(c).filter((x): x is TestCheck => x.type === 'controls' || x.type === 'knobControls' || x.type === 'responds')
 
-/** How many outputs of `kind` are on in a real simulation result; null when there is no usable result. */
-export function activeCount(net: Netlist, result: SolveResult | null, kind: OutputKind): number | null {
+/** How many outputs of `kind` are on (level `min` or more) in a real simulation result; null when there is no usable result. */
+export function activeCount(net: Netlist, result: SolveResult | null, kind: OutputKind, min = LIT_MIN): number | null {
   if (!result?.ok) return null
-  return net.parts.filter((p) => p.kind === kind && isActive(p, result)).length
+  return net.parts.filter((p) => {
+    const r = result.parts[p.id]
+    return p.kind === kind && r !== undefined && derive(p, r).lit >= min
+  }).length
 }
 
 /**
@@ -92,9 +96,11 @@ export interface Look {
  * (a knob's structure is never the live answer, so it is ignored there).
  */
 export function lookAt(c: TestCheck, prev: TestState | undefined, look: Look, controlsOk?: boolean): { state: TestState; structure: boolean; passed: boolean } {
-  if (c.type === 'controls') {
-    const structure = controlsOk ?? look.evaluate(c, look.doc, look.health, look.known)
-    const state = observe((prev as ControlTest | undefined) ?? UNTESTED, structure, activeCount(look.net, look.result, c.kind), c.count ?? 1)
+  if (c.type === 'controls' || c.type === 'responds') {
+    // Both are tried by hand the same way: the outputs seen on (at least `count`, at level `min` for a control) and off.
+    const structure = c.type === 'controls' ? controlsOk ?? look.evaluate(c, look.doc, look.health, look.known) : look.evaluate(c, look.doc, look.health)
+    const min = c.type === 'controls' ? c.min : undefined
+    const state = observe((prev as ControlTest | undefined) ?? UNTESTED, structure, activeCount(look.net, look.result, c.kind, min), c.count ?? 1)
     return { state, structure, passed: tested(state) }
   }
   const structure = look.evaluate(c, closeControls(look.doc), look.health)
