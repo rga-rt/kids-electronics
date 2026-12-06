@@ -7,8 +7,8 @@ import { useMotion } from '~/composables/useMotion'
 import { derive, UNLIT, type PartVisual } from '~/engine/derive'
 import { pinOf, terminalOf, terminalsOf } from '~/lib/circuit/geometry'
 import { terminalKey } from '~/lib/circuit/parts'
-import { knobStep } from '~/lib/circuit/knob'
-import { knobPosition } from '~/engine/parts/potentiometer'
+import { slideStep } from '~/lib/circuit/slide'
+import { slideValue } from '~/lib/circuit/parts'
 import { playSound } from '~/lib/sound'
 import { pointInEl } from '~/lib/dom'
 import { useHealthTicker } from '~/composables/useHealthTicker'
@@ -64,10 +64,11 @@ const stopActions = store.$onAction(({ name, args, after }) => {
     })
   } else if (name === 'toggleSwitch') playSound('click', props.muted)
   else if (name === 'setPosition') {
-    // A soft click each time a knob crosses a step.
+    // A soft click each time a slider crosses a step.
     const step = () => {
       const p = store.partsById.get(args[0] as string)
-      return p && knobStep(knobPosition(p))
+      const v = p && slideValue(p)
+      return v == null ? v : slideStep(v)
     }
     const before = step()
     after(() => { if (step() !== before) playSound('tick', props.muted) })

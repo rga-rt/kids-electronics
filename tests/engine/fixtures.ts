@@ -19,6 +19,7 @@ const knob = (id: string, a: string, w: string, b: string, ohms: number, positio
 })
 /** An NPN transistor: collector, base, emitter. */
 export const npn = (id: string, c: string, b: string, e: string): NetPart => ({ id, kind: 'transistor', nodes: { c, b, e }, params: {} })
+const ldr = (id: string, a: string, b: string, light: number): NetPart => ({ id, kind: 'ldr', nodes: { a, b }, params: { light } })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
   id,
   kind,
@@ -35,6 +36,11 @@ const ledSeries = (v: V, color: LedColor, ohms: number, reversed = false): Netli
     reversed ? led('D', 'z', 'y', color) : led('D', 'y', 'z', color),
     wire('W2', 'z', 'n'),
   ],
+})
+
+// battery + -> R -> light sensor -> LED -> battery −
+const ldrLed = (light: number): Netlist => ({
+  parts: [bat(9), res('R', 'p', 'x', 330), ldr('S', 'x', 'y', light), led('D', 'y', 'n', 'red')],
 })
 
 // The transistor as a switch: a resistor from + into the base (sense wire WB), the load from + into the
@@ -78,6 +84,8 @@ export const FIXTURES: { name: string; net: Netlist }[] = [
   { name: 'npn-motor-1k', net: npnSwitch(1000) },
   { name: 'npn-motor-10k', net: npnSwitch(10000) },
   { name: 'npn-led-10k', net: npnSwitch(10000, 'led') },
+  { name: 'ldr-bright', net: ldrLed(1) },
+  { name: 'ldr-dark', net: ldrLed(0) },
   // Base pulled down to − through 10 kΩ: the transistor is off.
   { name: 'npn-cutoff', net: { parts: [bat(9), res('RB', 'b', 'n', 10000), motor('M', 'p', 'c'), npn('T', 'c', 'b', 'n')] } },
 ]

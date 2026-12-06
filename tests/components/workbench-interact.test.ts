@@ -474,7 +474,7 @@ describe('value button', () => {
     store.undo()
     expect(v()).toBe(9)
   })
-  it('tapping toggles the resistor 330 <-> 1 kΩ', async () => {
+  it('tapping cycles the resistor 330 Ω, 1 kΩ, 10 kΩ', async () => {
     const { w, store } = await render(doc)
     store.selectedId = 'r1'
     await flushPromises()
@@ -482,6 +482,10 @@ describe('value button', () => {
     expect(store.doc.parts[1]!.params.ohms).toBe(1000)
     await flushPromises()
     expect(w.find('[data-action="value"]').text()).toContain('1 kΩ')
+    await w.find('[data-action="value"]').trigger('click')
+    expect(store.doc.parts[1]!.params.ohms).toBe(10000)
+    await flushPromises()
+    expect(w.find('[data-action="value"]').text()).toContain('10 kΩ')
     await w.find('[data-action="value"]').trigger('click')
     expect(store.doc.parts[1]!.params.ohms).toBe(330)
   })

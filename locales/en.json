@@ -12,7 +12,8 @@
     "knob": "Dimmer knob",
     "buzzer": "Buzzer",
     "motor": "Motor",
-    "transistor": "Transistor"
+    "transistor": "Transistor",
+    "ldr": "Light sensor"
   },
   "terminal": {
     "label": "{part} terminal {pole}",
@@ -27,6 +28,7 @@
   },
   "workbench": {
     "knobSlider": "Knob position",
+    "lightSlider": "Light on the sensor",
     "repair": "Fix it",
     "batteryHot": "The battery is getting hot! Something is missing in the circuit.",
     "simConfused": "This circuit confused me. Try moving a wire.",

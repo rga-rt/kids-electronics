@@ -12,7 +12,8 @@
     "knob": "Perilla",
     "buzzer": "Zumbador",
     "motor": "Motor",
-    "transistor": "Transistor"
+    "transistor": "Transistor",
+    "ldr": "Sensor de luz"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",
@@ -27,6 +28,7 @@
   },
   "workbench": {
     "knobSlider": "Posición de la perilla",
+    "lightSlider": "Luz sobre el sensor",
     "repair": "Reparar",
     "batteryHot": "¡La pila se está calentando! Falta algo en el circuito.",
     "simConfused": "Este circuito me confundió. Prueba moviendo un cable.",

@@ -4,6 +4,8 @@
 import { KNOB_OHMS } from '../../engine/models'
 import { BATTERY_VOLTAGES } from '../../engine/types'
 import type { PlaceableKind } from './doc'
+import type { PartParams } from '../../engine/types'
+import { SLIDE_READ, type SlideKey } from './slide'
 
 export interface PartDef {
   size: { w: number; h: number }
@@ -15,6 +17,8 @@ export interface PartDef {
   names?: Record<string, string>
   /** The one param the value button steps through, and its choices, lowest first. */
   value?: { key: 'voltage' | 'ohms'; options: readonly number[] }
+  /** The param a slider on the part moves, from 0 to 1 (arrow keys, the selected part's big slider and its own control). */
+  slide?: SlideKey
 }
 
 const POLAR = { a: 'plus', b: 'minus' } as const
@@ -24,13 +28,13 @@ const INLINE: PartDef = { size: { w: 88, h: 44 }, pins: { a: { dx: -44, dy: 0 },
 export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   // Pins at the top ('+') and bottom ('−') ends.
   battery: { size: { w: 60, h: 100 }, pins: { a: { dx: 0, dy: -50 }, b: { dx: 0, dy: 50 } }, poles: POLAR, value: { key: 'voltage', options: BATTERY_VOLTAGES } },
-  resistor: { ...INLINE, value: { key: 'ohms', options: [330, 1000] } },
+  resistor: { ...INLINE, value: { key: 'ohms', options: [330, 1000, 10000] } },
   led: { ...INLINE, poles: POLAR }, // a = anode, b = cathode
   lamp: INLINE,
   switch: INLINE,
   button: INLINE,
   // Square, with the ends low on the sides and the slider ('w') at the bottom.
-  knob: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, value: { key: 'ohms', options: KNOB_OHMS } },
+  knob: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, value: { key: 'ohms', options: KNOB_OHMS }, slide: 'position' },
   buzzer: INLINE,
   motor: { ...INLINE, poles: POLAR }, // a = '+', the red dot
   // Square: the base on the left, the collector top right, the emitter bottom right (the symbol's layout).
@@ -39,6 +43,14 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
     pins: { c: { dx: 22, dy: -44 }, b: { dx: -44, dy: 0 }, e: { dx: 22, dy: 44 } },
     names: { c: 'collector', b: 'base', e: 'emitter' },
   },
+  // Square: the sensor on top with a pin each side, a track for the light under it.
+  ldr: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
+}
+
+/** The value of a part's slider (0..1), or null when the part has none. */
+export function slideValue(p: { kind: PlaceableKind; params: PartParams }): number | null {
+  const key = PART_DEFS[p.kind].slide
+  return key ? SLIDE_READ[key](p) : null
 }
 
 /** The i18n `terminal.*` key that names a part's pin for screen readers: its pole, its own name, or the pin itself. */

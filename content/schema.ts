@@ -59,7 +59,7 @@ export interface Project {
 const nonEmpty = z.string().refine((s) => s.trim().length > 0, 'must not be empty')
 const LocalizedSchema: z.ZodType<Localized> = z.object({ es: nonEmpty, en: nonEmpty }).strict()
 
-const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button', 'knob', 'buzzer', 'motor', 'transistor'])
+const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button', 'knob', 'buzzer', 'motor', 'transistor', 'ldr'])
 const OutputKindSchema = z.enum(OUTPUT_KINDS)
 const ControlKindSchema = z.enum(['switch', 'button'])
 const count = z.number().int().positive().optional()
@@ -72,6 +72,7 @@ const PartParamsSchema: z.ZodType<PartParams> = z
     color: z.enum(['red', 'yellow', 'green', 'blue']).optional(),
     closed: z.boolean().optional(),
     position: z.number().min(0).max(1).optional(),
+    light: z.number().min(0).max(1).optional(),
   })
   .strict()
 

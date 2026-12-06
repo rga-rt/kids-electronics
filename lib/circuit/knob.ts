@@ -12,16 +12,12 @@ export const CAP_R = 22
 export const CAP_MAX_R = 34
 /** Half the side of the square that grabs the knob to move it: the body, always leaving a ring outside the cap. */
 export const grabHalf = (capR: number): number => Math.max(44, capR + 16)
-/** What one arrow press turns, and what each tick sound marks. */
-export const KNOB_STEP = 0.05
 /** Closer to the centre than this (canvas units) a pointer has no usable angle. */
 const DEAD_R = 4
 
 export const dialAngle = (position: number): number => (2 * position - 1) * DIAL_END
 /** Past the ends of the dial this leaves 0..1: the store's setPosition clamps. */
 export const dialPosition = (angle: number): number => (angle / DIAL_END + 1) / 2
-/** Which 0.05 step a position is in (the nudge keeps 0.15 / 0.05 from landing just under 3). */
-export const knobStep = (position: number): number => Math.floor(position / KNOB_STEP + 1e-6)
 
 const wrap = (deg: number) => ((((deg + 180) % 360) + 360) % 360) - 180
 
@@ -35,4 +31,13 @@ export function followDial(prev: number | null, centre: { x: number; y: number }
   if (!(Math.hypot(dx, dy) >= DEAD_R)) return prev
   const angle = wrap((Math.atan2(dx, -dy) * 180) / Math.PI - rotation)
   return prev === null ? angle : prev + wrap(angle - prev)
+}
+
+/** A turn that follows the pointer round the dial from where it landed: each call takes the pointer and gives the position, or null. */
+export function dialTurn(centre: { x: number; y: number }, rotation: number, start: { x: number; y: number }): (at: { x: number; y: number }) => number | null {
+  let angle = followDial(null, centre, start, rotation)
+  return (at) => {
+    angle = followDial(angle, centre, at, rotation)
+    return angle === null ? null : dialPosition(angle)
+  }
 }

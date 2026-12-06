@@ -144,4 +144,20 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'Never wire the base straight to +: with no resistor, it burns out. It can take up to 2 watts (W).',
     },
   },
+  ldr: {
+    name: { es: 'Sensor de luz', en: 'Light sensor' },
+    what: { es: 'Un sensor de luz es una resistencia que cambia con la luz que recibe.', en: 'A light sensor is a resistor that changes with the light it gets.' },
+    does: {
+      es: 'Con mucha luz deja pasar bastante corriente. En la oscuridad casi no deja pasar nada.',
+      en: 'In bright light it lets plenty of current through. In the dark it lets almost none through.',
+    },
+    try: {
+      es: 'Prueba: ponlo en serie con un LED y su resistencia. Desliza su control hacia la luna. ¿Qué le pasa al LED?',
+      en: 'Try: wire it in a row with an LED and its resistor. Slide its control to the moon. What happens to the LED?',
+    },
+    unitsNote: {
+      es: 'Su resistencia va de unos 300 ohmios (Ω) con mucha luz a unos 200 000 Ω en la oscuridad.',
+      en: 'Its resistance goes from about 300 ohms (Ω) in bright light to about 200,000 Ω in the dark.',
+    },
+  },
 }

@@ -1,10 +1,11 @@
-export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'wire'
+export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'ldr' | 'wire'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 /** The batteries a kid can use (spec §6: fixed, kid-friendly values). */
 export const BATTERY_VOLTAGES = [1.5, 3, 9] as const
 export type BatteryVoltage = (typeof BATTERY_VOLTAGES)[number]
-export interface PartParams { voltage?: BatteryVoltage; ohms?: number; color?: LedColor; closed?: boolean; position?: number }
+export interface PartParams { voltage?: BatteryVoltage; ohms?: number; color?: LedColor; closed?: boolean; position?: number; light?: number }
 // ohms: a resistor's value, or a knob's total. position: where a knob's slider sits, from a (0) to b (1).
+// light: how much light a light sensor gets, from dark (0) to bright (1); missing means bright.
 export interface NetPart { id: string; kind: PartKind; nodes: Record<string, string>; params: PartParams }
 // nodes: pin name -> node id. Battery: a = '+', b = '−'. LED: a = anode, b = cathode. Knob: w = slider. Motor: a = '+'.
 // Transistor (NPN): c = collector, b = base, e = emitter.

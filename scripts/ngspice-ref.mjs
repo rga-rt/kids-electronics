@@ -51,6 +51,14 @@ function deck(name, net) {
         sensed.push(p.id)
         continue
       }
+      case 'ldr': {
+        // The formula is written out here rather than shared with the engine, so the reference checks it.
+        const light = Math.min(1, Math.max(0, p.params.light ?? 1))
+        lines.push(`r_${id} ${a} x_${id} ${200000 * (300 / 200000) ** light}`)
+        lines.push(`v_${id} x_${id} ${b} DC 0`)
+        sensed.push(p.id)
+        continue
+      }
       case 'transistor': {
         if (!models.has('npn')) {
           models.add('npn')
