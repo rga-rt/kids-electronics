@@ -20,6 +20,7 @@ const knob = (id: string, a: string, w: string, b: string, ohms: number, positio
 /** An NPN transistor: collector, base, emitter. */
 export const npn = (id: string, c: string, b: string, e: string): NetPart => ({ id, kind: 'transistor', nodes: { c, b, e }, params: {} })
 const ldr = (id: string, a: string, b: string, light: number): NetPart => ({ id, kind: 'ldr', nodes: { a, b }, params: { light } })
+const touch = (id: string, a: string, b: string, closed: boolean): NetPart => ({ id, kind: 'touch', nodes: { a, b }, params: { closed } })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
   id,
   kind,
@@ -86,6 +87,8 @@ export const FIXTURES: { name: string; net: Netlist }[] = [
   { name: 'npn-led-10k', net: npnSwitch(10000, 'led') },
   { name: 'ldr-bright', net: ldrLed(1) },
   { name: 'ldr-dark', net: ldrLed(0) },
+  // Held: battery -> touch pad (100 kΩ) -> LED with its 330 Ω.
+  { name: 'touch-held', net: { parts: [bat(9), touch('P', 'p', 'x', true), res('R', 'x', 'y', 330), led('D', 'y', 'n', 'red')] } },
   // Base pulled down to − through 10 kΩ: the transistor is off.
   { name: 'npn-cutoff', net: { parts: [bat(9), res('RB', 'b', 'n', 10000), motor('M', 'p', 'c'), npn('T', 'c', 'b', 'n')] } },
 ]

@@ -13,7 +13,8 @@
     "buzzer": "Buzzer",
     "motor": "Motor",
     "transistor": "Transistor",
-    "ldr": "Light sensor"
+    "ldr": "Light sensor",
+    "touch": "Touch pad"
   },
   "terminal": {
     "label": "{part} terminal {pole}",

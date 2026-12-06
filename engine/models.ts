@@ -17,6 +17,7 @@ export const LAMP_NOMINAL_W = 0.9 // the lamp's rated power: full brightness
 export const LED_NOMINAL_A = 0.02 // the LED's rated current: full brightness, and where Vf is specified
 export const LDR_DARK_R = 200000 // ohms of a light sensor in the dark
 export const LDR_BRIGHT_R = 300 // ohms of a light sensor in full light
+export const TOUCH_R = 100000 // ohms: a finger across a touch pad, while it is held
 export const GMIN = 1e-12 // siemens from every node to its island reference
 // The NPN transistor: Ebers-Moll transport model, the same numbers as the ngspice reference (scripts/ngspice-ref.mjs).
 export const NPN_IS = 1e-14 // amps: junction saturation current

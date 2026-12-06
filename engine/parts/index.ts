@@ -1,7 +1,7 @@
 import type { PartKind } from '../types'
 import { battery } from './battery'
 import { buzzer } from './buzzer'
-import { contact, lamp, resistor, wire } from './conductance'
+import { contact, lamp, resistor, touch, wire } from './conductance'
 import { ldr } from './ldr'
 import { led } from './led'
 import { motor } from './motor'
@@ -24,4 +24,5 @@ export const MODELS: Record<PartKind, PartModel> = {
   motor,
   transistor,
   ldr,
+  touch,
 }

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import type { Netlist, PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
-import { toNetlist, partIdOf, poppedKeyOf, snapshotDoc } from '../lib/circuit/doc'
+import { toNetlist, partIdOf, poppedKeyOf, snapshotDoc, isMomentary } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
 import { terminalOf } from '../lib/circuit/geometry'
 import { PART_DEFS, slideValue } from '../lib/circuit/parts'
@@ -131,7 +131,7 @@ export const useWorkbenchStore = defineStore('workbench', {
       p.params.closed = !p.params.closed
     },
     setPressed(id: string, pressed: boolean) {
-      const p = this.doc.parts.find((q) => q.id === id && q.kind === 'button')
+      const p = this.doc.parts.find((q) => q.id === id && isMomentary(q.kind))
       if (p) p.params.closed = pressed
     },
     repair(id: string) {

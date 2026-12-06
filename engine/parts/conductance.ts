@@ -1,5 +1,5 @@
 import type { NetPart } from '../types'
-import { LAMP_R, WIRE_R, validOhms } from '../models'
+import { LAMP_R, TOUCH_R, WIRE_R, validOhms } from '../models'
 import { pinNode, type PartModel } from './types'
 
 /** A two-pin part that is just a conductance between `a` and `b`; 0 siemens means open. */
@@ -26,3 +26,5 @@ export const lamp = conductance(() => 1 / LAMP_R)
 export const wire = conductance(() => 1 / WIRE_R)
 /** Switches and buttons: a wire when closed, open otherwise. */
 export const contact = conductance((p) => (p.params.closed === true ? 1 / WIRE_R : 0))
+/** A touch pad: a finger across two pins, 100 kΩ while held, open otherwise. */
+export const touch = conductance((p) => (p.params.closed === true ? 1 / TOUCH_R : 0))

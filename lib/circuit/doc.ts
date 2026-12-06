@@ -10,6 +10,9 @@ export interface Wire { id: string; from: TerminalId; to: TerminalId }
 export interface CircuitDoc { parts: PlacedPart[]; wires: Wire[] }
 export interface TrayItem { kind: PlaceableKind; params?: PartParams }
 
+/** Momentary parts (button, touch pad) work only while pressed: a press is never saved, undone or redone. */
+export const isMomentary = (kind: PartKind): boolean => kind === 'button' || kind === 'touch'
+
 export function partIdOf(t: string): string {
   return t.slice(0, t.lastIndexOf(':'))
 }
@@ -21,7 +24,7 @@ export function partIdOf(t: string): string {
 export const snapshotDoc = (d: CircuitDoc): CircuitDoc => ({
   parts: d.parts.map((p) => {
     const params = { ...p.params }
-    if (p.kind === 'button' && params.closed) params.closed = false
+    if (isMomentary(p.kind) && params.closed) params.closed = false
     return { ...p, params }
   }),
   wires: d.wires.map((w) => ({ ...w })),

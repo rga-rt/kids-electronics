@@ -1,6 +1,6 @@
 import { ref } from 'vue'
 import type { useWorkbenchStore } from '~/stores/workbench'
-import type { TerminalId } from '~/lib/circuit/doc'
+import { isMomentary, type TerminalId } from '~/lib/circuit/doc'
 import { SLIDE_STEP } from '~/lib/circuit/slide'
 import { PART_DEFS, slideValue } from '~/lib/circuit/parts'
 
@@ -74,7 +74,7 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
         e.preventDefault()
         // A held Space auto-repeats: toggle / press once per real press.
         if (e.repeat) return
-        if (part.kind === 'button') { held.add(part.id); store.setPressed(part.id, true) }
+        if (isMomentary(part.kind)) { held.add(part.id); store.setPressed(part.id, true) }
         else if (part.kind === 'switch') store.toggleSwitch(part.id)
       }
     } else if ((key === 'Delete' || key === 'Backspace') && store.selectedId) {

@@ -13,7 +13,8 @@
     "buzzer": "Zumbador",
     "motor": "Motor",
     "transistor": "Transistor",
-    "ldr": "Sensor de luz"
+    "ldr": "Sensor de luz",
+    "touch": "Placa táctil"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",

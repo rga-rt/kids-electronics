@@ -44,6 +44,8 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
     names: { c: 'collector', b: 'base', e: 'emitter' },
   },
   // Square: the sensor on top with a pin each side, a track for the light under it.
+  // The pad: a round touch plate between two pins.
+  touch: INLINE,
   ldr: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
 }
 

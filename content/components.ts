@@ -144,6 +144,19 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'Never wire the base straight to +: with no resistor, it burns out. It can take up to 2 watts (W).',
     },
   },
+  touch: {
+    name: { es: 'Placa táctil', en: 'Touch pad' },
+    what: { es: 'Una placa táctil deja pasar la corriente por tu dedo mientras la tocas.', en: 'A touch pad lets current flow through your finger while you touch it.' },
+    does: {
+      es: 'Tocada, la corriente pasa, pero muy poca. Suéltala y se corta.',
+      en: 'Touched, current flows, but only a little. Let go and it stops.',
+    },
+    try: { es: 'Prueba: tócala sin soltar. ¿Se enciende el LED?', en: 'Try: touch and hold it. Does the LED light up?' },
+    unitsNote: {
+      es: 'Un dedo tiene unos 100 000 ohmios (Ω): casi no deja pasar corriente.',
+      en: 'A finger is about 100,000 ohms (Ω): it lets very little current through.',
+    },
+  },
   ldr: {
     name: { es: 'Sensor de luz', en: 'Light sensor' },
     what: { es: 'Un sensor de luz es una resistencia que cambia con la luz que recibe.', en: 'A light sensor is a resistor that changes with the light it gets.' },

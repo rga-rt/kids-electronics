@@ -5,7 +5,7 @@ import { pinOf, terminalOf, terminalPosition, terminalsOf } from '~/lib/circuit/
 import { dialTurn } from '~/lib/circuit/knob'
 import { trackLight } from '~/lib/circuit/slide'
 import { capturePointer } from '~/lib/dom'
-import type { TerminalId } from '~/lib/circuit/doc'
+import { isMomentary, type TerminalId } from '~/lib/circuit/doc'
 
 export const TAP_THRESHOLD = 6
 const NEAR_RADIUS = 80
@@ -134,7 +134,7 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
       const part = store.partsById.get(id)
       if (!part) return
       const c = view.toCanvas(e.clientX, e.clientY)
-      const pressed = part.kind === 'button'
+      const pressed = isMomentary(part.kind)
       if (pressed) store.setPressed(id, true)
       mode = { t: 'part', id, kind: part.kind, off: { x: c.x - part.x, y: c.y - part.y }, sx: e.clientX, sy: e.clientY, moved: false, pressed, x: part.x, y: part.y }
     } else if (wireEl) {
