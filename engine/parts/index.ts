@@ -4,6 +4,7 @@ import { buzzer } from './buzzer'
 import { contact, lamp, resistor, touch, wire } from './conductance'
 import { ldr } from './ldr'
 import { led } from './led'
+import { magnet } from './magnet'
 import { motor } from './motor'
 import { potentiometer } from './potentiometer'
 import { transistor } from './transistor'
@@ -25,4 +26,6 @@ export const MODELS: Record<PartKind, PartModel> = {
   transistor,
   ldr,
   touch,
+  reed: contact,
+  magnet,
 }

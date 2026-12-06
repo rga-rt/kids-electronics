@@ -46,6 +46,10 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   // Square: the sensor on top with a pin each side, a track for the light under it.
   // The pad: a round touch plate between two pins.
   touch: INLINE,
+  // The reed switch: a glass capsule between two pins, closed by a magnet nearby.
+  reed: INLINE,
+  // The magnet has no pins: it closes any reed within reach (lib/circuit/magnet).
+  magnet: { size: { w: 56, h: 56 }, pins: {} },
   ldr: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
 }
 

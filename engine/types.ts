@@ -1,4 +1,4 @@
-export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'ldr' | 'touch' | 'wire'
+export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'ldr' | 'touch' | 'reed' | 'magnet' | 'wire'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 /** The batteries a kid can use (spec §6: fixed, kid-friendly values). */
 export const BATTERY_VOLTAGES = [1.5, 3, 9] as const

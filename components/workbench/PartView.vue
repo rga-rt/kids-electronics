@@ -25,6 +25,8 @@ const props = defineProps<{
   spin?: PartVisual['spin']
   /** A motor whose propeller has taken off. */
   flying?: boolean
+  /** A reed switch with a magnet within reach (derived; never in the doc). */
+  caught?: boolean
 }>()
 
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
@@ -46,7 +48,7 @@ const artProps = computed(() => {
   const live = kind === 'motor' ? { spin: props.spin, flying: props.flying, reduced: props.reduced, rotation }
     : kind === 'buzzer' ? { reduced: props.reduced }
     : {}
-  return { lit: props.lit, closed: params.closed === true, ...artExtras(kind, params), ...live }
+  return { lit: props.lit, closed: params.closed === true || props.caught === true, ...artExtras(kind, params), ...live }
 })
 // Corner radius of the overload tints: the knob's dial is round.
 const tintRx = computed(() => (isKnob.value ? size.value.w / 2 : 22))
@@ -81,6 +83,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     :data-position="position"
     :data-light="light"
     :data-spin="spin"
+    :data-caught="part.kind === 'reed' ? String(caught === true) : undefined"
     :data-flying="flying ? 'true' : undefined"
     :transform="transform"
     :opacity="baseOpacity"

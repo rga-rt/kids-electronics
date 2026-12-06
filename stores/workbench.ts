@@ -3,6 +3,7 @@ import type { Netlist, PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
 import { toNetlist, partIdOf, poppedKeyOf, snapshotDoc, isMomentary } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
+import { caughtReeds } from '../lib/circuit/magnet'
 import { terminalOf } from '../lib/circuit/geometry'
 import { PART_DEFS, slideValue } from '../lib/circuit/parts'
 import { nextValue } from '../lib/circuit/values'
@@ -32,6 +33,8 @@ export const useWorkbenchStore = defineStore('workbench', {
     netlistKey(): string {
       return JSON.stringify(this.netlist)
     },
+    /** The reeds a magnet is holding closed (derived from positions, never stored). */
+    caught: (s) => caughtReeds(s.doc),
     partsById: (s) => new Map(s.doc.parts.map((p) => [p.id, p])),
   },
   actions: {

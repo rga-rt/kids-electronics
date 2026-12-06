@@ -157,6 +157,24 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'A finger is about 100,000 ohms (Ω): it lets very little current through.',
     },
   },
+  reed: {
+    name: { es: 'Interruptor de láminas', en: 'Reed switch' },
+    what: { es: 'Un interruptor de láminas es un interruptor dentro de un tubito de vidrio.', en: 'A reed switch is a switch inside a tiny glass tube.' },
+    does: {
+      es: 'Con un imán cerca se cierra y deja pasar la corriente. Sin imán, se abre.',
+      en: 'With a magnet close by it closes and lets current through. Without one, it opens.',
+    },
+    try: { es: 'Prueba: acerca el imán al interruptor. ¿Se enciende el LED?', en: 'Try: bring the magnet close to the switch. Does the LED light up?' },
+  },
+  magnet: {
+    name: { es: 'Imán', en: 'Magnet' },
+    what: { es: 'Un imán atrae al hierro sin tocarlo. Aquí no tiene cables.', en: 'A magnet pulls on iron without touching it. Here it has no wires.' },
+    does: {
+      es: 'Cierra cualquier interruptor de láminas que tenga cerca, sin cables.',
+      en: 'It closes any reed switch near it, with no wires.',
+    },
+    try: { es: 'Prueba: aleja el imán poco a poco. ¿Cuándo se apaga el LED?', en: 'Try: move the magnet away slowly. When does the LED go out?' },
+  },
   ldr: {
     name: { es: 'Sensor de luz', en: 'Light sensor' },
     what: { es: 'Un sensor de luz es una resistencia que cambia con la luz que recibe.', en: 'A light sensor is a resistor that changes with the light it gets.' },

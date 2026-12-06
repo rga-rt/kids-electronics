@@ -14,7 +14,9 @@
     "motor": "Motor",
     "transistor": "Transistor",
     "ldr": "Sensor de luz",
-    "touch": "Placa táctil"
+    "touch": "Placa táctil",
+    "reed": "Interruptor de láminas",
+    "magnet": "Imán"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",

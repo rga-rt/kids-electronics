@@ -14,7 +14,9 @@
     "motor": "Motor",
     "transistor": "Transistor",
     "ldr": "Light sensor",
-    "touch": "Touch pad"
+    "touch": "Touch pad",
+    "reed": "Reed switch",
+    "magnet": "Magnet"
   },
   "terminal": {
     "label": "{part} terminal {pole}",

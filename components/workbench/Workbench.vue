@@ -282,6 +282,7 @@ function wireCurrent(id: string) {
           :flash="racing"
           :cap-r="view.capR.value"
           :flying="flying(p)"
+          :caught="store.caught.has(p.id)"
         />
         <path
           v-if="drag.draft.value"

@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { partArt, artExtras } from '~/components/workbench/partArt'
 import { PART_DEFS } from '~/lib/circuit/parts'
 import { terminalOf } from '~/lib/circuit/geometry'
+import { caughtReeds } from '~/lib/circuit/magnet'
 import type { CircuitDoc } from '~/lib/circuit/doc'
 
 // A small picture of a saved circuit, drawn from its doc (nothing is stored): the parts in their own art,
@@ -11,6 +12,7 @@ import type { CircuitDoc } from '~/lib/circuit/doc'
 const props = defineProps<{ doc: CircuitDoc }>()
 
 const PAD = 40
+const caught = computed(() => caughtReeds(props.doc))
 const parts = computed(() => props.doc.parts.filter((p) => PART_DEFS[p.kind]))
 const byId = computed(() => new Map(parts.value.map((p) => [p.id, p])))
 const wires = computed(() => props.doc.wires.flatMap((w) => {
@@ -41,7 +43,7 @@ const viewBox = computed(() => {
       <template v-if="parts.length">
         <path v-for="w in wires" :key="w.id" :d="w.d" fill="none" stroke="var(--cyan)" stroke-width="8" stroke-linecap="round" />
         <g v-for="p in parts" :key="p.id" data-thumb-part :transform="`translate(${p.x} ${p.y}) rotate(${p.rotation})`">
-          <component :is="partArt[p.kind]" :lit="0" :closed="p.params.closed === true" v-bind="artExtras(p.kind, p.params)" />
+          <component :is="partArt[p.kind]" :lit="0" :closed="p.params.closed === true || caught.has(p.id)" v-bind="artExtras(p.kind, p.params)" />
         </g>
       </template>
       <g v-else fill="none" stroke="var(--edge)" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 10">

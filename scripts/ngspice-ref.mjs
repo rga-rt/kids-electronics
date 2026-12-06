@@ -12,7 +12,7 @@ const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.u
 const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
 const FLOOR = 1e-9 // currents below this are numerical noise; stored as 0
 /** The kinds written as a resistor of a fixed value (closed switches and buttons are wires). */
-const FIXED_R = { wire: WIRE_R, switch: WIRE_R, button: WIRE_R, lamp: LAMP_R, buzzer: BUZZER_R, motor: MOTOR_R, touch: TOUCH_R }
+const FIXED_R = { wire: WIRE_R, switch: WIRE_R, button: WIRE_R, lamp: LAMP_R, buzzer: BUZZER_R, motor: MOTOR_R, touch: TOUCH_R, reed: WIRE_R }
 
 const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
 
@@ -72,6 +72,7 @@ function deck(name, net) {
       case 'switch':
       case 'button':
       case 'touch':
+      case 'reed':
         if (p.params.closed !== true) continue
       // falls through
       case 'wire':
