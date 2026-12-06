@@ -60,7 +60,8 @@
     "units": "Para curiosos"
   },
   "tray": {
-    "label": "Piezas"
+    "label": "Piezas",
+    "groups": { "power": "Energía", "control": "Control", "output": "Salida", "parts": "Componentes" }
   },
   "onboarding": {
     "greet": "¡Hola! Soy Chispa. Vamos a construir cosas que brillan.",

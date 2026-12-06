@@ -62,7 +62,7 @@ test('onboard as Sofi, play w1-p1 to the end by touch, keep playing, and see the
   const banner = page.locator('[data-done]')
   await expect(banner).toBeVisible()
   await expect(banner).toContainText('¡Reto logrado, Sofi!')
-  await expect(page.locator('[data-tray-item]')).toHaveCount(16)
+  await expect(page.locator('[data-tray-group]')).toHaveCount(4) // 22 items: grouped tabs
   await dropFromTray(page, cdp, 'switch', 0.2, 0.2)
   await expect(page.locator('[data-part-id]')).toHaveCount(4)
   await expect(page.locator('[data-part-id][data-kind="switch"]')).toHaveCount(1)

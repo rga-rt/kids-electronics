@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { touchDrag, dropFromTray, terminal, partId, wireMid, onboard } from './helpers'
+import { touchDrag, dropFromTray, showInTray, terminal, partId, wireMid, onboard } from './helpers'
 
 test.use({ hasTouch: true, locale: 'es-MX' })
 
@@ -35,7 +35,7 @@ for (const [width, height, tag] of [[1024, 600, '1024'], [390, 844, '390']] as c
     await page.locator('[data-action="sandbox"]').tap()
     await expect(page).toHaveURL(/\/taller\?c=/)
     await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
-    await expect(page.locator('[data-tray-item]')).toHaveCount(16)
+    await expect(page.locator('[data-tray-group]')).toHaveCount(4) // 22 items: grouped tabs
     await build(page)
     await expect(page.locator('[data-saved]')).toBeVisible()
     await shot(page, `taller-${tag}`)
@@ -44,7 +44,8 @@ for (const [width, height, tag] of [[1024, 600, '1024'], [390, 844, '390']] as c
 
     // Saved for real (IndexedDB): a reload brings the same circuit back, including an edit made just
     // before it (well inside the autosave second: saved as the page goes away).
-    await page.locator('[data-tray-item="buzzer"]').tap()
+      await showInTray(page, '[data-tray-item="buzzer"]')
+  await page.locator('[data-tray-item="buzzer"]').tap()
     await expect(page.locator('[data-part-id]')).toHaveCount(5)
     await page.reload()
     await expect(page.locator('[data-part-id]')).toHaveCount(5)
@@ -128,8 +129,9 @@ test('leaving for the map right after an edit and coming back keeps the circuit'
   await page.setViewportSize({ width: 1024, height: 600 })
   await onboard(page)
   await page.locator('[data-action="sandbox"]').tap()
-  await expect(page.locator('[data-tray-item]')).toHaveCount(16)
+  await expect(page.locator('[data-tray-group]')).toHaveCount(4) // 22 items: grouped tabs
   await build(page)
+  await showInTray(page, '[data-tray-item="buzzer"]')
   await page.locator('[data-tray-item="buzzer"]').tap()
   await expect(page.locator('[data-part-id]')).toHaveCount(5)
   await page.locator('[data-taller] [data-action="back"]').tap()

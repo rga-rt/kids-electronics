@@ -54,7 +54,7 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.goto('/taller')
   await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
-  await expect(page.locator('[data-tray-item]')).toHaveCount(16)
+  await expect(page.locator('[data-tray-group]')).toHaveCount(4) // 22 items: grouped tabs
   await dropFromTray(page, cdp, 'battery', 0.3, 0.5)
   await expect(page.locator('[data-part-id]')).toHaveCount(1)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))

@@ -26,8 +26,20 @@ export async function touchArc(cdp: CDPSession, c: Pt, radius: number, from: num
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
 }
 
+/** A big tray (Taller libre) shows one group tab at a time: open the group that holds `selector`. */
+export async function showInTray(page: Page, selector: string) {
+  const item = page.locator(selector).first()
+  if (await item.count()) return
+  const groups = await page.locator('[data-tray-group]').evaluateAll((els) => els.map((e) => e.getAttribute('data-tray-group')!))
+  for (const g of groups) {
+    await page.locator(`[data-tray-group="${g}"]`).tap()
+    if (await item.count()) return
+  }
+}
+
 export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx: number, fy: number) {
   const svg = (await page.locator('[data-workbench]').boundingBox())!
+  await showInTray(page, `[data-tray-item="${kind}"]`)
   await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
 }
 

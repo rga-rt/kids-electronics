@@ -7,7 +7,13 @@ import type { PlaceableKind } from './doc'
 import type { PartParams } from '../../engine/types'
 import { SLIDE_READ, type SlideKey } from './slide'
 
+export type PartGroup = 'power' | 'control' | 'output' | 'parts'
+/** Tray tab order. */
+export const PART_GROUPS: readonly PartGroup[] = ['power', 'control', 'output', 'parts']
+
 export interface PartDef {
+  /** Which tab of a big tray the part sits under. */
+  group: PartGroup
   size: { w: number; h: number }
   /** Pin name -> offset from the part centre at rotation 0. Key order is the order terminals render and tab in. */
   pins: Record<string, { dx: number; dy: number }>
@@ -23,34 +29,35 @@ export interface PartDef {
 
 const POLAR = { a: 'plus', b: 'minus' } as const
 /** The common shape: a pin at the left and right ends. */
-const INLINE: PartDef = { size: { w: 88, h: 44 }, pins: { a: { dx: -44, dy: 0 }, b: { dx: 44, dy: 0 } } }
+const INLINE: Omit<PartDef, 'group'> = { size: { w: 88, h: 44 }, pins: { a: { dx: -44, dy: 0 }, b: { dx: 44, dy: 0 } } }
 
 export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   // Pins at the top ('+') and bottom ('−') ends.
-  battery: { size: { w: 60, h: 100 }, pins: { a: { dx: 0, dy: -50 }, b: { dx: 0, dy: 50 } }, poles: POLAR, value: { key: 'voltage', options: BATTERY_VOLTAGES } },
-  resistor: { ...INLINE, value: { key: 'ohms', options: [330, 1000, 10000] } },
-  led: { ...INLINE, poles: POLAR }, // a = anode, b = cathode
-  lamp: INLINE,
-  switch: INLINE,
-  button: INLINE,
+  battery: { group: 'power', size: { w: 60, h: 100 }, pins: { a: { dx: 0, dy: -50 }, b: { dx: 0, dy: 50 } }, poles: POLAR, value: { key: 'voltage', options: BATTERY_VOLTAGES } },
+  resistor: { ...INLINE, group: 'parts', value: { key: 'ohms', options: [330, 1000, 10000] } },
+  led: { ...INLINE, group: 'output', poles: POLAR }, // a = anode, b = cathode
+  lamp: { ...INLINE, group: 'output' },
+  switch: { ...INLINE, group: 'control' },
+  button: { ...INLINE, group: 'control' },
   // Square, with the ends low on the sides and the slider ('w') at the bottom.
-  knob: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, value: { key: 'ohms', options: KNOB_OHMS }, slide: 'position' },
-  buzzer: INLINE,
-  motor: { ...INLINE, poles: POLAR }, // a = '+', the red dot
+  knob: { group: 'control', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, value: { key: 'ohms', options: KNOB_OHMS }, slide: 'position' },
+  buzzer: { ...INLINE, group: 'output' },
+  motor: { ...INLINE, group: 'output', poles: POLAR }, // a = '+', the red dot
   // Square: the base on the left, the collector top right, the emitter bottom right (the symbol's layout).
   transistor: {
+    group: 'parts',
     size: { w: 88, h: 88 },
     pins: { c: { dx: 22, dy: -44 }, b: { dx: -44, dy: 0 }, e: { dx: 22, dy: 44 } },
     names: { c: 'collector', b: 'base', e: 'emitter' },
   },
   // Square: the sensor on top with a pin each side, a track for the light under it.
   // The pad: a round touch plate between two pins.
-  touch: INLINE,
+  touch: { ...INLINE, group: 'control' },
   // The reed switch: a glass capsule between two pins, closed by a magnet nearby.
-  reed: INLINE,
+  reed: { ...INLINE, group: 'control' },
   // The magnet has no pins: it closes any reed within reach (lib/circuit/magnet).
-  magnet: { size: { w: 56, h: 56 }, pins: {} },
-  ldr: { size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
+  magnet: { group: 'control', size: { w: 56, h: 56 }, pins: {} },
+  ldr: { group: 'parts', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
 }
 
 /** The value of a part's slider (0..1), or null when the part has none. */
