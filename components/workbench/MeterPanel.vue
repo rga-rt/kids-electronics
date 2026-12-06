@@ -16,7 +16,7 @@ const text = computed(() => formatReading(props.reading, locale.value))
   <section
     data-meter-panel
     :aria-label="t('meter.panel')"
-    class="absolute left-2 top-2 z-20 w-56 max-w-[60%] rounded-2xl border-2 border-yellow bg-panel p-3 text-white shadow-2xl"
+    class="absolute left-2 top-2 z-[25] w-56 max-w-[60%] rounded-2xl border-2 border-yellow bg-panel p-3 text-white shadow-2xl"
   >
     <h2 class="text-sm font-extrabold uppercase tracking-wide text-yellow">{{ METER_CARD.name[lang] }}</h2>
     <p

@@ -256,10 +256,11 @@ const probePlaced = computed(() => {
   const at = (tid: TerminalId | null) => (tid ? terminalOf(store.partsById, tid)?.pos ?? null : null)
   return { red: at(meter.red), black: at(meter.black) }
 })
-// Unplaced probes rest in the bottom-right corner of what is on screen.
+// Unplaced probes rest in the top-right corner of what is on screen: the bottom is where the player's banner and
+// Chispa's peek dock, and the meter panel takes the top-left.
 const probeRest = computed(() => {
   const v = view.visible.value
-  return { red: { x: v.x + v.w - 90, y: v.y + v.h - 50 }, black: { x: v.x + v.w - 40, y: v.y + v.h - 50 } }
+  return { red: { x: v.x + v.w - 90, y: v.y + 50 }, black: { x: v.x + v.w - 40, y: v.y + 50 } }
 })
 const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.black') }))
 </script>
@@ -394,7 +395,7 @@ const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.bla
       type="button"
       data-action="meter"
       :aria-pressed="meterOn"
-      class="absolute left-2 top-2 z-20 flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold focus-visible:outline-3 focus-visible:outline-white"
+      class="absolute left-2 top-2 z-[25] flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold focus-visible:outline-3 focus-visible:outline-white"
       :class="meterOn ? 'border-yellow bg-yellow text-night' : 'border-yellow bg-panel text-yellow'"
       @click="meter.on = !meter.on"
     >
