@@ -69,13 +69,8 @@ const peek = computed<Peek | null>(() => {
 const hint = (n: number): Said => ({ kind: 'hint', reaction: 'curious', label: { key: 'play.hint' }, text: { hint: Math.max(1, n) } })
 /** "Try your switch/button/knob": not a hint (no label, no star cost). It goes when the goal moves on. */
 let nudgeSaid: Said | null = null
-function sayNudge(e: Extract<PlayerEvent, { type: 'nudge' }>) {
-  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: nudgeKey(e) } }
-  if (said.value?.kind === 'oops') followUp = nudgeSaid
-  else say(nudgeSaid)
-}
-function sayWeak(e: Extract<PlayerEvent, { type: 'weak' }>) {
-  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: weakKey(e) } }
+function sayNudge(e: Extract<PlayerEvent, { type: 'nudge' | 'weak' }>) {
+  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: e.type === 'weak' ? weakKey(e) : nudgeKey(e) } }
   if (said.value?.kind === 'oops') followUp = nudgeSaid
   else say(nudgeSaid)
 }
@@ -87,8 +82,7 @@ function onEvent(e: PlayerEvent) {
     playSound('cheer', profiles.muted)
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
-  else if (e.type === 'nudge') sayNudge(e)
-  else if (e.type === 'weak') sayWeak(e)
+  else if (e.type === 'nudge' || e.type === 'weak') sayNudge(e)
   else if (e.type === 'step' || e.type === 'challenge') {
     dropNudge()
     if (e.type === 'step') playSound('ding', profiles.muted)

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { activeCount } from '../../lib/controlTest'
 import { evaluate, findChecks, walkChecks } from '../../lib/checks'
 import type { Check } from '../../content/schema'
 import type { CircuitDoc } from '../../lib/circuit/doc'
@@ -422,11 +423,37 @@ describe('evaluate: controls min and responds', () => {
     expect(evaluate(r('touch'), reedDoc(), healthy)).toBe(false)
   })
 
-  it('is false without the sensor part, or with an always-on output', () => {
+  const dimmer = (light: number) => {
+    const d = transistorLed('ldr')
+    return { ...d, parts: d.parts.map((p) => (p.id === 's' ? { ...p, params: { light } } : p)) }
+  }
+  it('responds dark: a sensor shunting the base lights the LED in the dark, not in the light', () => {
+    expect(evaluate(r('dark'), dimmer(1), healthy)).toBe(true)
+    expect(evaluate(r('light'), dimmer(1), healthy)).toBe(false)
+  })
+
+  it('each variant is false for the other sensors circuits', () => {
+    expect(evaluate(r('touch'), reedDoc(), healthy)).toBe(false)
+    expect(evaluate(r('magnetAway'), touchDoc(), healthy)).toBe(false)
+    expect(evaluate(r('dark'), ldrDoc(), healthy)).toBe(false)
+    expect(evaluate(r('light'), dimmer(1), healthy)).toBe(false)
+  })
+
+  it('is false for an always-on output with the sensor part present but unconnected, and without the part', () => {
+    const sensors = { light: 'ldr', dark: 'ldr', magnetAway: 'reed', touch: 'touch' } as const
     for (const to of ['light', 'dark', 'magnetAway', 'touch'] as const) {
+      const on = { ...always(), parts: [...always().parts, part('s', sensors[to])] }
+      expect(evaluate(r(to), on, healthy)).toBe(false)
       expect(evaluate(r(to), always(), healthy)).toBe(false)
       expect(evaluate(r(to), { parts: [], wires: [] }, healthy)).toBe(false)
     }
+  })
+
+  it('controls min: an output between LIT_MIN and min counts as off for the hand test', () => {
+    const net = toNetlist(npnMotor(10000), healthy)
+    const result = solve(net)
+    expect(activeCount(net, result, 'motor')).toBe(1)
+    expect(activeCount(net, result, 'motor', 0.5)).toBe(0)
   })
 
   it('does not change the doc', () => {

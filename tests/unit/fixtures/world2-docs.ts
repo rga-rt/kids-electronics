@@ -109,12 +109,13 @@ export function sensorLed(sensor: PlacedPart): CircuitDoc {
 
 /**
  * An LED switched by a transistor. `touch`: battery + -> pad -> base. Otherwise battery + -> 10 kΩ -> base with
- * a reed from the base to the emitter (closed, it steals the base current: the LED is off). A magnet far from the reed.
+ * a reed (or light sensor) from the base to the emitter (closed / bright, it steals the base current: the LED is off).
+ * A magnet far from the reed.
  */
-export function transistorLed(sensor: 'touch' | 'reed'): CircuitDoc {
+export function transistorLed(sensor: 'touch' | 'reed' | 'ldr'): CircuitDoc {
   const base = sensor === 'touch'
     ? [part('s', 'touch', { closed: false })]
-    : [part('rb', 'resistor', { ohms: 10000 }), part('s', 'reed'), { ...part('mg', 'magnet'), x: 900 }]
+    : [part('rb', 'resistor', { ohms: 10000 }), part('s', sensor), ...(sensor === 'reed' ? [{ ...part('mg', 'magnet'), x: 900 }] : [])]
   const feed: Array<[TerminalId, TerminalId]> = sensor === 'touch'
     ? [['bat:a', 's:a'], ['s:b', 't:b']]
     : [['bat:a', 'rb:a'], ['rb:b', 't:b'], ['t:b', 's:a'], ['s:b', 't:e']]
