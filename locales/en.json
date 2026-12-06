@@ -90,6 +90,7 @@
     "hello": "Hi, {name}!",
     "title": "World 1: The circuit",
     "world2": "World 2: Control",
+    "world3": "World 3: Sensors",
     "sandbox": "Free workshop",
     "node": "{world}. Project {n}: {title}",
     "starsOf": "{n} of 3 stars",

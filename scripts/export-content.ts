@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WORLD_1 } from '../content/world-1'
 import { WORLD_2 } from '../content/world-2'
+import { WORLD_3 } from '../content/world-3'
 import type { Project } from '../content/schema'
 import { COMPONENT_CARDS } from '../content/components'
 import type { TrayItem } from '../lib/circuit/doc'
@@ -74,3 +75,4 @@ function exportWorld(n: number, title: string, projects: Project[]) {
 
 exportWorld(1, 'El circuito', WORLD_1)
 exportWorld(2, 'Control', WORLD_2)
+exportWorld(3, 'Sensores', WORLD_3)

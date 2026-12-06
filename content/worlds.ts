@@ -1,7 +1,8 @@
-// Every world in path order, and lookups across them (World 1's last project leads on to World 2's first).
+// Every world in path order, and lookups across them (each world's last project leads on to the next world's first).
 import type { Project } from './schema'
 import { WORLD_1 } from './world-1'
 import { WORLD_2 } from './world-2'
+import { WORLD_3 } from './world-3'
 
 /** A world as the map shows it: its header (i18n key), the colour it glows in and its projects in path order. */
 export interface World {
@@ -14,6 +15,7 @@ export interface World {
 export const WORLDS: World[] = [
   { title: 'map.title', tone: { wire: 'var(--cyan)', header: 'border-cyan text-cyan' }, projects: WORLD_1 },
   { title: 'map.world2', tone: { wire: 'var(--magenta)', header: 'border-magenta text-magenta' }, projects: WORLD_2 },
+  { title: 'map.world3', tone: { wire: 'var(--lime)', header: 'border-lime text-lime' }, projects: WORLD_3 },
 ]
 
 /** Every project, world by world, in path order. */
