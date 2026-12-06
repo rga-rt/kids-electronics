@@ -121,4 +121,27 @@ describe('NPN transistor', () => {
     expect(two.islands.p1).not.toBe(two.islands.p2)
     expect(two.nodes.p1! - two.nodes.n1!).toBeCloseTo(two.parts.L1!.voltage, 12)
   })
+  it('solves a 50-part net with 5 transistors under 16 ms (median)', () => {
+    const led = (id: string, a: string, b: string): NetPart => ({ id, kind: 'led', nodes: { a, b }, params: { color: 'red' } })
+    const parts: NetPart[] = [bat()]
+    // Five switch stages: 10 kΩ into the base, 330 Ω and an LED on the collector, emitter to the −.
+    for (let i = 0; i < 5; i++) {
+      parts.push(res(`rb${i}`, 'p', `b${i}`, 10000), npn(`t${i}`, `c${i}`, `b${i}`, 'n'), res(`rc${i}`, 'p', `m${i}`, 330), led(`l${i}`, `m${i}`, `c${i}`))
+    }
+    // Fill to 50 with resistor + LED branches (14 of them) and one last resistor.
+    for (let i = 0; i < 14; i++) parts.push(res(`s${i}`, 'p', `x${i}`, 680), led(`d${i}`, `x${i}`, 'n'))
+    parts.push(res('last', 'p', 'n', 1000))
+    expect(parts).toHaveLength(50)
+    expect(parts.filter((p) => p.kind === 'transistor')).toHaveLength(5)
+    expect(ok({ parts }).parts.t0!.current).toBeGreaterThan(0.01)
+    for (let i = 0; i < 10; i++) solve({ parts })
+    const times: number[] = []
+    for (let i = 0; i < 20; i++) {
+      const t = performance.now()
+      solve({ parts })
+      times.push(performance.now() - t)
+    }
+    times.sort((a, b) => a - b)
+    expect((times[9]! + times[10]!) / 2).toBeLessThan(16)
+  })
 })

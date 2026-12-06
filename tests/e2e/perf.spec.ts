@@ -48,6 +48,55 @@ test(`toggling a switch in a 50-part circuit relights the lamp in under 64 ms at
   expect(median).toBeLessThan(64)
 })
 
+test(`sliding a light sensor in a 50-part circuit relights the LED in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page)
+  await page.goto('/dev/workbench?fixture=perf50light')
+  await expect(page.locator('[data-part-id]')).toHaveCount(50)
+  await expect.poll(async () => Number(await page.locator('[data-part-id="eye"]').getAttribute('data-lit'))).toBeGreaterThan(0.05)
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-part-id][data-state="ok"]')).toHaveCount(50)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
+
+  const turns = await page.evaluate(async () => {
+    const eye = document.querySelector('[data-part-id="eye"]')!
+    const sensor = document.querySelector('[data-part-id="s"]')!
+    const track = sensor.querySelector('[data-light-track]')!
+    const out: { ms: number; aimed: number; got: number }[] = []
+    for (let i = 0; i < 20; i++) {
+      const aimed = i % 2 === 0 ? 0.2 : 0.9
+      const r = track.getBoundingClientRect()
+      // The track is 44 canvas units wide, centred on the sensor: the slider reads light from the pointer's x.
+      const perUnit = (sensor as unknown as SVGGraphicsElement).getScreenCTM()!.a
+      const centreX = r.x + r.width / 2
+      const opts = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, clientY: r.y + r.height / 2 }
+      const on = (light: number) => ({ ...opts, clientX: centreX + (light - 0.5) * 44 * perUnit })
+      const from = Number(sensor.getAttribute('data-light'))
+      const before = eye.getAttribute('data-lit')
+      const changed = new Promise<number>((resolve, reject) => {
+        const mo = new MutationObserver(() => {
+          if (eye.getAttribute('data-lit') !== before) { mo.disconnect(); resolve(performance.now()) }
+        })
+        mo.observe(eye, { attributes: true, attributeFilter: ['data-lit'] })
+        setTimeout(() => reject(new Error(`slide ${i}: the LED never changed from ${before}`)), 5000)
+      })
+      const t0 = performance.now()
+      track.dispatchEvent(new PointerEvent('pointerdown', { ...on(from), buttons: 1 }))
+      track.dispatchEvent(new PointerEvent('pointermove', { ...on(aimed), buttons: 1 }))
+      track.dispatchEvent(new PointerEvent('pointerup', on(aimed)))
+      const ms = (await changed) - t0
+      out.push({ ms, aimed, got: Number(sensor.getAttribute('data-light')) })
+      await new Promise((r2) => setTimeout(r2, 100))
+    }
+    return out
+  })
+  for (const t of turns) expect(Math.abs(t.got - t.aimed)).toBeLessThan(0.06)
+  await expect(page.locator('[data-part-id][data-state="popped"]')).toHaveCount(0)
+  const sorted = turns.map((t) => t.ms).sort((a, b) => a - b)
+  const median = (sorted[9]! + sorted[10]!) / 2
+  console.log(`PERF light slider->LED median ${median.toFixed(1)} ms (min ${sorted[0]!.toFixed(1)}, max ${sorted[19]!.toFixed(1)}) at ${THROTTLE}x CPU`)
+  expect(median).toBeLessThan(64)
+})
+
 const KNOB_FIXTURE = '/dev/workbench?fixture=perf50knobs'
 
 /** The fixture is what the budget is quoted for: 50 parts, 4 knobs, 2 motors and 2 buzzers, all of them working. */

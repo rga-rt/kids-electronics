@@ -3,7 +3,7 @@ import { completeOnboarding, dropFromTray, partId, terminal, touchDrag } from '.
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
 
-const PROJECT_ROUTES = [...[1, 2, 3, 4, 5].map((n) => `/proyecto/w1-p${n}`), ...[1, 2, 3, 4, 5, 6].map((n) => `/proyecto/w2-p${n}`)]
+const PROJECT_ROUTES = [...[1, 2, 3, 4, 5].map((n) => `/proyecto/w1-p${n}`), ...[1, 2, 3, 4, 5, 6].map((n) => `/proyecto/w2-p${n}`), ...[1, 2, 3, 4, 5, 6].map((n) => `/proyecto/w3-p${n}`)]
 
 // Real signal: the SW controls the page and its precache holds every entry listed in sw.js.
 async function waitForPrecache(page: Page) {
@@ -65,7 +65,7 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   expect([...hosts]).toEqual([origin])
 })
 
-test('every route, both worlds and the Taller libre included, loads offline from the service worker, with its own content and no failed requests', async ({ page, context }) => {
+test('every route, all three worlds and the Taller libre included, loads offline from the service worker, with its own content and no failed requests', async ({ page, context }) => {
   await page.goto('/')
   await waitForPrecache(page)
   await context.setOffline(true)
@@ -87,7 +87,7 @@ test('every route, both worlds and the Taller libre included, loads offline from
 // First visit, online, no service worker yet: a static host must serve every deep link itself.
 test.describe('first online visit without a service worker', () => {
   test.use({ serviceWorkers: 'block' })
-  for (const path of ['/mapa', '/taller', '/proyecto/w1-p1', '/proyecto/w1-p5', '/proyecto/w2-p1', '/proyecto/w2-p6']) {
+  for (const path of ['/mapa', '/taller', '/proyecto/w1-p1', '/proyecto/w1-p5', '/proyecto/w2-p1', '/proyecto/w2-p6', '/proyecto/w3-p1', '/proyecto/w3-p6']) {
     test(`direct load of ${path} is 200 and renders the app`, async ({ page }) => {
       const res = await page.goto(path)
       expect(res?.status()).toBe(200)
