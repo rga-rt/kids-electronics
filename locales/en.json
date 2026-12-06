@@ -44,6 +44,16 @@
     "resistance": "Change resistance: now {value}",
     "deleteWire": "Delete wire"
   },
+  "meter": {
+    "button": "Multimeter",
+    "panel": "Multimeter reading",
+    "reading": "Reading",
+    "help": "How to use it",
+    "red": "Red probe",
+    "black": "Black probe",
+    "clear": "Remove probes",
+    "wire": "Wire"
+  },
   "card": {
     "what": "What it is",
     "does": "What it does",

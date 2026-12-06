@@ -8,6 +8,7 @@ import type { Netlist, NetPart, PartParams, PartResult, SolveResult } from '../e
 import { toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
 import type { Check } from '../content/schema'
+import type { Reading } from './meter'
 
 const DEFAULT_MIN = LIT_MIN
 const DEFAULT_MAX = 1
@@ -84,8 +85,9 @@ function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
  * Is the check met by this doc and health? `result`, when given, must be the solve of exactly
  * toNetlist(doc, health) (the simulation's latest answer for the current circuit): it then saves re-solving
  * that same circuit. Results that aren't ok are ignored, and the circuit is solved here instead.
+ * `readings` are what the kid has measured with the multimeter for the current goal (only `measured` looks at them).
  */
-export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null): boolean {
+export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = []): boolean {
   switch (check.type) {
     case 'hasPart':
       return doc.parts.filter((p) => p.kind === check.kind).length >= (check.count ?? 1)
@@ -150,7 +152,10 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
     case 'reversed':
       return hasReversedLed(toNetlist(doc, health), result)
 
+    case 'measured':
+      return readings.some((r) => r.quantity === check.quantity && Math.abs(r.value) >= check.min && Math.abs(r.value) <= check.max)
+
     case 'allOf':
-      return check.checks.every((c) => evaluate(c, doc, health, result))
+      return check.checks.every((c) => evaluate(c, doc, health, result, readings))
   }
 }

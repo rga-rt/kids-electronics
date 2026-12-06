@@ -192,3 +192,18 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
     },
   },
 }
+
+/** The multimeter is a tool, not a part: its card shows in the meter panel. Spanish first, English separately. */
+export const METER_CARD: ComponentCard = {
+  name: { es: 'Multímetro', en: 'Multimeter' },
+  what: { es: 'Un multímetro es una herramienta que mide la electricidad de tu circuito.', en: 'A multimeter is a tool that measures the electricity in your circuit.' },
+  does: {
+    es: 'Pon la sonda roja y la negra en dos terminales para ver los voltios. Toca un cable para ver la corriente.',
+    en: 'Put the red and black probes on two terminals to see volts. Tap a wire to see the current.',
+  },
+  try: { es: 'Prueba: pon las sondas en los dos polos de la pila. ¿Cuántos voltios marca?', en: 'Try: put the probes on the two ends of the battery. How many volts does it show?' },
+  unitsNote: {
+    es: 'Los voltios (V) miden el empujón de la pila. Los miliamperios (mA) miden cuánta corriente pasa.',
+    en: 'Volts (V) measure how hard the battery pushes. Milliamps (mA) measure how much current flows.',
+  },
+}

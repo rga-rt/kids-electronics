@@ -44,6 +44,16 @@
     "resistance": "Cambiar resistencia: ahora {value}",
     "deleteWire": "Borrar cable"
   },
+  "meter": {
+    "button": "Multímetro",
+    "panel": "Lectura del multímetro",
+    "reading": "Lectura",
+    "help": "Cómo se usa",
+    "red": "Sonda roja",
+    "black": "Sonda negra",
+    "clear": "Quitar sondas",
+    "wire": "Cable"
+  },
   "card": {
     "what": "Qué es",
     "does": "Qué hace",

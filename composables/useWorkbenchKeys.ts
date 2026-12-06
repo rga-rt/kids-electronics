@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import type { useWorkbenchStore } from '~/stores/workbench'
+import type { useMeterStore } from '~/stores/meter'
 import { isMomentary, type TerminalId } from '~/lib/circuit/doc'
 import { SLIDE_STEP } from '~/lib/circuit/slide'
 import { PART_DEFS, slideValue } from '~/lib/circuit/parts'
@@ -11,7 +12,7 @@ const KNOB_TURN: Record<string, number> = { ArrowLeft: -SLIDE_STEP, ArrowRight: 
 const SLIDER_TURN: Record<string, number> = { ...KNOB_TURN, ArrowDown: -SLIDE_STEP, ArrowUp: SLIDE_STEP, Home: -1, End: 1 }
 
 // Keyboard handling for the workbench (focus lives on part and terminal elements).
-export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
+export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>, meter?: ReturnType<typeof useMeterStore>) {
   const pending = ref<TerminalId | null>(null)
   // Buttons held down with Space; released on keyup or when focus leaves (the keyup would never arrive).
   const held = new Set<string>()
@@ -48,6 +49,12 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
     }
     const term = el?.closest?.('[data-terminal]')?.getAttribute('data-terminal') as TerminalId | null | undefined
     if (term) {
+      // With the multimeter on, 1 puts the red probe on this terminal and 2 the black one.
+      if (meter?.on && (key === '1' || key === '2')) {
+        e.preventDefault()
+        meter.place(key === '1' ? 'red' : 'black', term)
+        return
+      }
       if (key !== 'Enter' && key !== ' ') return
       e.preventDefault()
       if (e.repeat) return
@@ -56,6 +63,13 @@ export function useWorkbenchKeys(store: ReturnType<typeof useWorkbenchStore>) {
         if (pending.value !== term) store.connect(pending.value, term)
         pending.value = null
       }
+      return
+    }
+    const wire = meter?.on ? el?.closest?.('[data-wire-id]')?.getAttribute('data-wire-id') : null
+    if (wire && (key === 'Enter' || key === ' ')) {
+      e.preventDefault()
+      store.selectedId = wire
+      meter!.tapWire(wire)
       return
     }
     const id = el?.closest?.('[data-part-id]')?.getAttribute('data-part-id')

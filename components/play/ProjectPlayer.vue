@@ -190,11 +190,13 @@ onBeforeUnmount(() => {
       <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40 min-[760px]:ml-0">
         <Workbench
           :tray="player.phase.value === 'intro' ? [] : player.tray.value"
-          :show-units="profiles.showUnits"
+          :show-units="profiles.showUnits || project.world >= 3"
+          :meter="project.world === 3"
           :muted="profiles.muted"
           :highlight="player.highlight.value"
           :celebrate="celebrate"
           @result="player.onResult"
+          @reading="player.onReading"
           @part-popped="onPopped"
         >
           <template #dock>

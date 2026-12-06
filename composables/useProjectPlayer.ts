@@ -9,6 +9,7 @@ import { isActive, type OutputKind } from '../engine/derive'
 import type { Check, Project } from '../content/schema'
 import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
 import type { PartHealth } from '../engine/health'
+import type { Reading } from '../lib/meter'
 import type { Netlist, SolveResult } from '../engine/types'
 
 export type Phase = 'intro' | 'guided' | 'challenge' | 'done'
@@ -51,7 +52,7 @@ export interface PlayerOptions {
   project: Project
   store: PlayerStore
   record: (stars: Stars, hintsUsed: number) => void
-  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null) => boolean
+  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings?: readonly Reading[]) => boolean
   onEvent?: (e: PlayerEvent) => void
 }
 
@@ -77,6 +78,7 @@ export const hasPop = (c: Check | null | undefined): boolean => poppedKinds(c).l
 function goalKind(c: Check): string {
   for (const x of walkChecks(c)) {
     if (x.type === 'allOf') continue
+    if (x.type === 'measured') continue
     return x.type === 'launched' || x.type === 'spins' ? 'motor' : x.kind
   }
   return ''
@@ -101,6 +103,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
   let nudge: ReturnType<typeof setTimeout> | null = null
   let weaked = false
   let weak: ReturnType<typeof setTimeout> | null = null
+  /** What the kid has measured with the multimeter for the current goal. */
+  let readings: Reading[] = []
 
   const goal = computed<Check | null>(() => {
     if (phase.value === 'guided') return project.guided[step.value]?.check ?? null
@@ -143,6 +147,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
   /** A new goal: nothing seen yet, and it may nudge (and say "weak") once. */
   function newGoal() {
     seen.clear()
+    readings = []
     nudged = false
     weaked = false
     clearNudge()
@@ -168,7 +173,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     if (!g) return clearHold()
     // The latest result spares a re-solve only when it answers the very netlist the store holds now.
     const fresh = lastNet !== null && lastNet === toRaw(store.netlist) ? lastResult : undefined
-    const ok = check$(g, store.doc, store.health, fresh)
+    const ok = check$(g, store.doc, store.health, fresh, readings)
     const tests = testsIn(g)
     if (tests.length) {
       const look = { doc: store.doc, health: store.health, net: lastNet ?? store.netlist, result: lastResult, known: fresh, evaluate: check$ }
@@ -262,6 +267,13 @@ export function createProjectPlayer(opts: PlayerOptions) {
     check()
   }
 
+  /** A multimeter reading (null: nothing readable): kept for the current goal, which is re-checked. */
+  function onReading(r: Reading | null) {
+    if (!r) return
+    readings = [...readings, r]
+    check()
+  }
+
   function reset() {
     clearHold()
     clearHints()
@@ -290,7 +302,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
   watch(() => store.poppedKey, () => check())
   if (getCurrentScope()) onScopeDispose(dispose)
 
-  return { phase, step, hintsShown, stars, goal, tray, highlight, check, onResult, start, replay: start, dispose }
+  return { phase, step, hintsShown, stars, goal, tray, highlight, check, onResult, onReading, start, replay: start, dispose }
 }
 
 export type ProjectPlayer = ReturnType<typeof createProjectPlayer>

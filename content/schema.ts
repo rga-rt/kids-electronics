@@ -31,6 +31,7 @@ export type Localized = { es: string; en: string }
  * - launched: some motor has enough volts (7 V or more, either way round) to launch its propeller.
  * - spins: at least `count` (default 1) motors turn in `direction`: V(+) − V(−) above 1 V (forward) or below −1 V.
  * - reversed: an unpopped LED is reverse-biased by more than 0.5 V inside a closed loop.
+ * - measured: the kid has read `quantity` (volts or amps) with the multimeter, and the absolute value was in [min, max].
  * - allOf: every sub-check passes.
  */
 export type Check =
@@ -43,6 +44,7 @@ export type Check =
   | { type: 'launched' }
   | { type: 'spins'; direction: 'forward' | 'backward'; count?: number }
   | { type: 'reversed'; kind: 'led' }
+  | { type: 'measured'; quantity: 'volts' | 'amps'; min: number; max: number }
   | { type: 'allOf'; checks: Check[] }
 
 export interface GuidedStep { text: Localized; check: Check; highlight?: PlaceableKind }
@@ -98,6 +100,8 @@ export const CheckSchema: z.ZodType<Check> = z.lazy(() =>
     z.object({ type: z.literal('launched') }).strict(),
     z.object({ type: z.literal('spins'), direction: z.enum(['forward', 'backward']), count }).strict(),
     z.object({ type: z.literal('reversed'), kind: z.literal('led') }).strict(),
+    z.object({ type: z.literal('measured'), quantity: z.enum(['volts', 'amps']), min: z.number().min(0), max: z.number().min(0) }).strict()
+      .refine((c) => c.min <= c.max, 'min must not exceed max'),
     z.object({ type: z.literal('allOf'), checks: z.array(CheckSchema).min(1) }).strict(),
   ]),
 )

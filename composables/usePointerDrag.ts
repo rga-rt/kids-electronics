@@ -1,5 +1,6 @@
 import { ref, type Ref } from 'vue'
 import type { useWorkbenchStore } from '~/stores/workbench'
+import type { useMeterStore } from '~/stores/meter'
 import type { useCanvasView, Pt } from '~/composables/useCanvasView'
 import { pinOf, terminalOf, terminalPosition, terminalsOf } from '~/lib/circuit/geometry'
 import { dialTurn } from '~/lib/circuit/knob'
@@ -16,10 +17,14 @@ type Mode =
   | { t: 'part'; id: string; kind: string; off: Pt; sx: number; sy: number; moved: boolean; pressed: boolean; x: number; y: number }
   | { t: 'turn'; id: string; read: (at: Pt) => number | null; sx: number; sy: number; moved: boolean }
   | { t: 'wire'; from: TerminalId; sx: number; sy: number; moved: boolean }
+  | { t: 'probe'; color: ProbeColor; sx: number; sy: number; moved: boolean }
   | { t: 'wiretap'; id: string; anchor: Pt; sx: number; sy: number }
   | { t: 'pan'; anchor: Pt; sx: number; sy: number; moved: boolean }
   | { t: 'pinch'; d0: number; zoom0: number; anchor: Pt }
 
+export type ProbeColor = 'red' | 'black'
+/** A multimeter probe being dragged: where it is, and the terminal it would land on. */
+export interface ProbeDrag { color: ProbeColor; at: Pt; snap: TerminalId | null }
 export interface WireDraft { from: Pt; to: Pt; snap: TerminalId | null }
 
 interface Deps {
@@ -27,13 +32,16 @@ interface Deps {
   view: ReturnType<typeof useCanvasView>
   svg: Ref<SVGSVGElement | null>
   overTray: (cx: number, cy: number) => boolean
+  /** The multimeter, on screens that have one: its probes drag onto terminals and a tapped wire is read. */
+  meter?: ReturnType<typeof useMeterStore>
 }
 
-// Pointer gestures on the canvas: part drag/tap, knob turning and light sliding, wiring, pan, pinch zoom, wheel zoom.
-export function usePointerDrag({ store, view, svg, overTray }: Deps) {
+// Pointer gestures on the canvas: part drag/tap, multimeter probes, knob turning and light sliding, wiring, pan, pinch zoom, wheel zoom.
+export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
   const lifted = ref<string | null>(null)
   const settling = ref<string | null>(null)
   const draft = ref<WireDraft | null>(null)
+  const probeDrag = ref<ProbeDrag | null>(null)
   const near = ref<Set<string>>(new Set())
   const pointers = new Map<number, Pt>()
   let mode: Mode = { t: 'none' }
@@ -55,22 +63,34 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
 
   const terminalPos = (tid: TerminalId): Pt => terminalOf(store.partsById, tid)?.pos ?? { x: 0, y: 0 }
 
-  function updateDraft(from: TerminalId, cx: number, cy: number) {
-    const c = view.toCanvas(cx, cy)
+  /** The terminal within snap reach of canvas point `c` (the closest), and every terminal within the "near" glow. */
+  function snapAt(c: Pt, skip?: TerminalId): { snap: TerminalId | null; close: Set<string> } {
     let snap: TerminalId | null = null
     let best = view.snapR.value
     const close = new Set<string>()
     for (const p of store.doc.parts) {
       for (const id of terminalsOf(p)) {
-        if (id === from) continue
-        const pos = terminalPosition(p, pinOf(id))
-        const d = dist(pos, c)
+        if (id === skip) continue
+        const d = dist(terminalPosition(p, pinOf(id)), c)
         if (d <= NEAR_RADIUS) close.add(id)
         if (d <= best) { best = d; snap = id }
       }
     }
+    return { snap, close }
+  }
+
+  function updateDraft(from: TerminalId, cx: number, cy: number) {
+    const c = view.toCanvas(cx, cy)
+    const { snap, close } = snapAt(c, from)
     near.value = close
     draft.value = { from: terminalPos(from), to: snap ? terminalPos(snap) : c, snap }
+  }
+
+  function updateProbe(color: ProbeColor, cx: number, cy: number) {
+    const c = view.toCanvas(cx, cy)
+    const { snap, close } = snapAt(c)
+    near.value = close
+    probeDrag.value = { color, at: snap ? terminalPos(snap) : c, snap }
   }
 
   function endSingle(commitTap: boolean, e?: { clientX: number; clientY: number }) {
@@ -93,8 +113,16 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
       if (m.moved && commitTap && draft.value?.snap) store.connect(m.from, draft.value.snap)
       draft.value = null
       near.value = new Set()
+    } else if (m.t === 'probe') {
+      // Dropped on a terminal it reads there; dropped anywhere else it goes back to rest.
+      if (m.moved && commitTap && meter) meter.place(m.color, probeDrag.value?.snap ?? null)
+      probeDrag.value = null
+      near.value = new Set()
     } else if (m.t === 'wiretap') {
-      if (commitTap) store.selectedId = m.id
+      if (commitTap) {
+        store.selectedId = m.id
+        if (meter?.on) meter.tapWire(m.id)
+      }
     } else if (m.t === 'pan') {
       if (!m.moved && commitTap) store.selectedId = null
     }
@@ -114,10 +142,13 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
       return
     }
     const target = e.target as Element | null
+    const probe = meter?.on ? target?.closest?.('[data-probe]')?.getAttribute('data-probe') : null
     const term = target?.closest?.('[data-terminal]')?.getAttribute('data-terminal')
     const partEl = target?.closest?.('[data-part-id]')
     const wireEl = target?.closest?.('[data-wire-id]')
-    if (term) {
+    if (probe === 'red' || probe === 'black') {
+      mode = { t: 'probe', color: probe, sx: e.clientX, sy: e.clientY, moved: false }
+    } else if (term) {
       mode = { t: 'wire', from: term as TerminalId, sx: e.clientX, sy: e.clientY, moved: false }
     } else if (target?.closest?.('[data-knob-cap], [data-light-track]')) {
       // A knob's cap, or a light sensor's track, moves its slider and never drags the part.
@@ -174,6 +205,9 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     } else if (m.t === 'wire') {
       if (!m.moved && far(m.sx, m.sy)) m.moved = true
       if (m.moved) updateDraft(m.from, e.clientX, e.clientY)
+    } else if (m.t === 'probe') {
+      if (!m.moved && far(m.sx, m.sy)) m.moved = true
+      if (m.moved) updateProbe(m.color, e.clientX, e.clientY)
     } else if (m.t === 'wiretap') {
       // A drag that starts on a wire is a pan, not a tap.
       if (far(m.sx, m.sy)) {
@@ -203,5 +237,5 @@ export function usePointerDrag({ store, view, svg, overTray }: Deps) {
     view.setZoomAt(view.zoom.value * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY)
   }
 
-  return { lifted, settling, draft, near, onDown, onMove, onUp, onCancel, onWheel }
+  return { lifted, settling, draft, probeDrag, near, onDown, onMove, onUp, onCancel, onWheel }
 }

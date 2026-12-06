@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useWorkbenchStore } from '~/stores/workbench'
+import { useMeterStore } from '~/stores/meter'
+import { voltsBetween, wireAmps, type Reading } from '~/lib/meter'
 import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
 import { derive, UNLIT, type PartVisual } from '~/engine/derive'
@@ -26,12 +28,14 @@ import TerminalView from './TerminalView.vue'
 import Tray from './Tray.vue'
 import ComponentCard from './ComponentCard.vue'
 import SelectionActions from './SelectionActions.vue'
+import MeterPanel from './MeterPanel.vue'
+import MeterProbes from './MeterProbes.vue'
 
 const props = withDefaults(
-  defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number }>(),
-  { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0 },
+  defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean }>(),
+  { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0, meter: false },
 )
-const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null] }>()
+const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null]; reading: [reading: Reading | null] }>()
 
 const store = useWorkbenchStore()
 const sim = useSimulation()
@@ -39,7 +43,8 @@ const { reduced } = useMotion()
 const svg = ref<SVGSVGElement | null>(null)
 const trayBox = ref<HTMLElement | null>(null)
 const view = useCanvasView(svg)
-const keys = useWorkbenchKeys(store)
+const meter = useMeterStore()
+const keys = useWorkbenchKeys(store, meter)
 useHealthTicker({
   store,
   result: sim.result,
@@ -79,6 +84,7 @@ const drag = usePointerDrag({
   view,
   svg,
   overTray: (cx, cy) => pointInEl(trayBox.value, cx, cy),
+  meter,
 })
 
 const selectedPart = computed(() => (store.selectedId ? store.partsById.get(store.selectedId) : undefined))
@@ -126,6 +132,7 @@ onBeforeUnmount(() => {
   resizeObs?.disconnect()
   window.removeEventListener('blur', keys.releaseAll)
   stopActions()
+  meter.reset() // the meter is per screen: it is off again next time
 })
 
 function place(item: TrayItem, x: number, y: number) {
@@ -220,9 +227,41 @@ function terminalLabel(p: PlacedPart, tid: TerminalId) {
 }
 
 function wireCurrent(id: string) {
-  const r = sim.result.value
-  return r && r.ok ? (r.parts[id]?.current ?? 0) : 0
+  return wireAmps(sim.result.value, id) ?? 0
 }
+
+// The multimeter: probe state lives in its own store, never in the doc. What it shows follows the latest result.
+const meterOn = computed(() => props.meter && meter.on)
+if (!props.meter) meter.reset()
+watch(() => props.meter, (m) => { if (!m) meter.reset() })
+// A probe on a part that is gone (deleted, undone away) or a tapped wire that is gone comes off.
+watch(() => [store.doc.parts, store.doc.wires], () => meter.prune(
+  (tid) => terminalOf(store.partsById, tid) !== null,
+  (id) => store.doc.wires.some((w) => w.id === id),
+), { deep: false })
+const reading = computed<Reading | null>(() => {
+  if (!meterOn.value) return null
+  const r = sim.result.value
+  if (meter.wireId) {
+    const value = wireAmps(r, meter.wireId)
+    return value === null ? null : { quantity: 'amps', value }
+  }
+  const value = meter.red && meter.black ? voltsBetween(r, meter.red, meter.black) : null
+  return value === null ? null : { quantity: 'volts', value }
+})
+watch(reading, (r, old) => {
+  if (r?.quantity !== old?.quantity || r?.value !== old?.value) emit('reading', r)
+})
+const probePlaced = computed(() => {
+  const at = (tid: TerminalId | null) => (tid ? terminalOf(store.partsById, tid)?.pos ?? null : null)
+  return { red: at(meter.red), black: at(meter.black) }
+})
+// Unplaced probes rest in the bottom-right corner of what is on screen.
+const probeRest = computed(() => {
+  const v = view.visible.value
+  return { red: { x: v.x + v.w - 90, y: v.y + v.h - 50 }, black: { x: v.x + v.w - 40, y: v.y + v.h - 50 } }
+})
+const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.black') }))
 </script>
 
 <template>
@@ -269,6 +308,7 @@ function wireCurrent(id: string) {
         <WireView
           v-for="w in wires" :key="w.id"
           :id="w.id" v-bind="w.geom" :current="wireCurrent(w.id)" :reduced="reduced" :race="racing" :selected="store.selectedId === w.id"
+          :focusable="meterOn" :label="tr('meter.wire')" :metered="meterOn && meter.wireId === w.id"
         />
         <PartView
           v-for="p in store.doc.parts"
@@ -306,6 +346,14 @@ function wireCurrent(id: string) {
             :hit-r="view.hitR.value"
           />
         </template>
+        <MeterProbes
+          v-if="meterOn"
+          :placed="probePlaced"
+          :rest="probeRest"
+          :drag="drag.probeDrag.value"
+          :labels="probeLabels"
+          :r="view.hitR.value"
+        />
         <SelectionActions
           v-if="selectedPart"
           :part="selectedPart"
@@ -341,6 +389,19 @@ function wireCurrent(id: string) {
     <div v-if="props.tray.length" ref="trayBox" data-tray-box>
       <Tray :items="props.tray" :highlight="props.highlight" @drop="drop" @pick="pick" />
     </div>
+    <button
+      v-if="props.meter"
+      type="button"
+      data-action="meter"
+      :aria-pressed="meterOn"
+      class="absolute left-2 top-2 z-20 flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold focus-visible:outline-3 focus-visible:outline-white"
+      :class="meterOn ? 'border-yellow bg-yellow text-night' : 'border-yellow bg-panel text-yellow'"
+      @click="meter.on = !meter.on"
+    >
+      <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0" /><path d="M12 17l4-6" /><path d="M3 20h18" /></svg>
+      <span class="max-[599px]:sr-only">{{ $t('meter.button') }}</span>
+    </button>
+    <MeterPanel v-if="meterOn" class="!top-16" :reading="reading" @clear="meter.clearProbes()" />
     <div aria-live="polite" role="status" class="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-4">
       <div
         v-if="batteryHot" data-toast="battery-hot"
