@@ -47,7 +47,7 @@ test('w3-p3 by touch: the transistor, two measured wires, a weak motor on 10 kΩ
   })
   await expect(player).toHaveAttribute('data-step', '2')
 
-  // Steps 2 and 3: the button is held while a different wire is tapped for each reading.
+  // Steps 2 and 3, as worded: tap a wire first, then hold the button for its reading.
   await page.locator('[data-action="meter"]').tap()
   await tapWire(page, 2)
   await holdWhile(page, cdp, `[data-part-id="${bt}"]`, async () => {

@@ -62,7 +62,7 @@ export const WORLD_3: Project[] = [
       },
     ],
     challenge: {
-      goal: { es: 'Haz que el multímetro marque 4,5 V con las dos pilas.', en: 'Make the multimeter read 4.5 V with the two batteries.' },
+      goal: { es: 'Quita el foco y haz que el multímetro marque 4,5 V con las dos pilas.', en: 'Remove the lamp, then make the multimeter read 4.5 V with the two batteries.' },
       tray: [battery3, battery15],
       check: { type: 'measured', quantity: 'volts', min: 4.4, max: 4.6 },
       hints: [
@@ -165,15 +165,15 @@ export const WORLD_3: Project[] = [
       },
       {
         text: {
-          es: 'Mantén apretado el botón. Con el multímetro, toca el cable que llega a la base. ¿Cuántos mA marca?',
-          en: 'Hold the button down. With the multimeter, tap the wire that goes to the base. How many mA does it show?',
+          es: 'Con el multímetro, toca el cable que llega a la base. Luego mantén apretado el botón. ¿Cuántos mA marca?',
+          en: 'With the multimeter, tap the wire that goes to the base. Then hold the button down. How many mA does it show?',
         },
         check: { type: 'measured', quantity: 'amps', min: 0.0005, max: 0.0012 },
       },
       {
         text: {
-          es: 'Sigue apretando el botón. Ahora toca un cable del LED. ¿Cuántos mA marca? ¡Es mucho más!',
-          en: 'Keep holding the button. Now tap a wire on the LED. How many mA does it show? It’s much more!',
+          es: 'Suelta el botón. Ahora toca un cable del LED. Luego mantén apretado el botón. ¿Cuántos mA marca? ¡Es mucho más!',
+          en: 'Let go of the button. Now tap a wire on the LED. Then hold the button down again. How many mA? It’s much more!',
         },
         check: { type: 'measured', quantity: 'amps', min: 0.018, max: 0.025 },
       },

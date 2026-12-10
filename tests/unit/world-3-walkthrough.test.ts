@@ -13,6 +13,7 @@ import { bat, part } from './fixtures/world1-docs'
 import { METERING_3, SOLUTIONS_3, lampLoop, magnetAt, readMeter, setParams, w3 } from './fixtures/world3-docs'
 import { afterLastHint3 } from './fixtures/world3-hints'
 import { fakeStore } from './fixtures/fake-player-store'
+import { wireAmps } from '../../lib/meter'
 
 const partsOnly = (doc: CircuitDoc, ...kinds: string[]): CircuitDoc => ({ parts: doc.parts.filter((p) => kinds.includes(p.kind)), wires: [] })
 /** The kid slides a light sensor to bright, dark and bright again. */
@@ -133,6 +134,57 @@ describe('World 3 played through the real player', () => {
     // Only the base reading was sent: the collector step still waits for its own.
     await vi.advanceTimersByTimeAsync(HOLD_MS * 3)
     expect(player.step.value).toBe(3)
+    scope.stop()
+  })
+
+  it('w3-p3: tap the wire, then hold the button, for step 3 and straight on to step 4, even with the base wire already tapped', async () => {
+    const project = WORLD_3.find((p) => p.id === 'w3-p3')!
+    const store = fakeStore()
+    const scope = effectScope()
+    const player = scope.run(() => createProjectPlayer({ project, store, record: vi.fn() }))!
+    player.start()
+    const released = SOLUTIONS_3['w3-p3'].guided()
+    const show = (d: CircuitDoc) => { store.doc = structuredClone(d); player.onResult(solve(store.netlist)) }
+    // As the Workbench does: a reading is sent only when it differs from the one on the meter.
+    let tapped: number | null = null
+    let shown: Reading | null = null
+    const meter = (d: CircuitDoc) => {
+      show(d)
+      if (tapped === null) return
+      // The tapped wire's current with the button as it really is (readMeter always holds it).
+      const [from, to] = (METERING_3['w3-p3']!.guided[tapped] as { amps: [string, string] }).amps
+      const wire = d.wires.find((x) => x.from === from && x.to === to)!
+      const r: Reading = { quantity: 'amps', value: wireAmps(solve(store.netlist), wire.id)! }
+      if (r.quantity !== shown?.quantity || r.value !== shown.value) player.onReading(r)
+      shown = r
+    }
+    const wait = () => vi.advanceTimersByTimeAsync(HOLD_MS)
+    meter(partsOnly(released, 'transistor'))
+    await wait()
+    // The base wire was tapped while still trying the button, so its reading is on the meter when step 3 starts.
+    tapped = 2
+    for (const f of pressing(released)) meter(f)
+    meter(held(released))
+    await wait()
+    expect(player.step.value).toBe(2)
+
+    // Step 3: let go (a tap needs the finger or mouse free), tap the base wire, hold the button.
+    meter(released)
+    await wait()
+    expect(player.step.value).toBe(2)
+    meter(held(released))
+    await wait()
+    expect(player.step.value).toBe(3)
+
+    // Step 4, with the button still down and the base reading showing: let go, tap an LED wire, hold again.
+    meter(released)
+    tapped = 3
+    meter(released)
+    await wait()
+    expect(player.step.value).toBe(3)
+    meter(held(released))
+    await wait()
+    expect(player.phase.value).toBe('challenge')
     scope.stop()
   })
 })

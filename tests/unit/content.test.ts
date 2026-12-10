@@ -587,6 +587,26 @@ describe('World 3 content', () => {
     expect(s4!.text.es).toMatch(/LED/)
   })
 
+  // A second finger on the bench is a pinch (it lets go of the button), and a mouse can't do both at once.
+  it('w3-p3 steps 3 and 4 tell the kid to tap the wire first and hold the button after', () => {
+    const [, , s3, s4] = byId3('w3-p3').guided
+    for (const { text } of [s3!, s4!]) {
+      const es = text.es.toLowerCase()
+      const en = text.en.toLowerCase()
+      expect(es).toContain('toca')
+      expect(es.indexOf('toca'), text.es).toBeLessThan(es.indexOf('apretado'))
+      expect(en).toContain('tap')
+      expect(en.indexOf('tap'), text.en).toBeLessThan(en.indexOf('hold'))
+    }
+  })
+
+  // The lamp loop is still on the bench from the guided steps, and with it the two batteries read about 4.2 V.
+  it('w3-p1 says in the challenge goal to take the lamp away', () => {
+    const { goal } = byId3('w3-p1').challenge
+    expect(goal.es).toContain('foco')
+    expect(goal.en).toContain('lamp')
+  })
+
   for (const p of WORLD_3) {
     describe(p.id, () => {
       it('parses with ProjectSchema', () => {
