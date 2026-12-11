@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
 import type { Netlist, PartParams } from '../engine/types'
 import type { PartHealth } from '../engine/health'
-import { knobPosition } from '../engine/parts/potentiometer'
-import { toNetlist, partIdOf, poppedKeyOf, snapshotDoc } from '../lib/circuit/doc'
+import { toNetlist, partIdOf, poppedKeyOf, snapshotDoc, isMomentary } from '../lib/circuit/doc'
 import type { CircuitDoc, PlaceableKind, TerminalId } from '../lib/circuit/doc'
+import { caughtReeds } from '../lib/circuit/magnet'
 import { terminalOf } from '../lib/circuit/geometry'
+import { PART_DEFS, slideValue } from '../lib/circuit/parts'
 import { nextValue } from '../lib/circuit/values'
 import { shortId as newId } from '../lib/id'
 
@@ -24,9 +25,16 @@ export const useWorkbenchStore = defineStore('workbench', {
     canRedo: (s) => s.redoStack.length > 0,
     /** Health ticks replace `health` every frame while something is overloaded; this only changes on a pop or repair. */
     poppedKey: (s) => poppedKeyOf(s.health),
-    /** Depends on the doc and the popped set only, so health ticks don't rebuild it. */
+    /** The reeds a magnet is holding closed (derived from positions, never stored). */
+    caught: (s) => caughtReeds(s.doc),
+    /** `caught` follows every move of a magnet or a reed; this only changes when a reed is caught or let go. */
+    caughtKey(): string {
+      return [...this.caught].sort().join(',')
+    },
+    /** Depends on the doc (not on where parts sit), the popped set and the caught set, so health ticks and drags don't rebuild it. */
     netlist(): Netlist {
-      return toNetlist(this.doc, new Set(this.poppedKey ? this.poppedKey.split(',') : []))
+      const ids = (key: string) => new Set(key ? key.split(',') : [])
+      return toNetlist(this.doc, ids(this.poppedKey), ids(this.caughtKey))
     },
     /** The netlist's content as a string: watch this to re-solve only when the circuit really changed. */
     netlistKey(): string {
@@ -96,28 +104,29 @@ export const useWorkbenchStore = defineStore('workbench', {
       this.record()
       p.params = { ...p.params, ...params }
     },
-    /** Turn a knob, live: nothing is recorded until the turn is committed (commitPosition). */
+    /** Move a part's slider (a knob's position, a light sensor's light), live: nothing is recorded until commitPosition. */
     setPosition(id: string, position: number) {
       const p = this.partsById.get(id)
-      if (p?.kind !== 'knob' || Number.isNaN(position)) return
+      const key = p && PART_DEFS[p.kind].slide
+      if (!p || !key || Number.isNaN(position)) return
       // Rounded so repeated 0.05 steps don't drift.
       const next = Math.round(Math.min(1, Math.max(0, position)) * 1e6) / 1e6
-      if (next === knobPosition(p)) return
+      if (next === slideValue(p)) return
       this.dragStart ??= snapshotDoc(this.doc)
-      p.params.position = next
+      p.params[key] = next
     },
     /**
-     * The turn is over (finger lifted, key released): the whole turn is one history entry, recorded with the
+     * The slide is over (finger lifted, key released): the whole turn is one history entry, recorded with the
      * pre-turn snapshot (like movePart), and none if it ends where it began.
      */
     commitPosition(id: string) {
       const p = this.partsById.get(id)
-      if (p?.kind !== 'knob' || !this.dragStart) return
+      if (!p || !PART_DEFS[p.kind].slide || !this.dragStart) return
       const before = this.dragStart.parts.find((q) => q.id === id)
-      if (before && knobPosition(before) !== knobPosition(p)) this.record(this.dragStart)
+      if (before && slideValue(before) !== slideValue(p)) this.record(this.dragStart)
       this.dragStart = null
     },
-    /** One tap on the value button: battery 1.5/3/9 V, resistor 330 Ω / 1 kΩ. An ordinary undoable edit. */
+    /** One tap on the value button: battery 1.5/3/9 V, resistor 330 Ω / 1 kΩ / 10 kΩ. An ordinary undoable edit. */
     cycleValue(id: string) {
       const p = this.partsById.get(id)
       const next = p && nextValue(p.kind, p.params)
@@ -130,7 +139,7 @@ export const useWorkbenchStore = defineStore('workbench', {
       p.params.closed = !p.params.closed
     },
     setPressed(id: string, pressed: boolean) {
-      const p = this.doc.parts.find((q) => q.id === id && q.kind === 'button')
+      const p = this.doc.parts.find((q) => q.id === id && isMomentary(q.kind))
       if (p) p.params.closed = pressed
     },
     repair(id: string) {

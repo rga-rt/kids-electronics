@@ -6,13 +6,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIXTURES } from '../tests/engine/fixtures.ts'
-import { BATTERY_R_INT, WIRE_R, LAMP_R, BUZZER_R, MOTOR_R, POT_MIN_R, ledIs } from '../engine/models.ts'
+import { BATTERY_R_INT, WIRE_R, LAMP_R, BUZZER_R, MOTOR_R, TOUCH_R, POT_MIN_R, NPN_IS, NPN_BF, NPN_BR, ledIs } from '../engine/models.ts'
 
 const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.url))
 const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
 const FLOOR = 1e-9 // currents below this are numerical noise; stored as 0
 /** The kinds written as a resistor of a fixed value (closed switches and buttons are wires). */
-const FIXED_R = { wire: WIRE_R, switch: WIRE_R, button: WIRE_R, lamp: LAMP_R, buzzer: BUZZER_R, motor: MOTOR_R }
+const FIXED_R = { wire: WIRE_R, switch: WIRE_R, button: WIRE_R, lamp: LAMP_R, buzzer: BUZZER_R, motor: MOTOR_R, touch: TOUCH_R, reed: WIRE_R }
 
 const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
 
@@ -21,7 +21,8 @@ const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
  * − at the b side) so its branch current is the a→b current. A battery is its own sense
  * source: V(+ = internal node) in series with r_int from a, so i(v_<id>) is a→b (negative
  * when delivering), matching the engine convention. A knob is two resistors meeting at its
- * slider, with the sense source in the a→w branch; a pin wired to nothing is just a node of its own.
+ * slider, with the sense source in the a→w branch; a pin wired to nothing is just a node of its own. A transistor
+ * is a `q` element with the sense source in its collector, so its current is the collector current into c.
  */
 function deck(name, net) {
   const bat = net.parts.find((p) => p.kind === 'battery')
@@ -50,8 +51,28 @@ function deck(name, net) {
         sensed.push(p.id)
         continue
       }
+      case 'ldr': {
+        // The formula is written out here rather than shared with the engine, so the reference checks it.
+        const light = Math.min(1, Math.max(0, p.params.light ?? 1))
+        lines.push(`r_${id} ${a} x_${id} ${200000 * (300 / 200000) ** light}`)
+        lines.push(`v_${id} x_${id} ${b} DC 0`)
+        sensed.push(p.id)
+        continue
+      }
+      case 'transistor': {
+        if (!models.has('npn')) {
+          models.add('npn')
+          lines.push(`.model q_npn NPN(IS=${NPN_IS} BF=${NPN_BF} BR=${NPN_BR})`)
+        }
+        lines.push(`v_${id} ${nd(p.nodes.c)} x_${id} DC 0`)
+        lines.push(`q_${id} x_${id} ${nd(p.nodes.b)} ${nd(p.nodes.e)} q_npn`)
+        sensed.push(p.id)
+        continue
+      }
       case 'switch':
       case 'button':
+      case 'touch':
+      case 'reed':
         if (p.params.closed !== true) continue
       // falls through
       case 'wire':

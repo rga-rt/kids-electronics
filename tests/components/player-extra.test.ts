@@ -102,6 +102,19 @@ describe('project player: pops, sound, focus and announcements', () => {
     expect(w.find('[data-peek]').exists()).toBe(false)
   })
 
+  it('a popped transistor says the base needs a resistor, not the generic repair text', async () => {
+    const w = await render()
+    const store = useWorkbenchStore()
+    await start(w)
+    const t = store.addPart('transistor', 300, 300)
+    store.health = { ...store.health, [t]: { overloadedMs: 0, popped: true } }
+    w.findComponent({ name: 'Workbench' }).vm.$emit('part-popped', t)
+    await flushPromises()
+    const peek = w.find('[data-peek="oops"]')
+    expect(peek.text()).toContain('resistencia antes de la base')
+    expect(peek.text()).not.toContain('Le llegó demasiada corriente y se quemó')
+  })
+
   it('w1-p4: popping the LED is the goal, so it gets a cheer and the challenge starts with a fresh, unwired LED', async () => {
     const w = await render(p4)
     const store = useWorkbenchStore()

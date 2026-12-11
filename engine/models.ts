@@ -15,13 +15,26 @@ export const KNOB_OHMS = [50, 1000] as const // the total resistances a knob com
 export const POT_MIN_R = 1 // ohms: a knob section never drops below this, even with the slider at an end
 export const LAMP_NOMINAL_W = 0.9 // the lamp's rated power: full brightness
 export const LED_NOMINAL_A = 0.02 // the LED's rated current: full brightness, and where Vf is specified
+export const LDR_DARK_R = 200000 // ohms of a light sensor in the dark
+export const LDR_BRIGHT_R = 300 // ohms of a light sensor in full light
+export const TOUCH_R = 100000 // ohms: a finger across a touch pad, while it is held
 export const GMIN = 1e-12 // siemens from every node to its island reference
+// The NPN transistor: Ebers-Moll transport model, the same numbers as the ngspice reference (scripts/ngspice-ref.mjs).
+export const NPN_IS = 1e-14 // amps: junction saturation current
+export const NPN_BF = 100 // forward current gain
+export const NPN_BR = 1 // reverse current gain
+export const NPN_VT = 0.025852 // volts: thermal voltage at 27 °C
 
 /** Norton source of a battery, or null when its voltage is invalid. */
 export function batteryNorton(p: NetPart): { v: number; r: number } | null {
   const v = p.params.voltage
   if (v === undefined || !(v in BATTERY_R_INT)) return null
   return { v, r: BATTERY_R_INT[v] }
+}
+
+/** A 0..1 param (a slider's): clamped, and `fallback` when missing, NaN or not a number. */
+export function unitParam(raw: unknown, fallback: number): number {
+  return typeof raw !== 'number' || Number.isNaN(raw) ? fallback : Math.min(1, Math.max(0, raw))
 }
 
 /** A part's `ohms` param, or null when it is missing or not a positive number. */
@@ -56,13 +69,16 @@ export function pnjlim(vnew: number, vold: number, vt: number, vcrit: number): n
   return vnew
 }
 
-/** Critical voltage above which pnjlim starts limiting. */
-export function ledVcrit(is: number): number {
-  return LED_N_VT * Math.log(LED_N_VT / (Math.SQRT2 * is))
+/** Critical voltage above which pnjlim starts limiting, for saturation current `is` and thermal voltage `vt`. */
+export function vcrit(is: number, vt: number): number {
+  return vt * Math.log(vt / (Math.SQRT2 * is))
 }
 
-/** Diode current and small-signal conductance at junction voltage v, with GMIN across the junction. */
-export function diodeEval(v: number, is: number): { i: number; g: number } {
-  const e = Math.exp(Math.min(v / LED_N_VT, 700))
-  return { i: is * (e - 1) + GMIN * v, g: (is * e) / LED_N_VT + GMIN }
+/**
+ * Diode current IS(e^(v/VT) − 1) and small-signal conductance at junction voltage v, with GMIN across the junction
+ * as in ngspice. `vt` defaults to the LED's.
+ */
+export function diodeEval(v: number, is: number, vt = LED_N_VT): { i: number; g: number } {
+  const e = Math.exp(Math.min(v / vt, 700))
+  return { i: is * (e - 1) + GMIN * v, g: (is * e) / vt + GMIN }
 }

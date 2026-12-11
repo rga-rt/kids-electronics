@@ -11,7 +11,12 @@
     "button": "Button",
     "knob": "Dimmer knob",
     "buzzer": "Buzzer",
-    "motor": "Motor"
+    "motor": "Motor",
+    "transistor": "Transistor",
+    "ldr": "Light sensor",
+    "touch": "Touch pad",
+    "reed": "Reed switch",
+    "magnet": "Magnet"
   },
   "terminal": {
     "label": "{part} terminal {pole}",
@@ -19,10 +24,14 @@
     "minus": "−",
     "a": "A",
     "b": "B",
-    "w": "middle"
+    "w": "middle",
+    "collector": "collector",
+    "base": "base",
+    "emitter": "emitter"
   },
   "workbench": {
     "knobSlider": "Knob position",
+    "lightSlider": "Light on the sensor",
     "repair": "Fix it",
     "batteryHot": "The battery is getting hot! Something is missing in the circuit.",
     "simConfused": "This circuit confused me. Try moving a wire.",
@@ -35,13 +44,24 @@
     "resistance": "Change resistance: now {value}",
     "deleteWire": "Delete wire"
   },
+  "meter": {
+    "button": "Multimeter",
+    "panel": "Multimeter reading",
+    "reading": "Reading",
+    "help": "How to use it",
+    "red": "Red probe",
+    "black": "Black probe",
+    "clear": "Remove probes",
+    "wire": "Wire"
+  },
   "card": {
     "what": "What it is",
     "does": "What it does",
     "units": "For the curious"
   },
   "tray": {
-    "label": "Parts"
+    "label": "Parts",
+    "groups": { "power": "Power", "control": "Control", "output": "Output", "parts": "Components" }
   },
   "onboarding": {
     "greet": "Hi! I'm Chispa. Let's build things that glow.",
@@ -70,6 +90,7 @@
     "hello": "Hi, {name}!",
     "title": "World 1: The circuit",
     "world2": "World 2: Control",
+    "world3": "World 3: Sensors",
     "sandbox": "Free workshop",
     "node": "{world}. Project {n}: {title}",
     "starsOf": "{n} of 3 stars",
@@ -117,6 +138,14 @@
     "nudgeButton": "Try your button: hold it down, then let go.",
     "nudgeSwitchAny": "Try your switch: does it turn on and off?",
     "nudgeKnob": "Turn the knob all the way one way, then the other. What happens?",
+    "nudgeWeak": "It barely moves. Try a smaller resistor on the base.",
+    "nudgeWeakAny": "You can barely tell. Try a smaller resistor on the base.",
+    "nudgeSensor": {
+      "light": "Cover the sensor with your hand, then uncover it. What happens?",
+      "magnetAway": "Bring the magnet close to the sensor, then take it away. What happens?",
+      "touch": "Touch the pad with your finger, then let go. What happens?"
+    },
+    "oopsBase": "Too much current reached the base. Put a resistor before the base, then tap “Fix it”.",
     "collapse": "Hide",
     "expand": "Show my finished challenge",
     "workshop": "Take it to the free workshop"

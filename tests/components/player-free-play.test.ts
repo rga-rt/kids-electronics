@@ -98,9 +98,16 @@ describe('project player: keep playing after the challenge', () => {
     const w = await render(p1)
     const { store } = await p1ToDone(w)
     expect(w.find('[data-done]').exists()).toBe(true)
-    const items = w.findAll('[data-tray-item]')
-    expect(items).toHaveLength(FREE_PLAY_TRAY.length)
-    expect(items.map((i) => i.attributes('data-tray-item'))).toEqual(FREE_PLAY_TRAY.map((i) => i.kind))
+    // 22 items: grouped tabs; together they reach every free-play part.
+    const tabs = w.findAll('[data-tray-group]')
+    expect(tabs).toHaveLength(4)
+    const kinds: string[] = []
+    for (const t of tabs) {
+      await t.trigger('click')
+      kinds.push(...w.findAll('[data-tray-item]').map((i) => i.attributes('data-tray-item')!))
+    }
+    expect(kinds.sort()).toEqual(FREE_PLAY_TRAY.map((i) => i.kind).sort())
+    await w.find('[data-tray-group="output"]').trigger('click')
     // A tap on a tray item still adds a part, and the circuit the kid built is kept.
     const before = store.doc.parts.length
     expect(before).toBe(3)

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { TrayItem } from '~/lib/circuit/doc'
 import { useMotion } from '~/composables/useMotion'
@@ -7,6 +7,7 @@ import { valueLabel } from '~/lib/circuit/values'
 import { TAP_THRESHOLD } from '~/composables/usePointerDrag'
 import { capturePointer, pointInEl } from '~/lib/dom'
 import { vTap } from '~/lib/tap'
+import { PART_DEFS, PART_GROUPS, type PartGroup } from '~/lib/circuit/parts'
 import { artExtras, partArt } from './partArt'
 
 const props = withDefaults(defineProps<{ items: TrayItem[]; highlight?: number[] }>(), { highlight: () => [] })
@@ -23,12 +24,38 @@ function label(item: TrayItem) {
 // name stays in the aria-label) and wraps onto a second row on narrow screens.
 const COMPACT_OVER = 6
 const compact = computed(() => props.items.length > COMPACT_OVER)
+// Past this many items the tray splits into group tabs and shows one group at a time. Items keep their
+// index into `items` (drop/pick events, highlight, data-index).
+const GROUPS_OVER = 16
+const tabbed = computed(() => props.items.length > GROUPS_OVER)
+const groupOf = (i: number) => PART_DEFS[props.items[i]!.kind].group
+const groups = computed(() => PART_GROUPS.filter((g) => props.items.some((it) => PART_DEFS[it.kind].group === g)))
+const chosen = ref<PartGroup | null>(null)
+const active = computed<PartGroup | null>(() => (chosen.value && groups.value.includes(chosen.value) ? chosen.value : groups.value[0] ?? null))
+const shown = computed(() => props.items.map((item, i) => ({ item, i })).filter(({ i }) => !tabbed.value || groupOf(i) === active.value))
+// Highlighting an item that sits in a hidden group opens that group.
+watch(() => [props.highlight, props.items] as const, () => {
+  const hit = props.highlight.find((i) => props.items[i])
+  if (tabbed.value && hit !== undefined && !props.highlight.some((i) => props.items[i] && groupOf(i) === active.value)) chosen.value = groupOf(hit)
+}, { immediate: true })
+const tabEls = ref<HTMLElement[]>([])
+async function onTabKey(e: KeyboardEvent, g: PartGroup) {
+  const n = groups.value.length
+  const at = groups.value.indexOf(g)
+  const to = e.key === 'ArrowRight' ? (at + 1) % n : e.key === 'ArrowLeft' ? (at + n - 1) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1
+  if (to < 0) return
+  e.preventDefault()
+  chosen.value = groups.value[to]!
+  await nextTick()
+  tabEls.value.find((el) => el.dataset.trayGroup === chosen.value)?.focus()
+}
+
 const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick: [item: TrayItem] }>()
 
 // Part art is drawn around (0, 0); this box fits every kind.
 const ART_VIEWBOX = '-60 -66 120 132'
 // Static class names so Tailwind can see them.
-const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow', buzzer: 'border-lime', motor: 'border-yellow' }
+const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow', buzzer: 'border-lime', motor: 'border-yellow', transistor: 'border-lime', ldr: 'border-yellow', touch: 'border-cyan', reed: 'border-cyan', magnet: 'border-magenta' }
 
 const root = ref<HTMLElement | null>(null)
 const ghost = ref<{ item: TrayItem; x: number; y: number } | null>(null)
@@ -64,9 +91,20 @@ function pick(item: TrayItem) {
   <div ref="root" role="toolbar" :aria-label="$t('tray.label')" :data-compact="compact ? 'true' : undefined"
     class="flex shrink-0 flex-wrap items-center justify-center border-t-2 border-night-2 bg-panel/90 py-2"
     :class="compact ? 'gap-x-1 gap-y-2.5 px-2 pt-3' : 'gap-3 px-3'">
+    <div v-if="tabbed" role="tablist" :aria-label="$t('tray.label')" class="flex w-full justify-center gap-1 px-2 pb-1">
+      <button
+        v-for="g in groups" :key="g" ref="tabEls" type="button" role="tab" :data-tray-group="g"
+        :aria-selected="g === active" :tabindex="g === active ? 0 : -1"
+        class="min-h-11 min-w-11 flex-1 rounded-xl border-2 px-2 text-sm font-bold focus-visible:outline-3 focus-visible:outline-white"
+        :class="g === active ? 'border-white bg-night-2 text-white' : 'border-night-2 bg-night text-white/70'"
+        @keydown="onTabKey($event, g)"
+        v-tap="() => { chosen = g }"
+      >{{ $t(`tray.groups.${g}`) }}</button>
+    </div>
     <button
-      v-for="(item, i) in items"
+      v-for="{ item, i } in shown"
       :key="i"
+      :data-index="i"
       type="button"
       :data-tray-item="item.kind"
       :data-highlight="props.highlight.includes(i) ? 'true' : undefined"

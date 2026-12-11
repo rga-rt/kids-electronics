@@ -2,13 +2,14 @@
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
-import { evaluate as defaultEvaluate, findChecks, walkChecks } from '../lib/checks'
+import { evaluate as defaultEvaluate, findChecks, readingMeets, walkChecks } from '../lib/checks'
 import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
 import { isActive, type OutputKind } from '../engine/derive'
 import type { Check, Project } from '../content/schema'
 import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
 import type { PartHealth } from '../engine/health'
+import type { Reading } from '../lib/meter'
 import type { Netlist, SolveResult } from '../engine/types'
 
 export type Phase = 'intro' | 'guided' | 'challenge' | 'done'
@@ -23,7 +24,9 @@ export type PlayerEvent =
    * The switch/button/knob circuit is right but the kid hasn't tried it yet (not a hint): both ways for a
    * switch or button, from one side to the other for a knob. `kind` is the output it drives.
    */
-  | { type: 'nudge'; control: 'switch' | 'button' | 'knob'; kind: OutputKind }
+  | { type: 'nudge'; control: 'switch' | 'button' | 'knob' | 'light' | 'magnetAway' | 'touch'; kind: OutputKind }
+  /** A `controls` check with a minimum level is built right but the output stays below it (a weak motor): once per goal. */
+  | { type: 'weak'; kind: OutputKind }
 
 /** A goal counts as met once it has stayed true this long without a break. */
 export const HOLD_MS = 500
@@ -49,7 +52,7 @@ export interface PlayerOptions {
   project: Project
   store: PlayerStore
   record: (stars: Stars, hintsUsed: number) => void
-  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null) => boolean
+  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings?: readonly Reading[]) => boolean
   onEvent?: (e: PlayerEvent) => void
 }
 
@@ -58,9 +61,13 @@ const sameItem = (a: TrayItem, b: TrayItem) => a.kind === b.kind && JSON.stringi
 /** The i18n key of a nudge's text: the lamp wording for a switch that drives lights, a neutral one otherwise. */
 export function nudgeKey(e: Extract<PlayerEvent, { type: 'nudge' }>): string {
   if (e.control === 'knob') return 'play.nudgeKnob'
+  if (e.control === 'light' || e.control === 'magnetAway' || e.control === 'touch') return `play.nudgeSensor.${e.control}`
   if (e.control === 'button') return 'play.nudgeButton'
   return e.kind === 'lamp' || e.kind === 'led' ? 'play.nudgeSwitch' : 'play.nudgeSwitchAny'
 }
+
+/** The i18n key of a weak-output nudge: the motor wording, or a neutral one. */
+export const weakKey = (e: Extract<PlayerEvent, { type: 'weak' }>): string => (e.kind === 'motor' ? 'play.nudgeWeak' : 'play.nudgeWeakAny')
 
 /** The part kinds a check (or any check inside an allOf) asks to pop. */
 const poppedKinds = (c: Check | null | undefined): string[] => findChecks(c, 'popped').map((p) => p.kind)
@@ -71,9 +78,37 @@ export const hasPop = (c: Check | null | undefined): boolean => poppedKinds(c).l
 function goalKind(c: Check): string {
   for (const x of walkChecks(c)) {
     if (x.type === 'allOf') continue
+    if (x.type === 'measured') continue
     return x.type === 'launched' || x.type === 'spins' ? 'motor' : x.kind
   }
   return ''
+}
+
+/** A timer that fires at most once until `reset`: `arm` it while its condition holds, `clear` it when that stops. */
+function onceTimer(ms: number) {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let fired = false
+  const clear = () => {
+    if (timer) clearTimeout(timer)
+    timer = null
+  }
+  return {
+    get fired() { return fired },
+    /** Start waiting, unless it is already waiting or has fired. */
+    arm(fire: () => void) {
+      if (fired || timer) return
+      timer = setTimeout(() => {
+        timer = null
+        fired = true
+        fire()
+      }, ms)
+    },
+    clear,
+    reset() {
+      fired = false
+      clear()
+    },
+  }
 }
 
 export function createProjectPlayer(opts: PlayerOptions) {
@@ -91,8 +126,10 @@ export function createProjectPlayer(opts: PlayerOptions) {
   /** The netlist object `lastResult` answers, when known. */
   let lastNet: Netlist | null = null
   const seen = new Map<TestCheck, { state: TestState; passed: boolean }>()
-  let nudged = false
-  let nudge: ReturnType<typeof setTimeout> | null = null
+  const nudge = onceTimer(NUDGE_MS)
+  const weak = onceTimer(NUDGE_MS)
+  /** What the kid has measured with the multimeter for the current goal. */
+  let readings: Reading[] = []
 
   const goal = computed<Check | null>(() => {
     if (phase.value === 'guided') return project.guided[step.value]?.check ?? null
@@ -124,21 +161,20 @@ export function createProjectPlayer(opts: PlayerOptions) {
     for (const h of hintTimers) clearTimeout(h)
     hintTimers = []
   }
-  function clearNudge() {
-    if (nudge) clearTimeout(nudge)
-    nudge = null
-  }
-  /** A new goal: nothing seen yet, and it may nudge once. */
+  /** A new goal: nothing seen yet, and it may nudge (and say "weak") once. */
   function newGoal() {
     seen.clear()
-    nudged = false
-    clearNudge()
+    readings = []
+    nudge.reset()
+    weak.reset()
   }
 
   /** The first of the goal's tests the kid hasn't done yet, as a nudge. */
   function nudgeFor(tests: TestCheck[]): PlayerEvent | null {
     const t = tests.find((x) => !seen.get(x)?.passed)
-    return t ? { type: 'nudge', control: t.type === 'controls' ? t.control : 'knob', kind: t.kind } : null
+    if (!t) return null
+    const control = t.type === 'controls' ? t.control : t.type === 'responds' ? (t.to === 'dark' ? 'light' : t.to) : 'knob'
+    return { type: 'nudge', control, kind: t.kind }
   }
 
   /**
@@ -152,28 +188,35 @@ export function createProjectPlayer(opts: PlayerOptions) {
     if (!g) return clearHold()
     // The latest result spares a re-solve only when it answers the very netlist the store holds now.
     const fresh = lastNet !== null && lastNet === toRaw(store.netlist) ? lastResult : undefined
-    const ok = check$(g, store.doc, store.health, fresh)
+    const ok = check$(g, store.doc, store.health, fresh, readings)
     const tests = testsIn(g)
     if (tests.length) {
       const look = { doc: store.doc, health: store.health, net: lastNet ?? store.netlist, result: lastResult, known: fresh, evaluate: check$ }
       let built = true
       let tried = true
+      let weakKind: OutputKind | null = null
       for (const t of tests) {
-        // A goal that is just one controls check is its own structure: reuse its answer.
+        // A goal that is just one controls or responds check is its own structure: reuse its answer.
         const r = lookAt(t, seen.get(t)?.state, look, t === g ? ok : undefined)
         seen.set(t, { state: r.state, passed: r.passed })
         built &&= r.structure
         tried &&= r.passed
+        // Wired right, but the output stays under the level asked: it would pass at the default one.
+        // Not asked once "weak" has been said: the answer could no longer change anything.
+        if (!weak.fired && t.type === 'controls' && t.min !== undefined && !r.structure && !weakKind && check$({ ...t, min: undefined }, store.doc, store.health, fresh)) weakKind = t.kind
+      }
+      if (!weakKind) weak.clear()
+      else {
+        const kind = weakKind
+        weak.arm(() => onEvent?.({ type: 'weak', kind }))
       }
       // A nudge (once per goal) waits only while everything is built right but something is still untried.
-      if (!built || tried) clearNudge()
-      else if (!nudged && !nudge) {
-        nudge = setTimeout(() => {
-          nudge = null
-          nudged = true
+      if (!built || tried) nudge.clear()
+      else {
+        nudge.arm(() => {
           const e = nudgeFor(testsIn(goal.value))
           if (e) onEvent?.(e)
-        }, NUDGE_MS)
+        })
       }
       if (!tried) return clearHold()
     }
@@ -234,6 +277,18 @@ export function createProjectPlayer(opts: PlayerOptions) {
     check()
   }
 
+  /**
+   * A multimeter reading (null: nothing readable). It is kept, and the goal re-checked, only when it is one the
+   * current goal asks to measure and nothing kept answers yet: nothing else a reading says can change the goal.
+   */
+  function onReading(r: Reading | null) {
+    if (!r) return
+    const news = findChecks(goal.value, 'measured').some((c) => readingMeets(r, c) && !readings.some((x) => readingMeets(x, c)))
+    if (!news) return
+    readings = [...readings, r]
+    check()
+  }
+
   function reset() {
     clearHold()
     clearHints()
@@ -254,14 +309,15 @@ export function createProjectPlayer(opts: PlayerOptions) {
   function dispose() {
     clearHold()
     clearHints()
-    clearNudge()
+    nudge.clear()
+    weak.clear()
   }
 
   // Popped goals change with health, not with the solve result.
   watch(() => store.poppedKey, () => check())
   if (getCurrentScope()) onScopeDispose(dispose)
 
-  return { phase, step, hintsShown, stars, goal, tray, highlight, check, onResult, start, replay: start, dispose }
+  return { phase, step, hintsShown, stars, goal, tray, highlight, check, onResult, onReading, start, replay: start, dispose }
 }
 
 export type ProjectPlayer = ReturnType<typeof createProjectPlayer>

@@ -10,18 +10,19 @@ import SparkBurst from '~/components/celebrate/SparkBurst.vue'
 import type { Peek } from '~/components/celebrate/AvatarPeek.vue'
 import PlayerPanel from './PlayerPanel.vue'
 import DoneBanner from './DoneBanner.vue'
-import { createProjectPlayer, hasPop, nudgeKey } from '~/composables/useProjectPlayer'
+import { createProjectPlayer, hasPop, nudgeKey, weakKey } from '~/composables/useProjectPlayer'
 import type { PlayerEvent } from '~/composables/useProjectPlayer'
 import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
 import { useSandboxStore } from '~/stores/sandbox'
-import { nextProject } from '~/content/worlds'
+import { nextProject, worldOf } from '~/content/worlds'
 import type { Localized, Project } from '~/content/schema'
 import { FROM_PROJECT } from '~/content/sandbox'
 import { playSound } from '~/lib/sound'
 import { localized } from '~/lib/locale'
+import { PART_DEFS } from '~/lib/circuit/parts'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ next: [id: string]; map: []; completed: []; workshop: [circuitId: string] }>()
@@ -36,6 +37,7 @@ const avatar = computed(() => profiles.active?.avatar ?? 'chispa')
 const L = (x: Localized) => localized(x, locale.value).replaceAll('{name}', name.value)
 const steps = computed(() => props.project.guided.map((s) => L(s.text)))
 const next = computed(() => nextProject(props.project.id) ?? null)
+const tools = computed(() => worldOf(props.project)?.tools)
 
 // Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated
 // on render, so a language switch updates an open bubble. Cheers fade out on their own; hints wait for a tap.
@@ -69,8 +71,8 @@ const peek = computed<Peek | null>(() => {
 const hint = (n: number): Said => ({ kind: 'hint', reaction: 'curious', label: { key: 'play.hint' }, text: { hint: Math.max(1, n) } })
 /** "Try your switch/button/knob": not a hint (no label, no star cost). It goes when the goal moves on. */
 let nudgeSaid: Said | null = null
-function sayNudge(e: Extract<PlayerEvent, { type: 'nudge' }>) {
-  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: nudgeKey(e) } }
+function sayNudge(e: Extract<PlayerEvent, { type: 'nudge' | 'weak' }>) {
+  nudgeSaid = { kind: 'hint', reaction: 'curious', text: { key: e.type === 'weak' ? weakKey(e) : nudgeKey(e) } }
   if (said.value?.kind === 'oops') followUp = nudgeSaid
   else say(nudgeSaid)
 }
@@ -82,7 +84,7 @@ function onEvent(e: PlayerEvent) {
     playSound('cheer', profiles.muted)
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.firstLight' } }, 3500)
   } else if (e.type === 'hint') say(hint(e.n))
-  else if (e.type === 'nudge') sayNudge(e)
+  else if (e.type === 'nudge' || e.type === 'weak') sayNudge(e)
   else if (e.type === 'step' || e.type === 'challenge') {
     dropNudge()
     if (e.type === 'step') playSound('ding', profiles.muted)
@@ -133,13 +135,15 @@ async function toWorkshop() {
   }
 }
 
-function onPopped() {
+function onPopped(id: string) {
   if (hasPop(player.goal.value)) {
     say({ kind: 'cheer', reaction: 'cheer', text: { key: 'play.popGoal' } }, 3500)
     return
   }
   // Repair guidance first; in the challenge the current hint follows once the kid closes it.
-  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text: { key: 'play.oopsHint' } })
+  const kind = store.partsById.get(id)?.kind
+  const key = (kind && PART_DEFS[kind].popHintKey) ?? 'play.oopsHint'
+  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text: { key } })
   if (player.phase.value === 'challenge') followUp = hint(player.hintsShown.value)
 }
 
@@ -189,11 +193,13 @@ onBeforeUnmount(() => {
       <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40 min-[760px]:ml-0">
         <Workbench
           :tray="player.phase.value === 'intro' ? [] : player.tray.value"
-          :show-units="profiles.showUnits"
+          :show-units="profiles.showUnits || tools?.units"
+          :meter="tools?.meter"
           :muted="profiles.muted"
           :highlight="player.highlight.value"
           :celebrate="celebrate"
           @result="player.onResult"
+          @reading="player.onReading"
           @part-popped="onPopped"
         >
           <template #dock>

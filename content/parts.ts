@@ -1,4 +1,4 @@
-// Free play: once a challenge is met, the tray offers every World 1 and World 2 part (both knobs included)
+// Free play: once a challenge is met, the tray offers every part (both knobs included)
 // so the kid can keep playing.
 import type { TrayItem } from '../lib/circuit/doc'
 
@@ -13,10 +13,16 @@ export const FREE_PLAY_TRAY: TrayItem[] = [
   { kind: 'led', params: { color: 'blue' } },
   { kind: 'resistor', params: { ohms: 330 } },
   { kind: 'resistor', params: { ohms: 1000 } },
+  { kind: 'resistor', params: { ohms: 10000 } },
   { kind: 'switch', params: { closed: false } },
   { kind: 'button', params: { closed: false } },
   { kind: 'knob', params: { ohms: 50 } },
   { kind: 'knob', params: { ohms: 1000 } },
   { kind: 'buzzer', params: {} },
   { kind: 'motor', params: {} },
+  { kind: 'ldr', params: {} },
+  { kind: 'transistor', params: {} },
+  { kind: 'reed', params: {} },
+  { kind: 'magnet', params: {} },
+  { kind: 'touch', params: {} },
 ]

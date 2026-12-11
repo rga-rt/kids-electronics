@@ -427,6 +427,17 @@ describe('the buzzer and the motor', () => {
   })
 })
 
+describe('the transistor', () => {
+  it('renders with its collector, base and emitter terminals named', async () => {
+    const { w } = await render({ parts: [{ id: 't1', kind: 'transistor', x: 400, y: 200, rotation: 0, params: {} }], wires: [] })
+    expect(w.findAll('[data-terminal^="t1:"]').map((t) => t.attributes('aria-label'))).toEqual([
+      'Terminal colector de Transistor',
+      'Terminal base de Transistor',
+      'Terminal emisor de Transistor',
+    ])
+  })
+})
+
 describe('value button', () => {
   const doc: CircuitDoc = {
     parts: [
@@ -463,7 +474,7 @@ describe('value button', () => {
     store.undo()
     expect(v()).toBe(9)
   })
-  it('tapping toggles the resistor 330 <-> 1 kΩ', async () => {
+  it('tapping cycles the resistor 330 Ω, 1 kΩ, 10 kΩ', async () => {
     const { w, store } = await render(doc)
     store.selectedId = 'r1'
     await flushPromises()
@@ -471,6 +482,10 @@ describe('value button', () => {
     expect(store.doc.parts[1]!.params.ohms).toBe(1000)
     await flushPromises()
     expect(w.find('[data-action="value"]').text()).toContain('1 kΩ')
+    await w.find('[data-action="value"]').trigger('click')
+    expect(store.doc.parts[1]!.params.ohms).toBe(10000)
+    await flushPromises()
+    expect(w.find('[data-action="value"]').text()).toContain('10 kΩ')
     await w.find('[data-action="value"]').trigger('click')
     expect(store.doc.parts[1]!.params.ohms).toBe(330)
   })

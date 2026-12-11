@@ -84,6 +84,31 @@ function perf50KnobsDoc(): CircuitDoc {
   }
   return { parts, wires }
 }
+// ?fixture=perf50light: 50 parts for the light-slider gate: a light sensor (id `s`) in series with 330 Ω and the LED
+// `eye`, plus 23 resistor+LED branches that all stay lit.
+const perf50light = route.query.fixture === 'perf50light'
+function perf50LightDoc(): CircuitDoc {
+  const parts: PlacedPart[] = [
+    { id: 'bat', kind: 'battery', x: 60, y: 300, rotation: 0, params: { voltage: 9 } },
+    { id: 'rs', kind: 'resistor', x: 200, y: 60, rotation: 0, params: { ohms: 330 } },
+    { id: 's', kind: 'ldr', x: 400, y: 60, rotation: 0, params: { light: 0.7 } },
+    { id: 'eye', kind: 'led', x: 600, y: 60, rotation: 0, params: { color: 'red' } },
+  ]
+  const wires: Wire[] = [
+    { id: 'wl1', from: 'bat:a', to: 'rs:a' },
+    { id: 'wl2', from: 'rs:b', to: 's:a' },
+    { id: 'wl3', from: 's:b', to: 'eye:a' },
+    { id: 'wl4', from: 'eye:b', to: 'bat:b' },
+  ]
+  for (let i = 0; i < 23; i++) {
+    const x = 160 + (i % 8) * 110
+    const y = 200 + Math.floor(i / 8) * 150
+    parts.push({ id: `r${i}`, kind: 'resistor', x, y, rotation: 0, params: { ohms: 680 } })
+    parts.push({ id: `l${i}`, kind: 'led', x, y: y + 70, rotation: 0, params: { color: 'red' } })
+    wires.push({ id: `wa${i}`, from: 'bat:a', to: `r${i}:a` }, { id: `wb${i}`, from: `r${i}:b`, to: `l${i}:a` }, { id: `wc${i}`, from: `l${i}:b`, to: 'bat:b' })
+  }
+  return { parts, wires }
+}
 // ?demo=pop: 9 V straight into a red LED with no resistor, so the LED overloads and pops.
 // ?demo=lamp: a 3 V battery lighting a lamp (to switch the battery's voltage by hand).
 // ?demo=knob: 9 V, 330 Ω and a 1 kΩ knob dimming a red LED (laid out to fit a portrait phone too).
@@ -123,7 +148,7 @@ function outputsDoc(): CircuitDoc {
     ],
   }
 }
-store.loadDoc(perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
+store.loadDoc(perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
     { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },

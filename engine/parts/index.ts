@@ -1,10 +1,13 @@
 import type { PartKind } from '../types'
 import { battery } from './battery'
 import { buzzer } from './buzzer'
-import { contact, lamp, resistor, wire } from './conductance'
+import { contact, lamp, resistor, touch, wire } from './conductance'
+import { ldr } from './ldr'
 import { led } from './led'
+import { magnet } from './magnet'
 import { motor } from './motor'
 import { potentiometer } from './potentiometer'
+import { transistor } from './transistor'
 import type { PartModel } from './types'
 
 export { pinNode } from './types'
@@ -20,4 +23,9 @@ export const MODELS: Record<PartKind, PartModel> = {
   knob: potentiometer,
   buzzer,
   motor,
+  transistor,
+  ldr,
+  touch,
+  reed: contact,
+  magnet,
 }

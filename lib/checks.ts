@@ -8,6 +8,7 @@ import type { Netlist, NetPart, PartParams, PartResult, SolveResult } from '../e
 import { toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
 import type { Check } from '../content/schema'
+import type { Reading } from './meter'
 
 const DEFAULT_MIN = LIT_MIN
 const DEFAULT_MAX = 1
@@ -17,6 +18,13 @@ const PROBE_MIN_A = 1e-4 // 0.1 mA: a real loop with any World 1 source carries 
 const KNOB_LOW = 0.05 // the two knob positions knobControls compares
 const KNOB_HIGH = 0.95
 const DEFAULT_SPREAD = 0.5
+/** What `responds` forces on a copy of the netlist: the sensor part, its params when "on" and when "off". */
+const RESPONDS: Record<Extract<Check, { type: 'responds' }>['to'], readonly [kind: string, on: PartParams, off: PartParams]> = {
+  light: ['ldr', { light: 1 }, { light: 0 }],
+  dark: ['ldr', { light: 0 }, { light: 1 }],
+  magnetAway: ['reed', { closed: false }, { closed: true }],
+  touch: ['touch', { closed: true }, { closed: false }],
+}
 
 /** Every check in the tree (depth-first, the root first): the check itself and everything inside its allOf. */
 export function walkChecks(c: Check | null | undefined): Check[] {
@@ -51,6 +59,17 @@ const volts = (_: NetPart, r: PartResult | undefined): number => r?.voltage ?? 0
 const launchReady = (part: NetPart, r: PartResult | undefined): boolean => r !== undefined && derive(part, r).launchReady
 
 /**
+ * At least `count` outputs at level `min` or more when on, and every output at zero when off. `off` is only
+ * solved once `on` has passed.
+ */
+function onThenOff(on: () => number[] | null, off: () => number[] | null, count: number, min: number): boolean {
+  const lit = on()
+  if (!lit || lit.filter((b) => b >= min).length < count) return false
+  const dark = off()
+  return dark !== null && dark.every((b) => b === 0)
+}
+
+/**
  * Reversed: an unpopped LED with V(anode) − V(cathode) < −0.5 V that sits in a closed loop
  * with a source. The voltage alone is not enough: every node is tied to its island's reference
  * through GMIN, so an LED with one leg floating can read a large reverse voltage while no loop
@@ -73,12 +92,17 @@ function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
   return false
 }
 
+/** Is this one multimeter reading the one a `measured` check asks for? Either probe order counts. */
+export const readingMeets = (r: Reading, check: Extract<Check, { type: 'measured' }>): boolean =>
+  r.quantity === check.quantity && Math.abs(r.value) >= check.min && Math.abs(r.value) <= check.max
+
 /**
  * Is the check met by this doc and health? `result`, when given, must be the solve of exactly
  * toNetlist(doc, health) (the simulation's latest answer for the current circuit): it then saves re-solving
  * that same circuit. Results that aren't ok are ignored, and the circuit is solved here instead.
+ * `readings` are what the kid has measured with the multimeter for the current goal (only `measured` looks at them).
  */
-export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null): boolean {
+export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = []): boolean {
   switch (check.type) {
     case 'hasPart':
       return doc.parts.filter((p) => p.kind === check.kind).length >= (check.count ?? 1)
@@ -101,10 +125,15 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       // The known result already answers for whichever state the controls are in right now.
       const now = (closed: boolean) => (controls.every((p) => (p.params.closed === true) === closed) ? result : undefined)
       const at = (closed: boolean) => eachOutput(withParams(net, [check.control], { closed }), check.kind, level, now(closed))
-      const closed = at(true)
-      if (!closed || closed.filter((b) => b >= LIT_MIN).length < (check.count ?? 1)) return false
-      const open = at(false)
-      return open !== null && open.every((b) => b === 0)
+      return onThenOff(() => at(true), () => at(false), check.count ?? 1, check.min ?? LIT_MIN)
+    }
+
+    case 'responds': {
+      const net = toNetlist(doc, health)
+      const [kind, on, off] = RESPONDS[check.to]
+      if (!net.parts.some((p) => p.kind === kind)) return false
+      const at = (patch: PartParams) => eachOutput(withParams(net, [kind], patch), check.kind, level)
+      return onThenOff(() => at(on), () => at(off), check.count ?? 1, LIT_MIN)
     }
 
     case 'knobControls': {
@@ -132,7 +161,10 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
     case 'reversed':
       return hasReversedLed(toNetlist(doc, health), result)
 
+    case 'measured':
+      return readings.some((r) => readingMeets(r, check))
+
     case 'allOf':
-      return check.checks.every((c) => evaluate(c, doc, health, result))
+      return check.checks.every((c) => evaluate(c, doc, health, result, readings))
   }
 }

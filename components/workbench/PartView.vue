@@ -5,7 +5,9 @@ import type { PlacedPart } from '~/lib/circuit/doc'
 import { PART_DEFS } from '~/lib/circuit/parts'
 import { isLightKind, LIT_MIN, type PartVisual } from '~/engine/derive'
 import { knobPosition } from '~/engine/parts/potentiometer'
+import { ldrLight } from '~/engine/parts/ldr'
 import { CAP_R, grabHalf } from '~/lib/circuit/knob'
+import { TRACK_Y } from '~/lib/circuit/slide'
 import { partArt as art, artExtras } from './partArt'
 
 const props = defineProps<{
@@ -17,12 +19,14 @@ const props = defineProps<{
   selected?: boolean
   reduced?: boolean
   flash?: boolean
-  /** Radius of a knob's turning cap touch area (canvas units, follows the canvas scale). */
+  /** Radius of a knob's turning cap touch area, and half the height of a light sensor's track (canvas units, follows the canvas scale). */
   capR?: number
   /** Which way a motor turns (motors only). */
   spin?: PartVisual['spin']
   /** A motor whose propeller has taken off. */
   flying?: boolean
+  /** A reed switch with a magnet within reach (derived; never in the doc). */
+  caught?: boolean
 }>()
 
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
@@ -30,6 +34,13 @@ const transform = computed(() => `translate(${props.part.x} ${props.part.y}) rot
 const size = computed(() => PART_DEFS[props.part.kind].size)
 const isKnob = computed(() => props.part.kind === 'knob')
 const grab = computed(() => grabHalf(props.capR ?? CAP_R))
+const isLdr = computed(() => props.part.kind === 'ldr')
+const light = computed(() => (isLdr.value ? Number(ldrLight(props.part).toFixed(2)).toString() : undefined))
+// The light sensor's track is touched in a band (at least 44 px tall) that grows down from its top edge; the body above
+// it grows up to match, so both stay 44 px tall.
+const TRACK_TOP = TRACK_Y - 16
+const trackH = computed(() => 2 * (props.capR ?? CAP_R))
+const lightGrabTop = computed(() => Math.min(-size.value.h / 2, TRACK_TOP - trackH.value))
 const position = computed(() => (isKnob.value ? Number(knobPosition(props.part).toFixed(2)).toString() : undefined))
 // What the art needs to draw: the part's own settings plus, for outputs that move, what they are doing.
 const artProps = computed(() => {
@@ -37,7 +48,7 @@ const artProps = computed(() => {
   const live = kind === 'motor' ? { spin: props.spin, flying: props.flying, reduced: props.reduced, rotation }
     : kind === 'buzzer' ? { reduced: props.reduced }
     : {}
-  return { lit: props.lit, closed: params.closed === true, ...artExtras(kind, params), ...live }
+  return { lit: props.lit, closed: params.closed === true || props.caught === true, ...artExtras(kind, params), ...live }
 })
 // Corner radius of the overload tints: the knob's dial is round.
 const tintRx = computed(() => (isKnob.value ? size.value.w / 2 : 22))
@@ -70,13 +81,17 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     :data-lit="litAttr"
     :data-state="state"
     :data-position="position"
+    :data-light="light"
     :data-spin="spin"
+    :data-caught="part.kind === 'reed' ? String(caught === true) : undefined"
     :data-flying="flying ? 'true' : undefined"
     :transform="transform"
     :opacity="baseOpacity"
   >
     <!-- The knob's round dial leaves its corners empty: this grabs the whole square, and grows with the cap. -->
     <rect v-if="isKnob" data-knob-grab :x="-grab" :y="-grab" :width="2 * grab" :height="2 * grab" rx="22" fill="transparent" />
+    <!-- The light sensor's round body: the track below it is its own handle, so this grabs what is above the track. -->
+    <rect v-if="isLdr" data-light-grab :x="-size.w / 2" :y="lightGrabTop" :width="size.w" :height="TRACK_TOP - lightGrabTop" fill="transparent" />
     <!-- Lift shadow and glow: mounted only while lifted (blurs are costly), fading in and out over 150 ms. -->
     <Transition enter-from-class="opacity-0" leave-to-class="opacity-0" enter-active-class="transition-opacity duration-150" leave-active-class="transition-opacity duration-150">
       <g v-if="lifted" class="pointer-events-none">
@@ -106,6 +121,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     <circle v-if="flash && isLightKind(part.kind) && lit > LIT_MIN && !popped" data-light-flash r="70" fill="#fff" filter="url(#soft)" class="part-flash pointer-events-none" />
     <PopPuff v-if="puff" :reduced="!!reduced" @done="puff = false" />
     <!-- The knob's turning handle (usePointerDrag). Terminals are drawn in a later layer, so they win where they overlap. -->
+    <rect v-if="isLdr" data-light-track :x="-size.w / 2" :y="TRACK_TOP" :width="size.w" :height="trackH" fill="transparent" />
     <circle v-if="isKnob" data-knob-cap :r="capR ?? CAP_R" fill="transparent" />
     <rect
       :x="-size.w / 2 - 8" :y="-size.h / 2 - 8" :width="size.w + 16" :height="size.h + 16" rx="22"

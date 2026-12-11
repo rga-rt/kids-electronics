@@ -125,4 +125,85 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'Its resistance is only 10 ohms (Ω), so it draws lots of current. It can take up to 12 volts (V).',
     },
   },
+  transistor: {
+    name: { es: 'Transistor', en: 'Transistor' },
+    what: {
+      es: 'Un transistor es un interruptor sin partes que se mueven: una corriente chiquita controla una grande.',
+      en: 'A transistor is a switch with no moving parts: a tiny current controls a big one.',
+    },
+    does: {
+      es: 'Una corriente pequeña en la base (B) deja pasar una corriente cien veces mayor del colector (C) al emisor (E).',
+      en: 'A small current into the base (B) lets a current a hundred times bigger flow from the collector (C) to the emitter (E).',
+    },
+    try: {
+      es: 'Prueba: pon el motor en el colector y una resistencia de 1 kΩ en la base. Luego usa una de 10 kΩ. ¿Qué cambia?',
+      en: 'Try: put the motor on the collector and a 1 kΩ resistor on the base. Then use a 10 kΩ one. What changes?',
+    },
+    unitsNote: {
+      es: 'Nunca conectes la base directo al +: sin resistencia, se quema. Aguanta hasta 2 vatios (W).',
+      en: 'Never wire the base straight to +: with no resistor, it burns out. It can take up to 2 watts (W).',
+    },
+  },
+  touch: {
+    name: { es: 'Placa táctil', en: 'Touch pad' },
+    what: { es: 'Una placa táctil deja pasar la corriente por tu dedo mientras la tocas.', en: 'A touch pad lets current flow through your finger while you touch it.' },
+    does: {
+      es: 'Tocada, la corriente pasa, pero muy poca. Suéltala y se corta.',
+      en: 'Touched, current flows, but only a little. Let go and it stops.',
+    },
+    try: { es: 'Prueba: tócala sin soltar. ¿Se enciende el LED?', en: 'Try: touch and hold it. Does the LED light up?' },
+    unitsNote: {
+      es: 'Un dedo tiene unos 100 000 ohmios (Ω): casi no deja pasar corriente.',
+      en: 'A finger is about 100,000 ohms (Ω): it lets very little current through.',
+    },
+  },
+  reed: {
+    name: { es: 'Interruptor de láminas', en: 'Reed switch' },
+    what: { es: 'Un interruptor de láminas es un interruptor dentro de un tubito de vidrio.', en: 'A reed switch is a switch inside a tiny glass tube.' },
+    does: {
+      es: 'Con un imán cerca se cierra y deja pasar la corriente. Sin imán, se abre.',
+      en: 'With a magnet close by it closes and lets current through. Without one, it opens.',
+    },
+    try: { es: 'Prueba: acerca el imán al interruptor. ¿Se enciende el LED?', en: 'Try: bring the magnet close to the switch. Does the LED light up?' },
+  },
+  magnet: {
+    name: { es: 'Imán', en: 'Magnet' },
+    what: { es: 'Un imán atrae al hierro sin tocarlo. Aquí no tiene cables.', en: 'A magnet pulls on iron without touching it. Here it has no wires.' },
+    does: {
+      es: 'Cierra cualquier interruptor de láminas que tenga cerca, sin cables.',
+      en: 'It closes any reed switch near it, with no wires.',
+    },
+    try: { es: 'Prueba: aleja el imán poco a poco. ¿Cuándo se apaga el LED?', en: 'Try: move the magnet away slowly. When does the LED go out?' },
+  },
+  ldr: {
+    name: { es: 'Sensor de luz', en: 'Light sensor' },
+    what: { es: 'Un sensor de luz es una resistencia que cambia con la luz que recibe.', en: 'A light sensor is a resistor that changes with the light it gets.' },
+    does: {
+      es: 'Con mucha luz deja pasar bastante corriente. En la oscuridad casi no deja pasar nada.',
+      en: 'In bright light it lets plenty of current through. In the dark it lets almost none through.',
+    },
+    try: {
+      es: 'Prueba: ponlo en serie con un LED y su resistencia. Desliza su control hacia la luna. ¿Qué le pasa al LED?',
+      en: 'Try: wire it in a row with an LED and its resistor. Slide its control to the moon. What happens to the LED?',
+    },
+    unitsNote: {
+      es: 'Su resistencia va de unos 300 ohmios (Ω) con mucha luz a unos 200 000 Ω en la oscuridad.',
+      en: 'Its resistance goes from about 300 ohms (Ω) in bright light to about 200,000 Ω in the dark.',
+    },
+  },
+}
+
+/** The multimeter is a tool, not a part: its card shows in the meter panel. Spanish first, English separately. */
+export const METER_CARD: ComponentCard = {
+  name: { es: 'Multímetro', en: 'Multimeter' },
+  what: { es: 'Un multímetro es una herramienta que mide la electricidad de tu circuito.', en: 'A multimeter is a tool that measures the electricity in your circuit.' },
+  does: {
+    es: 'Pon la sonda roja y la negra en dos terminales para ver los voltios. Toca un cable para ver la corriente.',
+    en: 'Put the red and black probes on two terminals to see volts. Tap a wire to see the current.',
+  },
+  try: { es: 'Prueba: pon las sondas en los dos polos de la pila. ¿Cuántos voltios marca?', en: 'Try: put the probes on the two ends of the battery. How many volts does it show?' },
+  unitsNote: {
+    es: 'Los voltios (V) miden el empujón de la pila. Los miliamperios (mA) miden cuánta corriente pasa.',
+    en: 'Volts (V) measure how hard the battery pushes. Milliamps (mA) measure how much current flows.',
+  },
 }

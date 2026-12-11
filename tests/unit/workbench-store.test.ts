@@ -264,3 +264,24 @@ describe('setPosition / commitPosition', () => {
     expect(s.dragStart).toBeNull()
   })
 })
+
+describe('the netlist and where the parts are', () => {
+  it('is the same object after a move that changes nothing caught, and a new one when a reed is caught or let go', () => {
+    const lampId = s.addPart('lamp', 600, 300)
+    const reed = s.addPart('reed', 100, 100)
+    const mg = s.addPart('magnet', 400, 100)
+    const open = s.netlist
+    s.movePart(lampId, 620, 320, false)
+    expect(s.netlist).toBe(open)
+    s.movePart(mg, 300, 100, true) // still out of reach
+    expect(s.netlist).toBe(open)
+    s.movePart(mg, 150, 100, true) // in reach
+    const caught = s.netlist
+    expect(caught).not.toBe(open)
+    expect(caught.parts.find((p) => p.id === reed)!.params.closed).toBe(true)
+    s.movePart(mg, 130, 100, true) // still in reach
+    expect(s.netlist).toBe(caught)
+    s.movePart(reed, 600, 600, true) // pulled away from the magnet
+    expect(s.netlist.parts.find((p) => p.id === reed)!.params.closed).toBe(false)
+  })
+})

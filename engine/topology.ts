@@ -4,6 +4,8 @@ export interface Topology {
   index: Map<string, number>
   size: number
   refs: Set<string>
+  /** Every node -> its island's reference node. */
+  islands: Map<string, string>
 }
 
 // Groups nodes into islands (connected components, every part joining all of its pin
@@ -56,10 +58,12 @@ export function buildTopology(net: Netlist): Topology {
     if (cur === undefined || before(n, cur)) minByRoot.set(r, n)
   }
   const refs = new Set(minByRoot.values())
+  const islands = new Map<string, string>()
+  for (const n of parent.keys()) islands.set(n, minByRoot.get(find(n))!)
 
   const rows = [...parent.keys()].filter((n) => !refs.has(n)).sort()
   const index = new Map<string, number>()
   rows.forEach((n, i) => index.set(n, i))
 
-  return { index, size: rows.length, refs }
+  return { index, size: rows.length, refs, islands }
 }

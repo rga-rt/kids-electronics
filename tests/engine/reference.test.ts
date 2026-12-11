@@ -18,7 +18,7 @@ describe('ngspice reference', () => {
         if (Math.abs(want) < 1e-3) {
           expect(Math.abs(got - want), `${name}/${part.id}`).toBeLessThanOrEqual(1e-6)
         } else {
-          const tol = part.kind === 'led' ? 0.1 : 0.05
+          const tol = part.kind === 'led' || part.kind === 'transistor' ? 0.1 : 0.05
           expect(Math.abs(got - want) / Math.abs(want), `${name}/${part.id}`).toBeLessThanOrEqual(tol)
         }
       }

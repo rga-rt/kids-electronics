@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest'
+import { activeCount } from '../../lib/controlTest'
 import { evaluate, findChecks, walkChecks } from '../../lib/checks'
 import type { Check } from '../../content/schema'
 import type { CircuitDoc } from '../../lib/circuit/doc'
@@ -8,6 +9,7 @@ import { derive } from '../../engine/derive'
 import { toNetlist } from '../../lib/circuit/doc'
 import { bat, btn, controlParallel, healthy, lamp, led, loop, part, poppedHealth, res, sw, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, knob, motor, rheo, switchedMotor } from './fixtures/world2-docs'
+import { npnMotor, sensorLed, transistorLed } from './fixtures/world3-docs'
 
 const empty: CircuitDoc = { parts: [], wires: [] }
 
@@ -212,7 +214,7 @@ describe('evaluate with a known result', () => {
 
   it('uses the known result instead of solving again', () => {
     const doc = loop(bat(3), lamp('l1'))
-    const dark: SolveResult = { ok: true, iterations: 1, parts: Object.fromEntries(toNetlist(doc, healthy).parts.map((p) => [p.id, { current: 0, voltage: 0, power: 0 }])) }
+    const dark: SolveResult = { ok: true, iterations: 1, nodes: {}, islands: {}, parts: Object.fromEntries(toNetlist(doc, healthy).parts.map((p) => [p.id, { current: 0, voltage: 0, power: 0 }])) }
     expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy)).toBe(true)
     expect(evaluate({ type: 'lit', kind: 'lamp' }, doc, healthy, dark)).toBe(false)
   })
@@ -377,5 +379,88 @@ describe('World 2 checks', () => {
       const result = solve(toNetlist(doc, healthy))
       for (const c of checks) expect(evaluate(c, doc, healthy, result)).toBe(evaluate(c, doc, healthy))
     }
+  })
+})
+
+describe('evaluate: controls min and responds', () => {
+  const motorLevel = (baseOhms: number) => {
+    const net = toNetlist(npnMotor(baseOhms), healthy)
+    const res = solve(net)
+    if (!res.ok) throw new Error('no solve')
+    const m = net.parts.find((p) => p.id === 'm')!
+    return derive(m, res.parts.m!).lit
+  }
+  const push = (min?: number): Check => ({ type: 'controls', control: 'button', kind: 'motor', ...(min === undefined ? {} : { min }) })
+
+  it('a motor at 1 kΩ spins strongly, at 10 kΩ barely', () => {
+    expect(motorLevel(1000)).toBeGreaterThanOrEqual(0.5)
+    expect(motorLevel(10000)).toBeLessThan(0.5)
+  })
+
+  it('controls min: 1 kΩ passes 0.5, 10 kΩ fails it but passes the default', () => {
+    expect(evaluate(push(0.5), npnMotor(1000), healthy)).toBe(true)
+    expect(evaluate(push(0.5), npnMotor(10000), healthy)).toBe(false)
+    expect(evaluate(push(), npnMotor(10000), healthy)).toBe(true)
+  })
+
+  const ldrDoc = (light = 1) => sensorLed(part('s', 'ldr', { light }))
+  const touchDoc = () => transistorLed('touch')
+  const reedDoc = () => transistorLed('reed')
+  const r = (to: 'light' | 'dark' | 'magnetAway' | 'touch'): Check => ({ type: 'responds', to, kind: 'led' })
+  // 330 Ω + sensor: a light sensor in the dark still passes some current, so the "always on" nets use a wire instead.
+  const always = (): CircuitDoc => loop(bat(9), part('r', 'resistor', { ohms: 330 }), led())
+
+  it('responds light: an LED in series with a light sensor follows the light, not the dark', () => {
+    expect(evaluate(r('light'), ldrDoc(), healthy)).toBe(true)
+    expect(evaluate(r('dark'), ldrDoc(), healthy)).toBe(false)
+  })
+
+  it('responds touch: lit when held, off when not', () => {
+    expect(evaluate(r('touch'), touchDoc(), healthy)).toBe(true)
+  })
+
+  it('responds magnetAway: lit when the magnet is away, off when it is near', () => {
+    expect(evaluate(r('magnetAway'), reedDoc(), healthy)).toBe(true)
+    expect(evaluate(r('touch'), reedDoc(), healthy)).toBe(false)
+  })
+
+  const dimmer = (light: number) => {
+    const d = transistorLed('ldr')
+    return { ...d, parts: d.parts.map((p) => (p.id === 's' ? { ...p, params: { light } } : p)) }
+  }
+  it('responds dark: a sensor shunting the base lights the LED in the dark, not in the light', () => {
+    expect(evaluate(r('dark'), dimmer(1), healthy)).toBe(true)
+    expect(evaluate(r('light'), dimmer(1), healthy)).toBe(false)
+  })
+
+  it('each variant is false for the other sensors circuits', () => {
+    expect(evaluate(r('touch'), reedDoc(), healthy)).toBe(false)
+    expect(evaluate(r('magnetAway'), touchDoc(), healthy)).toBe(false)
+    expect(evaluate(r('dark'), ldrDoc(), healthy)).toBe(false)
+    expect(evaluate(r('light'), dimmer(1), healthy)).toBe(false)
+  })
+
+  it('is false for an always-on output with the sensor part present but unconnected, and without the part', () => {
+    const sensors = { light: 'ldr', dark: 'ldr', magnetAway: 'reed', touch: 'touch' } as const
+    for (const to of ['light', 'dark', 'magnetAway', 'touch'] as const) {
+      const on = { ...always(), parts: [...always().parts, part('s', sensors[to])] }
+      expect(evaluate(r(to), on, healthy)).toBe(false)
+      expect(evaluate(r(to), always(), healthy)).toBe(false)
+      expect(evaluate(r(to), { parts: [], wires: [] }, healthy)).toBe(false)
+    }
+  })
+
+  it('controls min: an output between LIT_MIN and min counts as off for the hand test', () => {
+    const net = toNetlist(npnMotor(10000), healthy)
+    const result = solve(net)
+    expect(activeCount(net, result, 'motor')).toBe(1)
+    expect(activeCount(net, result, 'motor', 0.5)).toBe(0)
+  })
+
+  it('does not change the doc', () => {
+    const doc = touchDoc()
+    const before = JSON.stringify(doc)
+    evaluate(r('touch'), doc, healthy)
+    expect(JSON.stringify(doc)).toBe(before)
   })
 })

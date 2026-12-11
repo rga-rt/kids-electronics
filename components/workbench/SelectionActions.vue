@@ -3,12 +3,12 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import type { Box, Pt } from '~/composables/useCanvasView'
-import KnobSlider from './KnobSlider.vue'
+import PartSlider from './PartSlider.vue'
 import { PART_DEFS } from '~/lib/circuit/parts'
 import { hasValue, valueLabel } from '~/lib/circuit/values'
 
 // Rotate / value / delete buttons floating beside the selected part, on the canvas (so they follow pan and zoom),
-// plus a slider for a knob.
+// plus a slider for a knob or a light sensor.
 // `r` (canvas units) is the invisible hit radius, at least 44 px across on screen; `vr` is the drawn radius
 // (32 px across). Each button is drawn in screen-px units (a 16 px radius) and scaled by vr / 16.
 // `bounds` is the visible canvas, and `toCanvas` maps a pointer onto it.
@@ -53,21 +53,24 @@ const tx = (x: number, y: number) => `translate(${x} ${y}) scale(${k.value})`
 // The knob's slider (drawn SLIDER_W screen px wide) sits above the knob and its buttons; near the top edge it
 // goes below them and the terminals instead. Sideways it stays on screen.
 const SLIDER_W = 184
+const LIGHT_SLIDER_W = 230
 const slider = computed(() => {
-  if (props.part.kind !== 'knob') return null
+  const slide = PART_DEFS[props.part.kind].slide
+  if (!slide) return null
   const { part, r, bounds } = props
-  const hw = (SLIDER_W / 2) * k.value
+  const width = slide === 'light' ? LIGHT_SLIDER_W : SLIDER_W
+  const hw = (width / 2) * k.value
   const above = Math.min(rows.value[0]!.cy - r, part.y - half.value - 8) - 4 - r
   const lowest = props.popped ? repairCy.value : rows.value[rows.value.length - 1]!.cy
   const below = Math.max(lowest + r, part.y + half.value + r) + 4 + r
   const x = Math.max(bounds.x + hw + 4, Math.min(bounds.x + bounds.w - hw - 4, part.x))
-  return { x, y: above - r >= bounds.y ? above : below, width: SLIDER_W }
+  return { x, y: above - r >= bounds.y ? above : below, width }
 })
 </script>
 
 <template>
   <g>
-    <KnobSlider v-if="slider" :key="part.id" :part="part" v-bind="slider" :r="r" :k="k" :to-canvas="toCanvas" />
+    <PartSlider v-if="slider" :key="part.id" :part="part" v-bind="slider" :r="r" :k="k" :to-canvas="toCanvas" />
     <g
       v-if="popped"
       data-action="repair"

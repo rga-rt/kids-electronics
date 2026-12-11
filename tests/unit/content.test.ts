@@ -3,12 +3,15 @@ import { ProjectSchema, CheckSchema } from '../../content/schema'
 import type { Check, Localized, Project } from '../../content/schema'
 import { WORLD_1 } from '../../content/world-1'
 import { WORLD_2 } from '../../content/world-2'
+import { WORLD_3 } from '../../content/world-3'
 import { ALL_PROJECTS, WORLDS, findProject, nextProject } from '../../content/worlds'
 import { FREE_PLAY_TRAY } from '../../content/parts'
 import { evaluate } from '../../lib/checks'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { SOLUTIONS, bat, btn, healthy, led, loop, part, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
+import { SOLUTIONS_3, METERING_3, lampLoop, readMeter, setParams, magnetAt, nightLight, doorAlarm, touchLed, lightEye, buttonLed, buttonMotor, twoBatteries, bat15 } from './fixtures/world3-docs'
+import { HINT_PATHS_3, LAST_HINT_EDITS_3, afterLastHint3, dangers3, edit3, weakMotor, GUIDED_BUILDS_3 } from './fixtures/world3-hints'
 import { GUIDED_BUILDS, HINT_PATHS, LAST_HINT_EDITS, OLD_WORDING_DEAD_ENDS, W2_P1_AFTER_HINT_2, afterLastHint, beforeLastHint, dangers, edit } from './fixtures/world2-hints'
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length
@@ -506,12 +509,258 @@ describe('World 2 content', () => {
   })
 })
 
+const byId3 = (id: string) => WORLD_3.find((p) => p.id === id)!
+const readingsFor = (id: string, step: number | 'challenge', doc: CircuitDoc) => {
+  const spec = step === 'challenge' ? METERING_3[id]?.challenge : METERING_3[id]?.guided[step]
+  return spec ? [readMeter(doc, spec)] : []
+}
+const isMeasured = (c: Check): c is Extract<Check, { type: 'measured' }> => c.type === 'measured'
+
+describe('World 3 content', () => {
+  it('has six projects with unique ids, world 3, ordered 1..6', () => {
+    expect(WORLD_3.map((p) => p.id)).toEqual(['w3-p1', 'w3-p2', 'w3-p3', 'w3-p4', 'w3-p5', 'w3-p6'])
+    expect(WORLD_3.map((p) => p.order)).toEqual([1, 2, 3, 4, 5, 6])
+    for (const p of WORLD_3) expect(p.world).toBe(3)
+  })
+
+  it('uses the brief titles', () => {
+    expect(WORLD_3.map((p) => p.title.es)).toEqual(['El medidor', 'El ojo de luz', 'El transistor', 'Luz de noche', 'Alarma de puerta', 'El botón mágico'])
+    expect(WORLD_3.map((p) => p.title.en)).toEqual(['The meter', 'The light eye', 'The transistor', 'Night light', 'Door alarm', 'The magic button'])
+  })
+
+  it('uses the brief guided checks, in order, and the brief challenges', () => {
+    const guided = (id: string) => byId3(id).guided.map((s) => s.check)
+    expect(guided('w3-p1')).toEqual([
+      { type: 'hasPart', kind: 'battery' },
+      { type: 'measured', quantity: 'volts', min: 2.7, max: 3.2 },
+      { type: 'lit', kind: 'lamp' },
+      { type: 'measured', quantity: 'amps', min: 0.2, max: 0.35 },
+    ])
+    expect(guided('w3-p2')).toEqual([{ type: 'hasPart', kind: 'ldr' }, { type: 'responds', to: 'light', kind: 'led' }])
+    expect(guided('w3-p3')).toEqual([
+      { type: 'hasPart', kind: 'transistor' },
+      { type: 'controls', control: 'button', kind: 'led' },
+      { type: 'measured', quantity: 'amps', min: 0.0005, max: 0.0012 },
+      { type: 'measured', quantity: 'amps', min: 0.018, max: 0.025 },
+    ])
+    expect(guided('w3-p4')).toEqual([{ type: 'hasPart', kind: 'ldr' }, { type: 'responds', to: 'dark', kind: 'led' }])
+    expect(guided('w3-p5')).toEqual([{ type: 'hasPart', kind: 'reed' }, { type: 'responds', to: 'magnetAway', kind: 'buzzer' }])
+    expect(guided('w3-p6')).toEqual([{ type: 'hasPart', kind: 'touch' }, { type: 'responds', to: 'touch', kind: 'led' }])
+    const ch = (id: string) => byId3(id).challenge.check
+    expect(ch('w3-p1')).toEqual({ type: 'measured', quantity: 'volts', min: 4.4, max: 4.6 })
+    expect(ch('w3-p2')).toEqual({ type: 'responds', to: 'light', kind: 'buzzer' })
+    expect(ch('w3-p3')).toEqual({ type: 'controls', control: 'button', kind: 'motor', min: 0.5 })
+    expect(ch('w3-p4')).toEqual({ type: 'responds', to: 'dark', kind: 'led', count: 2 })
+    expect(ch('w3-p5')).toEqual({ type: 'allOf', checks: [{ type: 'responds', to: 'magnetAway', kind: 'buzzer' }, { type: 'responds', to: 'magnetAway', kind: 'led' }] })
+    expect(ch('w3-p6')).toEqual({ type: 'responds', to: 'touch', kind: 'buzzer' })
+  })
+
+  it('gives the trays the brief values: 3 V and 1.5 V for the w3-p1 challenge, 1 kΩ and 10 kΩ for w3-p3, a transistor behind every sensor', () => {
+    const volts = (t: Project['tray']) => t.filter((i) => i.kind === 'battery').map((i) => i.params?.voltage)
+    expect(volts(byId3('w3-p1').challenge.tray)).toEqual([3, 1.5])
+    expect(byId3('w3-p1').challenge.tray.filter((i) => i.kind !== 'battery')).toEqual([])
+    const ohmsOf = (t: Project['tray']) => t.filter((i) => i.kind === 'resistor').map((i) => i.params?.ohms)
+    expect(ohmsOf(byId3('w3-p3').challenge.tray)).toEqual([1000, 10000])
+    for (const id of ['w3-p3', 'w3-p4', 'w3-p5', 'w3-p6']) {
+      expect(byId3(id).tray.some((i) => i.kind === 'transistor'), id).toBe(true)
+      expect(volts(byId3(id).tray), id).toEqual([9])
+    }
+    // A touch pad straight to an LED is too dim: the touch projects have no 10 kΩ, and no lamp pops at 9 V anywhere.
+    for (const p of WORLD_3) for (const it of [...p.tray, ...p.challenge.tray]) if (p.id !== 'w3-p1') expect(it.kind).not.toBe('lamp')
+  })
+
+  it('asks for two readings in a row that differ, so a reading already on the meter never counts for the next goal', () => {
+    for (const p of WORLD_3) {
+      const checks = [...p.guided.map((s) => s.check), p.challenge.check]
+      for (let i = 1; i < checks.length; i++) {
+        const [a, b] = [checks[i - 1]!, checks[i]!]
+        if (isMeasured(a) && isMeasured(b)) {
+          expect(a.quantity === b.quantity && a.min < b.max && b.min < a.max, `${p.id} step ${i}`).toBe(false)
+        }
+      }
+    }
+  })
+
+  it('w3-p3 step 4 and w3-p3 step 3 tell the kid to tap a different wire', () => {
+    const [, , s3, s4] = byId3('w3-p3').guided
+    expect(s3!.text.es).toMatch(/base/)
+    expect(s4!.text.es).toMatch(/LED/)
+  })
+
+  // A second finger on the bench is a pinch (it lets go of the button), and a mouse can't do both at once.
+  it('w3-p3 steps 3 and 4 tell the kid to tap the wire first and hold the button after', () => {
+    const [, , s3, s4] = byId3('w3-p3').guided
+    for (const { text } of [s3!, s4!]) {
+      const es = text.es.toLowerCase()
+      const en = text.en.toLowerCase()
+      expect(es).toContain('toca')
+      expect(es.indexOf('toca'), text.es).toBeLessThan(es.indexOf('apretado'))
+      expect(en).toContain('tap')
+      expect(en.indexOf('tap'), text.en).toBeLessThan(en.indexOf('hold'))
+    }
+  })
+
+  // The lamp loop is still on the bench from the guided steps, and with it the two batteries read about 4.2 V.
+  it('w3-p1 says in the challenge goal to take the lamp away', () => {
+    const { goal } = byId3('w3-p1').challenge
+    expect(goal.es).toContain('foco')
+    expect(goal.en).toContain('lamp')
+  })
+
+  for (const p of WORLD_3) {
+    describe(p.id, () => {
+      it('parses with ProjectSchema', () => {
+        expect(ProjectSchema.safeParse(p).success).toBe(true)
+      })
+
+      it('has every localized field non-empty in both languages, English written separately', () => {
+        for (const [field, l] of localizedFields(p)) {
+          expect(l.es.trim().length, `${field}.es`).toBeGreaterThan(0)
+          expect(l.en.trim().length, `${field}.en`).toBeGreaterThan(0)
+          expect(l.en, field).not.toBe(l.es)
+        }
+      })
+
+      it('has 3 hints, the first with the kid’s name, and nothing but {name} as a placeholder', () => {
+        expect(p.challenge.hints).toHaveLength(3)
+        for (const l of [p.challenge.hints[0]]) for (const locale of ['es', 'en'] as const) expect(l[locale]).toContain('{name}')
+        for (const [field, l] of localizedFields(p)) {
+          for (const locale of ['es', 'en'] as const) {
+            for (const ph of l[locale].match(/\{[^}]*\}/g) ?? []) expect(ph, `${field}.${locale}`).toBe('{name}')
+          }
+        }
+      })
+
+      it('keeps guided steps and hints at 25 words or fewer, with no semicolons', () => {
+        for (const l of [...p.guided.map((s) => s.text), ...p.challenge.hints]) {
+          for (const locale of ['es', 'en'] as const) {
+            expect(words(l[locale]), l[locale]).toBeLessThanOrEqual(25)
+            expect(l[locale], l[locale]).not.toContain(';')
+          }
+        }
+      })
+
+      const sol = SOLUTIONS_3[p.id as keyof typeof SOLUTIONS_3]
+      it('passes every guided step and the final guided check with the hand-built solution, with the readings the meter gives', () => {
+        const doc = sol.guided()
+        for (const [i, step] of p.guided.entries()) expect(evaluate(step.check, doc, healthy, null, readingsFor(p.id, i, doc)), step.text.en).toBe(true)
+        // The reading needs the meter: without it, a measuring step is not met.
+        for (const step of p.guided) if (isMeasured(step.check)) expect(evaluate(step.check, doc, healthy), step.text.en).toBe(false)
+      })
+
+      it('passes the challenge check with the hand-built solution, safely', () => {
+        const doc = sol.challenge()
+        expect(evaluate(p.challenge.check, doc, healthy, null, readingsFor(p.id, 'challenge', doc))).toBe(true)
+        expect(dangers3(doc)).toEqual([])
+        expect(dangers3(sol.guided())).toEqual([])
+      })
+
+      it('meets the challenge, safely, when the kid edits the guided build exactly as the last hint says', () => {
+        expect(p.challenge.hints[2].es).toBe(LAST_HINT_EDITS_3[p.id]!.quote)
+        const doc = afterLastHint3(p.id)
+        expect(evaluate(p.challenge.check, doc, healthy, null, readingsFor(p.id, 'challenge', doc))).toBe(true)
+        expect(dangers3(doc)).toEqual([])
+      })
+
+      it('meets the challenge, safely, from every bench and every choice the last hint leaves open', () => {
+        const paths = HINT_PATHS_3[p.id]!()
+        expect(paths.length).toBeGreaterThanOrEqual(2)
+        for (const { name, before, edit: e } of paths) {
+          const doc = edit3(before, e)
+          expect(dangers3(before), `${name} (before)`).toEqual([])
+          expect(evaluate(p.challenge.check, doc, healthy, null, readingsFor(p.id, 'challenge', doc)), name).toBe(true)
+          expect(dangers3(doc), name).toEqual([])
+        }
+      })
+
+      it('does not meet the challenge with the guided build alone, and fails on an empty workbench', () => {
+        const doc = sol.guided()
+        if (p.id !== 'w3-p1') expect(evaluate(p.challenge.check, doc, healthy, null, readingsFor(p.id, 'challenge', doc))).toBe(false)
+        const empty: CircuitDoc = { parts: [], wires: [] }
+        expect(evaluate(lastGuided(p), empty, healthy)).toBe(false)
+        expect(evaluate(p.challenge.check, empty, healthy)).toBe(false)
+      })
+
+      it('only needs parts (and values) that its trays offer', () => {
+        const offered = (tray: Project['tray'], doc: CircuitDoc) => {
+          for (const x of doc.parts) {
+            const match = tray.some((i) => i.kind === x.kind
+              && (x.kind !== 'battery' || i.params?.voltage === x.params.voltage)
+              && (x.kind !== 'resistor' || i.params?.ohms === x.params.ohms))
+            expect(match, `${p.id}: ${x.kind} ${JSON.stringify(x.params)}`).toBe(true)
+          }
+        }
+        offered(p.tray, sol.guided())
+        offered(p.challenge.tray, sol.challenge())
+        offered(p.challenge.tray, afterLastHint3(p.id))
+        for (const { before, edit: e } of HINT_PATHS_3[p.id]!()) offered(p.challenge.tray, edit3(before, e))
+      })
+    })
+  }
+
+  describe('the numbers behind the projects', () => {
+    it('w3-p1: the meter reads about 3 V on the battery, 273 mA in the lamp loop and 4.5 V over the two batteries', () => {
+      const guided = lampLoop()
+      expect(readMeter(guided, METERING_3['w3-p1']!.guided[1]!).value).toBeCloseTo(3, 1)
+      // With the lamp loop on, the battery sags: why the first reading is taken on the battery alone.
+      expect(readMeter(guided, { volts: ['bat:a', 'bat:b'] }).value).toBeLessThan(2.8)
+      expect(Math.abs(readMeter(guided, METERING_3['w3-p1']!.guided[3]!).value)).toBeCloseTo(0.273, 2)
+      expect(readMeter(twoBatteries(), METERING_3['w3-p1']!.challenge!).value).toBeCloseTo(4.5, 1)
+      // Wired the wrong way round the voltages subtract: 1.5 V is not the challenge.
+      const flipped = edit3(guided, { addParts: [bat15()], addWires: [['bat:b', 'b2:b']] })
+      expect(evaluate(byId3('w3-p1').challenge.check, flipped, healthy, null, [readMeter(flipped, { volts: ['bat:a', 'b2:a'] })])).toBe(false)
+    })
+
+    it('w3-p2: the LED glows in the light and is dark in the dark, with 330 Ω in the way (nothing pops)', () => {
+      for (const light of [0, 1]) expect(dangers3(setParams(lightEye(), 's', { light }))).toEqual([])
+      expect(evaluate({ type: 'responds', to: 'dark', kind: 'led' }, lightEye(), healthy)).toBe(false)
+    })
+
+    it('w3-p3: 1 kΩ drives the motor properly, 10 kΩ only weakly: not passed, and nothing pops', () => {
+      const check = byId3('w3-p3').challenge.check
+      expect(evaluate(check, buttonMotor(1000), healthy)).toBe(true)
+      expect(evaluate(check, buttonMotor(10000), healthy)).toBe(false)
+      expect(evaluate(check, weakMotor(), healthy)).toBe(false)
+      expect(evaluate({ ...check, min: undefined } as Check, weakMotor(), healthy)).toBe(true)
+      expect(dangers3(weakMotor())).toEqual([])
+      expect(dangers3(buttonMotor(1000))).toEqual([])
+    })
+
+    it('w3-p3: the base wired straight to the battery pops the transistor (the hint explains the resistor)', () => {
+      const bare = edit3(buttonLed(), { dropParts: ['rb'], addWires: [['bt:b', 't:b']] })
+      expect(dangers3(bare)).toContain('t overloaded')
+    })
+
+    it('w3-p4 and w3-p5: the sensor on the base works the right way round and not the other', () => {
+      expect(evaluate({ type: 'responds', to: 'light', kind: 'led' }, nightLight(), healthy)).toBe(false)
+      expect(evaluate({ type: 'responds', to: 'dark', kind: 'led' }, nightLight(), healthy)).toBe(true)
+      expect(evaluate({ type: 'responds', to: 'dark', kind: 'led', count: 2 }, nightLight(), healthy)).toBe(false)
+      expect(evaluate({ type: 'responds', to: 'magnetAway', kind: 'buzzer' }, magnetAt(doorAlarm(), false), healthy)).toBe(true)
+      expect(evaluate(byId3('w3-p5').challenge.check, doorAlarm(), healthy)).toBe(false)
+    })
+
+    it('w3-p6: the pad on its own in series with an LED is too dim, the transistor makes it count', () => {
+      const dim = edit3(touchLed(), { dropParts: ['t'], addWires: [['s:b', 'bat:b']] })
+      expect(evaluate({ type: 'responds', to: 'touch', kind: 'led' }, touchLed(), healthy)).toBe(true)
+      expect(evaluate({ type: 'responds', to: 'touch', kind: 'led' }, dim, healthy)).toBe(false)
+    })
+
+    it('every example circuit is safe in every state of its controls and sensors', () => {
+      for (const id of Object.keys(SOLUTIONS_3)) {
+        expect(dangers3(GUIDED_BUILDS_3[id]!()), id).toEqual([])
+        expect(dangers3(SOLUTIONS_3[id as keyof typeof SOLUTIONS_3].challenge()), id).toEqual([])
+      }
+    })
+  })
+})
+
 describe('worlds', () => {
-  it('lists World 1 then World 2, and every project once in path order', () => {
-    expect(WORLDS.map((w) => w.projects)).toEqual([WORLD_1, WORLD_2])
-    expect(WORLDS.map((w) => w.title)).toEqual(['map.title', 'map.world2'])
-    expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2].map((p) => p.id))
-    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(11)
+  it('lists World 1, 2 then 3, and every project once in path order', () => {
+    expect(WORLDS.map((w) => w.projects)).toEqual([WORLD_1, WORLD_2, WORLD_3])
+    expect(WORLDS.map((w) => w.title)).toEqual(['map.title', 'map.world2', 'map.world3'])
+    expect(WORLDS[2]!.tone.header).toContain('lime')
+    expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2, ...WORLD_3].map((p) => p.id))
+    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(17)
   })
 
   it('finds projects by id', () => {
@@ -524,14 +773,16 @@ describe('worlds', () => {
     expect(nextProject('w1-p4')?.id).toBe('w1-p5')
     expect(nextProject('w1-p5')?.id).toBe('w2-p1')
     expect(nextProject('w2-p5')?.id).toBe('w2-p6')
-    expect(nextProject('w2-p6')).toBeUndefined()
+    expect(nextProject('w2-p6')?.id).toBe('w3-p1')
+    expect(nextProject('w3-p5')?.id).toBe('w3-p6')
+    expect(nextProject('w3-p6')).toBeUndefined()
     expect(nextProject('nope')).toBeUndefined()
   })
 })
 
 describe('free play tray', () => {
-  it('offers every World 1 and World 2 part, both knobs included', () => {
-    expect(FREE_PLAY_TRAY).toHaveLength(16)
+  it('offers every part, both knobs included', () => {
+    expect(FREE_PLAY_TRAY).toHaveLength(22)
     expect(knobOhms(FREE_PLAY_TRAY)).toEqual([50, 1000])
     for (const k of ['buzzer', 'motor'] as const) expect(FREE_PLAY_TRAY.filter((i) => i.kind === k)).toHaveLength(1)
     for (const p of ALL_PROJECTS) {

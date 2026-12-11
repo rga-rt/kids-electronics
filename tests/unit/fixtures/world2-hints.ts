@@ -3,6 +3,7 @@
 // tryouts the hint asks for. Kept beside the hint text it quotes, so a hint that drifts from its circuit fails.
 import type { CircuitDoc, PlacedPart, TerminalId } from '../../../lib/circuit/doc'
 import { toNetlist } from '../../../lib/circuit/doc'
+import type { Netlist } from '../../../engine/types'
 import { solve } from '../../../engine/solve'
 import { derive } from '../../../engine/derive'
 import { bat, btn, lamp, led, loop, part, wire } from './world1-docs'
@@ -264,11 +265,10 @@ function variants(doc: CircuitDoc): CircuitDoc[] {
   return out
 }
 
-/** Names of what would pop or short (an overloaded part, a hot battery) in any state of the circuit; empty when safe. */
-export function dangers(doc: CircuitDoc): string[] {
+/** Names of what would pop or short (an overloaded part, a hot battery) in any of these netlists; empty when safe. */
+export function dangersIn(netlists: Netlist[]): string[] {
   const found = new Set<string>()
-  for (const v of variants(doc)) {
-    const net = toNetlist(v, {})
+  for (const net of netlists) {
     const res = solve(net)
     if (!res.ok) { found.add('no solve'); continue }
     for (const p of net.parts) {
@@ -281,3 +281,6 @@ export function dangers(doc: CircuitDoc): string[] {
   }
   return [...found]
 }
+
+/** `dangersIn` over every state of the circuit. */
+export const dangers = (doc: CircuitDoc): string[] => dangersIn(variants(doc).map((v) => toNetlist(v, {})))
