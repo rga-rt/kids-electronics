@@ -48,15 +48,8 @@ test(`toggling a switch in a 50-part circuit relights the lamp in under 64 ms at
   expect(median).toBeLessThan(64)
 })
 
-test(`sliding a light sensor in a 50-part circuit relights the LED in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
-  const cdp = await page.context().newCDPSession(page)
-  await page.goto('/dev/workbench?fixture=perf50light')
-  await expect(page.locator('[data-part-id]')).toHaveCount(50)
-  await expect.poll(async () => Number(await page.locator('[data-part-id="eye"]').getAttribute('data-lit'))).toBeGreaterThan(0.05)
-  await page.waitForTimeout(1000)
-  await expect(page.locator('[data-part-id][data-state="ok"]')).toHaveCount(50)
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
-
+/** Slides sensor `s` 20 times between 0.2 and 0.9 and times each slide until LED `eye` shows its new light; the median must stay under 64 ms. */
+async function measureLightSlides(page: Page, label: string) {
   const turns = await page.evaluate(async () => {
     const eye = document.querySelector('[data-part-id="eye"]')!
     const sensor = document.querySelector('[data-part-id="s"]')!
@@ -93,8 +86,20 @@ test(`sliding a light sensor in a 50-part circuit relights the LED in under 64 m
   await expect(page.locator('[data-part-id][data-state="popped"]')).toHaveCount(0)
   const sorted = turns.map((t) => t.ms).sort((a, b) => a - b)
   const median = (sorted[9]! + sorted[10]!) / 2
-  console.log(`PERF light slider->LED median ${median.toFixed(1)} ms (min ${sorted[0]!.toFixed(1)}, max ${sorted[19]!.toFixed(1)}) at ${THROTTLE}x CPU`)
+  console.log(`PERF ${label} median ${median.toFixed(1)} ms (min ${sorted[0]!.toFixed(1)}, max ${sorted[19]!.toFixed(1)}) at ${THROTTLE}x CPU`)
   expect(median).toBeLessThan(64)
+}
+
+test(`sliding a light sensor in a 50-part circuit relights the LED in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page)
+  await page.goto('/dev/workbench?fixture=perf50light')
+  await expect(page.locator('[data-part-id]')).toHaveCount(50)
+  await expect.poll(async () => Number(await page.locator('[data-part-id="eye"]').getAttribute('data-lit'))).toBeGreaterThan(0.05)
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-part-id][data-state="ok"]')).toHaveCount(50)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
+
+  await measureLightSlides(page, 'light slider->LED')
 })
 
 const KNOB_FIXTURE = '/dev/workbench?fixture=perf50knobs'
@@ -165,6 +170,27 @@ test(`turning a knob in a 50-part circuit (4 knobs, 2 motors, 2 buzzers) updates
   await measureKnobTurns(page, 'knob->motor')
 })
 
+/** Saves `json` (a circuit doc) over the first circuit of a fresh profile, ready to open at /taller. */
+async function saveIntoTaller(page: Page, json: string) {
+  await onboard(page)
+  await page.locator('[data-action="sandbox"]').tap()
+  await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
+  await page.locator('[data-taller] [data-action="back"]').tap()
+  await expect(page).toHaveURL(/\/mapa$/)
+  await page.evaluate((json) => new Promise<void>((resolve, reject) => {
+    const open = indexedDB.open('chispa')
+    open.onerror = () => reject(open.error)
+    open.onsuccess = () => {
+      const tx = open.result.transaction('circuits', 'readwrite')
+      const store = tx.objectStore('circuits')
+      const all = store.getAll()
+      all.onsuccess = () => { store.put({ ...all.result[0], doc: JSON.parse(json) }) }
+      tx.oncomplete = () => { open.result.close(); resolve() }
+      tx.onerror = () => reject(tx.error)
+    }
+  }), json)
+}
+
 // The Taller libre adds the autosave: every change of the bench copies the whole circuit (stores/sandbox.ts).
 test.describe('in the Taller libre', () => {
   test.use({ hasTouch: true, locale: 'es-MX' })
@@ -177,26 +203,47 @@ test.describe('in the Taller libre', () => {
       const app = (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $pinia: { state: { value: { workbench: { doc: unknown } } } } } } } }).__vue_app__
       return JSON.stringify(app.config.globalProperties.$pinia.state.value.workbench.doc)
     })
-    await onboard(page)
-    await page.locator('[data-action="sandbox"]').tap()
-    await expect(page.locator('[data-taller]')).toContainText('Mi circuito 1')
-    await page.locator('[data-taller] [data-action="back"]').tap()
-    await expect(page).toHaveURL(/\/mapa$/)
-    await page.evaluate((json) => new Promise<void>((resolve, reject) => {
-      const open = indexedDB.open('chispa')
-      open.onerror = () => reject(open.error)
-      open.onsuccess = () => {
-        const tx = open.result.transaction('circuits', 'readwrite')
-        const store = tx.objectStore('circuits')
-        const all = store.getAll()
-        all.onsuccess = () => { store.put({ ...all.result[0], doc: JSON.parse(json) }) }
-        tx.oncomplete = () => { open.result.close(); resolve() }
-        tx.onerror = () => reject(tx.error)
-      }
-    }), doc)
+    await saveIntoTaller(page, doc)
     await page.goto('/taller')
     await expectKnobFixture(page)
     await measureKnobTurns(page, 'Taller libre knob->motor')
     await expect(page.locator('[data-saved]')).toBeVisible() // the autosave was running all along
+  })
+})
+
+// Discoveries are watching the bench in the Taller libre: each solve is also read for finds. Two lamps in parallel on
+// their own battery are lit beside the 50-part light circuit (their find is in the baseline, so no toast gets in the way).
+test.describe('discoveries on in the Taller libre', () => {
+  test.use({ hasTouch: true, locale: 'es-MX' })
+
+  test(`sliding a light sensor with two lamps lit and discoveries on updates the LED in under 64 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+    await page.goto('/dev/workbench?fixture=perf50light')
+    await expect(page.locator('[data-part-id]')).toHaveCount(50)
+    const doc = await page.evaluate(() => {
+      const app = (document.querySelector('#__nuxt') as unknown as { __vue_app__: { config: { globalProperties: { $pinia: { state: { value: { workbench: { doc: { parts: unknown[]; wires: unknown[] } } } } } } } } }).__vue_app__
+      const d = JSON.parse(JSON.stringify(app.config.globalProperties.$pinia.state.value.workbench.doc)) as { parts: unknown[]; wires: unknown[] }
+      d.parts.push(
+        { id: 'pb', kind: 'battery', x: 60, y: 600, rotation: 0, params: { voltage: 3 } },
+        { id: 'pl1', kind: 'lamp', x: 300, y: 600, rotation: 0, params: {} },
+        { id: 'pl2', kind: 'lamp', x: 500, y: 600, rotation: 0, params: {} },
+      )
+      d.wires.push(
+        { id: 'pw1', from: 'pb:a', to: 'pl1:a' }, { id: 'pw2', from: 'pl1:b', to: 'pb:b' },
+        { id: 'pw3', from: 'pb:a', to: 'pl2:a' }, { id: 'pw4', from: 'pl2:b', to: 'pb:b' },
+      )
+      return JSON.stringify(d)
+    })
+    await saveIntoTaller(page, doc)
+    await page.goto('/taller')
+    await expect(page.locator('[data-part-id]')).toHaveCount(53)
+    for (const id of ['eye', 'pl1', 'pl2']) await expect.poll(async () => Number(await page.locator(`[data-part-id="${id}"]`).getAttribute('data-lit')), { message: id }).toBeGreaterThan(0.05)
+    await page.waitForTimeout(1000)
+    await expect(page.locator('[data-part-id][data-state="ok"]')).toHaveCount(53)
+    await expect(page.locator('[data-discovery-toast]')).toHaveCount(0)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
+    await measureLightSlides(page, 'Taller libre light slider->LED, discoveries on')
+    await expect(page.locator('[data-discovery-toast]')).toHaveCount(0)
+    await expect(page.locator('[data-saved]')).toBeVisible()
   })
 })

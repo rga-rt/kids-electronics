@@ -150,4 +150,72 @@ describe('profiles store', () => {
       expect(s.profiles.map((p) => p.name)).toEqual(['Ana'])
     })
   })
+  describe('discoveries', () => {
+    it('first discover is true and survives reload; the second is false', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 9, 'chispa')
+      expect(await s.discover('pop')).toBe(true)
+      expect(await s.discover('pop')).toBe(false)
+      await s.reload()
+      await s.select(a!.id) // the stubbed session storage remembers no active profile
+      expect(s.found.has('pop')).toBe(true)
+      expect(s.found.size).toBe(1)
+    })
+
+    it('two calls in a row give exactly one true', async () => {
+      const s = await freshStore()
+      await s.create('A', 9, 'chispa')
+      const r = await Promise.all([s.discover('band'), s.discover('band')])
+      expect(r.filter(Boolean)).toHaveLength(1)
+    })
+
+    it('with no active profile found is empty and discover is false', async () => {
+      const s = await freshStore()
+      expect(s.found.size).toBe(0)
+      expect(await s.discover('pop')).toBe(false)
+    })
+
+    it('recordProject keeps badges and discover keeps projects', async () => {
+      const s = await freshStore()
+      await s.create('A', 9, 'chispa')
+      await s.discover('pop')
+      await s.recordProject('p1', 2, 0)
+      expect(s.found.has('pop')).toBe(true)
+      await s.discover('meter')
+      expect(s.progress!.projects.p1!.stars).toBe(2)
+      expect([...s.found].sort()).toEqual(['meter', 'pop'])
+    })
+
+    it('progress saved without badges loads as an empty set; unknown ids are ignored', async () => {
+      const s = await freshStore()
+      await s.create('A', 9, 'chispa')
+      expect(s.progress!.badges).toBeUndefined()
+      expect(s.found.size).toBe(0)
+      s.progress!.badges = { pop: 1, nonsense: 2 }
+      expect([...s.found]).toEqual(['pop'])
+    })
+
+    it('switching profile switches found', async () => {
+      const s = await freshStore()
+      const a = await s.create('A', 9, 'chispa')
+      await s.discover('pop')
+      const b = await s.create('B', 9, 'zum')
+      expect(s.found.size).toBe(0)
+      await s.select(a!.id)
+      expect(s.found.has('pop')).toBe(true)
+      await s.select(b!.id)
+      expect(s.found.size).toBe(0)
+    })
+
+    it('a failing write keeps the find in memory and flags storageOk', async () => {
+      const s = await freshStore(true)
+      await s.create('A', 9, 'chispa')
+      expect(s.storageOk).toBe(true)
+      const st = (await s.store()) as unknown as { _db: unknown }
+      st._db = { put: () => Promise.reject(new Error('quota')), close() {} }
+      expect(await s.discover('magnet')).toBe(true)
+      expect(s.found.has('magnet')).toBe(true)
+      expect(s.storageOk).toBe(false)
+    })
+  })
 })

@@ -1,0 +1,89 @@
+import { describe, it, expect, type MockInstance, beforeAll, beforeEach, afterEach, vi } from 'vitest'
+import { effectScope, nextTick, ref, toRaw, type EffectScope } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { flushPromises } from '@vue/test-utils'
+import { useDiscoveries } from '~/composables/useDiscoveries'
+import { useProfilesStore } from '~/stores/profiles'
+import { useWorkbenchStore } from '~/stores/workbench'
+import { solve } from '~/engine/solve'
+import type { Netlist, SolveResult } from '~/engine/types'
+import type { TerminalId } from '~/lib/circuit/doc'
+import { bat, btn, controlParallel, lamp, loop } from '../unit/fixtures/world1-docs'
+import { parallel } from '../unit/fixtures/world2-docs'
+
+// The composable driven by hand: the test says which solve has "arrived", so results can lag the bench the way
+// a worker's answer does. (The component tests use a synchronous simulation, where a result is never stale.)
+describe('useDiscoveries with a hand-driven simulation', () => {
+  let scope: EffectScope
+  let discover: MockInstance<ReturnType<typeof useProfilesStore>['discover']>
+  const result = ref<SolveResult | null>(null)
+  let solved: Netlist | null = null
+  let store: ReturnType<typeof useWorkbenchStore>
+  let found: ReturnType<typeof useDiscoveries>
+
+  beforeAll(() => { vi.stubGlobal('indexedDB', { open: () => { throw new Error('denied') } }) })
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    const profiles = useProfilesStore()
+    await profiles.create('Sofi', 10, 'lumi')
+    store = useWorkbenchStore()
+    discover = vi.spyOn(profiles, 'discover')
+    result.value = null
+    solved = null
+    scope = effectScope()
+    found = scope.run(() => useDiscoveries({
+      store, profiles, result, solvedNet: () => solved, launched: () => new Set(), reading: () => null, enabled: () => true,
+    }))!
+  })
+  afterEach(() => scope.stop())
+
+  /** The answer for the netlist `of` (default: the bench as it is now) arrives. */
+  async function arrives(of: Netlist = store.netlist) {
+    const net = toRaw(of)
+    solved = net
+    result.value = solve(net)
+    await nextTick()
+    await flushPromises()
+  }
+  const earned = () => discover.mock.calls.map((c) => c[0])
+
+  it('skips a result that answers another circuit, takes the first fresh one as baseline, then awards a real change', async () => {
+    store.loadDoc(loop(bat(3), lamp('l1')))
+    const old = store.netlist
+    store.loadDoc({ parts: [], wires: [] }) // the bench moved on; the worker's answer for the loop is still on its way
+    await arrives(old)
+    expect(earned()).toEqual([])
+
+    // The kid builds two lamps side by side before the answer for the empty bench or the new circuit arrives.
+    const p = parallel(bat(3), lamp('l1'), lamp('l2'))
+    for (const part of p.parts) store.addPart(part.kind, 0, 0, part.params)
+    const ids = store.doc.parts.map((x) => x.id)
+    const at = (id: string) => ids[p.parts.findIndex((x) => x.id === id)]!
+    const end = (t: string): TerminalId => { const [id, pin] = t.split(':'); return `${at(id!)}:${pin!}` }
+    for (const w of p.wires) store.connect(end(w.from), end(w.to))
+    await arrives(old) // another stale answer: still nothing
+    expect(earned()).toEqual([])
+    await arrives() // fresh: the baseline, whatever was true then is not the kid's discovery
+    expect(earned()).toEqual([])
+
+    // Popping a lamp is a change that was not true at the baseline.
+    store.health[ids[1]!] = { popped: true, overloadedMs: 600 }
+    await nextTick()
+    await arrives()
+    expect(earned()).toEqual(['pop'])
+    expect(found.current.value).toBe('pop')
+  })
+
+  it('a find made from presses and slides alone is not awarded, even after an unrelated edit', async () => {
+    store.loadDoc(controlParallel(btn(), 3)) // finished: two lamps side by side behind a button
+    await arrives()
+    expect(earned()).toEqual([])
+    store.setPressed('btn', true)
+    await arrives()
+    expect(earned()).toEqual([]) // the lamps lit by the press: parallel, but made with a finger, not by rewiring
+    store.addPart('resistor', 0, 0, { ohms: 100 }) // an edit that rewires nothing the lamps use
+    await arrives()
+    expect(earned()).toEqual([])
+    expect(found.current.value).toBeNull()
+  })
+})

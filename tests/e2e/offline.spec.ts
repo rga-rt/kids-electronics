@@ -60,6 +60,13 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.goto('/proyecto/w2-p1')
   await expect(page.locator('[data-phase="intro"]')).toContainText('La perilla mágica')
+  // The album: a deep link, served from the precache, with the twelve cards and the kid's name in the top bar.
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  const album = await page.goto('/descubrimientos')
+  expect(album?.fromServiceWorker()).toBe(true)
+  await expect(page.locator('main h2').first()).toHaveText('Mis descubrimientos')
+  await expect(page.locator('[data-discovery]')).toHaveCount(12)
+  await expect(page.locator('[data-discovery][data-found="true"]')).toHaveCount(0)
 
   expect(failed).toEqual([])
   expect([...hosts]).toEqual([origin])
@@ -73,7 +80,7 @@ test('every route, all three worlds and the Taller libre included, loads offline
   page.on('requestfailed', r => failed.push(`FAILED ${r.url()}`))
   page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`) })
   // No profile yet, so /mapa, /taller and /proyecto/* redirect to onboarding; the welcome form proves the shell + routing ran offline.
-  for (const path of ['/', '/bienvenida', '/mapa', '/taller', ...PROJECT_ROUTES]) {
+  for (const path of ['/', '/bienvenida', '/mapa', '/taller', '/descubrimientos', ...PROJECT_ROUTES]) {
     const res = await page.goto(path)
     expect(res?.status(), path).toBeLessThan(400)
     expect(res?.fromServiceWorker(), path).toBe(true)
@@ -87,7 +94,7 @@ test('every route, all three worlds and the Taller libre included, loads offline
 // First visit, online, no service worker yet: a static host must serve every deep link itself.
 test.describe('first online visit without a service worker', () => {
   test.use({ serviceWorkers: 'block' })
-  for (const path of ['/mapa', '/taller', '/proyecto/w1-p1', '/proyecto/w1-p5', '/proyecto/w2-p1', '/proyecto/w2-p6', '/proyecto/w3-p1', '/proyecto/w3-p6']) {
+  for (const path of ['/mapa', '/taller', '/descubrimientos', '/proyecto/w1-p1', '/proyecto/w1-p5', '/proyecto/w2-p1', '/proyecto/w2-p6', '/proyecto/w3-p1', '/proyecto/w3-p6']) {
     test(`direct load of ${path} is 200 and renders the app`, async ({ page }) => {
       const res = await page.goto(path)
       expect(res?.status()).toBe(200)

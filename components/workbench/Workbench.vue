@@ -21,6 +21,9 @@ import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
 import { useTimers } from '~/composables/useTimers'
 import { useBuzzerSound } from '~/composables/useBuzzerSound'
 import { useLaunchClock } from '~/composables/useLaunch'
+import { useDiscoveries } from '~/composables/useDiscoveries'
+import { useProfilesStore } from '~/stores/profiles'
+import DiscoveryToast from '~/components/discover/DiscoveryToast.vue'
 import PartView from './PartView.vue'
 import WireView from './WireView.vue'
 import TerminalView from './TerminalView.vue'
@@ -31,8 +34,8 @@ import MeterPanel from './MeterPanel.vue'
 import MeterProbes from './MeterProbes.vue'
 
 const props = withDefaults(
-  defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean }>(),
-  { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0, meter: false },
+  defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean; discover?: boolean }>(),
+  { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0, meter: false, discover: false },
 )
 const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null]; reading: [reading: Reading | null] }>()
 
@@ -261,6 +264,18 @@ const probeRest = computed(() => {
   return { red: { x: v.x + v.w - 90, y: v.y + 50 }, black: { x: v.x + v.w - 40, y: v.y + 50 } }
 })
 const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.black') }))
+
+// Discoveries made in the kid's own experiments (only where the screen says so: never in guided or challenge phases).
+const profiles = useProfilesStore()
+const discoveries = useDiscoveries({
+  store,
+  profiles,
+  result: sim.result,
+  solvedNet: sim.solvedNet,
+  launched: () => launch.launched.value,
+  reading: () => reading.value,
+  enabled: () => props.discover,
+})
 </script>
 
 <template>
@@ -371,8 +386,9 @@ const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.bla
     </svg>
     <!-- The dock: a zero-height anchor on the tray's top edge. Its content (the delete-wire button, the
          player's banner) grows upward over the canvas and only catches taps on itself. -->
-    <div class="relative z-10 h-0">
+    <div class="relative h-0">
       <div class="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-2 px-2" data-dock>
+        <DiscoveryToast :id="discoveries.current.value" :name="profiles.active?.name ?? ''" :muted="muted" :reduced="reduced" @dismiss="discoveries.dismiss" />
         <button
           v-if="!selectedPart && selectedWire"
           type="button"
