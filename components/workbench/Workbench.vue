@@ -386,7 +386,7 @@ const discoveries = useDiscoveries({
     </svg>
     <!-- The dock: a zero-height anchor on the tray's top edge. Its content (the delete-wire button, the
          player's banner) grows upward over the canvas and only catches taps on itself. -->
-    <div class="relative z-10 h-0">
+    <div class="relative h-0">
       <div class="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-2 px-2" data-dock>
         <DiscoveryToast :id="discoveries.current.value" :name="profiles.active?.name ?? ''" :muted="props.muted" :reduced="reduced" @dismiss="discoveries.dismiss" />
         <button

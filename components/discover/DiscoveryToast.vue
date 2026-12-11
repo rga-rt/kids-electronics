@@ -13,7 +13,8 @@ import { useTimers } from '~/composables/useTimers'
 // with reduced motion a fade. The live region is always there so screen readers hear each card; it never takes
 // focus, and only the card catches taps, so the bench underneath stays playable.
 // It lives in the bench's dock (above the tray, over the canvas's bottom edge), first in the column so the delete-wire
-// button and the player's banner keep their place beneath it. The top of the bench belongs to the meter (button,
+// button and the player's banner keep their place beneath it. It is the one thing in the dock above Chispa's bubble
+// (z-30 in the player): the dock itself makes no layer, so this z-40 reaches over the peek while the banner stays under it. The top of the bench belongs to the meter (button,
 // panel, resting probes) and the heat and solver notices. A toast queued just before `discover` turns off may still show.
 const props = defineProps<{ id: DiscoveryId | null; name: string; muted: boolean; reduced: boolean }>()
 const emit = defineEmits<{ dismiss: [] }>()
@@ -39,7 +40,7 @@ onBeforeUnmount(() => cancel(timer))
 <template>
   <div
     role="status" aria-live="polite"
-    class="pointer-events-none w-full max-w-72"
+    class="pointer-events-none relative z-40 w-full max-w-72"
     :class="id ? '' : '-mb-2'"
   >
     <Transition
