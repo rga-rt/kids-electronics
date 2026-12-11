@@ -101,6 +101,8 @@ export function rewireKey(doc: CircuitDoc): string {
   return `${parts.sort().join(';')}#${wires.sort().join(';')}`
 }
 
+const INSTANT: readonly DiscoveryId[] = ['pop', 'reversed', 'liftoff', 'series', 'parallel', 'stacked', 'band']
+
 type Params = Record<string, unknown>
 
 /** The one param of one part that differs between two netlists, or null when they differ in anything else (or not at all). */
@@ -136,20 +138,20 @@ const sameSet = (a: Set<string>, b: Set<string>): boolean => a.size === b.size &
  * reading is ignored), so the first real change after opening is not swallowed as baseline.
  */
 export function createDiscoveryTracker() {
-  let startKey = ''
+  let startKey: string | null = null // null until `open` (or, failing that, the first `see`, which then acts as the open)
   let edited = false
   let baselined = false
   let stale = new Set<DiscoveryId>()
   let earned = new Set<DiscoveryId>()
   let prev: Observation | null = null
-  let spins = new Set<number>()
+  let spins = new Map<string, Set<number>>()
   let metered = new Set<string>()
 
   return {
     open(doc: CircuitDoc): void {
       startKey = rewireKey(doc)
       edited = baselined = false
-      stale = new Set(); earned = new Set(); prev = null; spins = new Set(); metered = new Set()
+      stale = new Set(); earned = new Set(); prev = null; spins = new Map(); metered = new Set()
     },
 
     see(o: Observation, found: ReadonlySet<DiscoveryId>): DiscoveryId[] {
@@ -159,14 +161,18 @@ export function createDiscoveryTracker() {
       const before = prev
       prev = o
 
-      const now = holding(o, new Set([...found, ...earned]))
+      const skip = { has: (id: DiscoveryId) => found.has(id) || earned.has(id) } as ReadonlySet<DiscoveryId>
+      const now = INSTANT.every(skip.has) ? new Set<DiscoveryId>() : holding(o, skip)
       if (!baselined) {
         baselined = true
+        startKey ??= rewireKey(o.doc)
         stale = now
         return []
       }
-      for (const id of stale) if (!now.has(id)) stale.delete(id)
       if (!edited && rewireKey(o.doc) !== startKey) edited = true
+      for (const id of stale) if (!now.has(id)) stale.delete(id)
+      // Before the first rewiring, whatever becomes true was made by presses and slides: it counts only once seen false and true again.
+      if (!edited) for (const id of now) stale.add(id)
 
       if (o.reading) {
         const { quantity, value } = o.reading
@@ -175,13 +181,13 @@ export function createDiscoveryTracker() {
       if (wanted('backwards') && o.result?.ok) {
         for (const p of o.net.parts) {
           const r = p.kind === 'motor' ? o.result.parts[p.id] : undefined
-          if (r) { const spin = derive(p, r).spin; if (spin) spins.add(spin) }
+          if (r) { const spin = derive(p, r).spin; if (spin) { const seen = spins.get(p.id) ?? new Set<number>(); spins.set(p.id, seen.add(spin)) } }
         }
       }
       if (!edited) return []
 
       for (const id of now) if (!stale.has(id)) earn(id)
-      if (spins.size === 2) earn('backwards')
+      if ([...spins.values()].some((seen) => seen.size === 2)) earn('backwards')
       if (metered.size === 2) earn('meter')
 
       if (before && (wanted('lightSound') || wanted('touch') || wanted('magnet'))) {

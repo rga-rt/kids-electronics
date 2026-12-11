@@ -4,7 +4,7 @@ import { createDiscoveryTracker, rewireKey, type Observation } from '../../lib/d
 import { toNetlist, type CircuitDoc } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { PartHealth } from '../../engine/health'
-import { bat, healthy, lamp, loop, part, poppedHealth } from './fixtures/world1-docs'
+import { bat, btn, healthy, lamp, loop, part, poppedHealth } from './fixtures/world1-docs'
 import { buzzer, motor, parallel } from './fixtures/world2-docs'
 import { buttonLed, doorAlarm, lightBuzzer, lightEye, magnetAt, setParams, touchBuzzer, w3 } from './fixtures/world3-docs'
 
@@ -34,6 +34,10 @@ describe('rewireKey', () => {
     const a = loop(bat(3), lamp('l1'))
     expect(rewireKey(loop(bat(9), lamp('l1')))).not.toBe(rewireKey(a))
     expect(rewireKey(loop(bat(3), lamp('l2')))).not.toBe(rewireKey(a))
+    const r1 = loop(bat(3), part('r', 'resistor', { ohms: 100 }))
+    expect(rewireKey(loop(bat(3), part('r', 'resistor', { ohms: 220 })))).not.toBe(rewireKey(r1))
+    const w = a.wires[0]!
+    expect(rewireKey({ ...a, wires: [{ ...w, to: a.wires[1]!.to }, ...a.wires.slice(1)] })).not.toBe(rewireKey(a))
     expect(rewireKey({ ...a, wires: a.wires.slice(1) })).not.toBe(rewireKey(a))
   })
 })
@@ -78,7 +82,30 @@ describe('tracker: edited and baseline', () => {
   })
 })
 
+describe('tracker: presses and order of calls', () => {
+  it('a fact made by a press is not earned by an unrelated edit, only after break and rebuild', () => {
+    const t = createDiscoveryTracker()
+    const lamps = w3([bat(3), btn('bt'), lamp('l1'), lamp('l2')], [['bat:a', 'bt:a'], ['bt:b', 'l1:a'], ['bt:b', 'l2:a'], ['l1:b', 'bat:b'], ['l2:b', 'bat:b']])
+    const pressed = setParams(lamps, 'bt', { closed: true })
+    t.open(lamps); t.see(observe(lamps), none)
+    expect(t.see(observe(pressed), none)).toEqual([])
+    const extra = { ...pressed, parts: [...pressed.parts, part('r9', 'resistor', { ohms: 10 })] }
+    expect(t.see(observe(extra), none)).toEqual([])
+    expect(t.see(observe({ ...extra, wires: extra.wires.slice(1) }), none)).toEqual([])
+    expect(t.see(observe(extra), none)).toEqual(['parallel'])
+  })
+  it('a see before open acts as the open: it is the baseline and returns nothing', () => {
+    const t = createDiscoveryTracker()
+    expect(t.see(observe(twoLamps()), none)).toEqual([])
+    expect(t.see(observe(twoLamps()), none)).toEqual([])
+  })
+})
+
 describe('tracker: backwards', () => {
+  it('does not award two motors spinning opposite ways', () => {
+    const two = w3([bat(3), motor('m1'), motor('m2')], [['bat:a', 'm1:a'], ['m1:b', 'bat:b'], ['bat:a', 'm2:b'], ['m2:a', 'bat:b']])
+    expect(run(empty, two, two)).toEqual([[], []])
+  })
   const spin = (flip: boolean) => w3([bat(3), motor()], flip ? [['bat:a', 'm:b'], ['m:a', 'bat:b']] : [['bat:a', 'm:a'], ['m:b', 'bat:b']])
   it('awards a motor seen spinning both ways', () => {
     expect(run(empty, spin(false), spin(true))).toEqual([[], ['backwards']])
