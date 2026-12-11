@@ -156,6 +156,10 @@
     "green": "verde",
     "blue": "azul"
   },
+  "discover": {
+    "cheer": "¡Descubriste algo nuevo, {name}!",
+    "toast": "Nuevo descubrimiento: {badge}"
+  },
   "sandbox": {
     "title": "Taller libre",
     "saved": "Guardado",

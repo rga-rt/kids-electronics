@@ -180,7 +180,7 @@ const headBtn = 'flex min-h-12 shrink-0 items-center justify-center gap-2 rounde
     </TopBar>
     <NotSavedNotice v-if="!profiles.storageOk" />
     <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40">
-      <Workbench :tray="FREE_PLAY_TRAY" meter :muted="profiles.muted" :show-units="profiles.showUnits" />
+      <Workbench :tray="FREE_PLAY_TRAY" meter discover :muted="profiles.muted" :show-units="profiles.showUnits" />
     </div>
     <Transition leave-active-class="transition-opacity duration-150" leave-to-class="opacity-0">
       <MisCircuitos

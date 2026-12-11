@@ -21,6 +21,9 @@ import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
 import { useTimers } from '~/composables/useTimers'
 import { useBuzzerSound } from '~/composables/useBuzzerSound'
 import { useLaunchClock } from '~/composables/useLaunch'
+import { useDiscoveries } from '~/composables/useDiscoveries'
+import { useProfilesStore } from '~/stores/profiles'
+import DiscoveryToast from '~/components/discover/DiscoveryToast.vue'
 import PartView from './PartView.vue'
 import WireView from './WireView.vue'
 import TerminalView from './TerminalView.vue'
@@ -31,8 +34,8 @@ import MeterPanel from './MeterPanel.vue'
 import MeterProbes from './MeterProbes.vue'
 
 const props = withDefaults(
-  defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean }>(),
-  { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0, meter: false },
+  defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean; discover?: boolean }>(),
+  { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0, meter: false, discover: false },
 )
 const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null]; reading: [reading: Reading | null] }>()
 
@@ -261,6 +264,18 @@ const probeRest = computed(() => {
   return { red: { x: v.x + v.w - 90, y: v.y + 50 }, black: { x: v.x + v.w - 40, y: v.y + 50 } }
 })
 const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.black') }))
+
+// Discoveries made in the kid's own experiments (only where the screen says so: never in guided or challenge phases).
+const profiles = useProfilesStore()
+const discoveries = useDiscoveries({
+  store,
+  profiles,
+  result: sim.result,
+  solvedNet: sim.solvedNet,
+  launched: () => launch.launched.value,
+  reading: () => reading.value,
+  enabled: () => props.discover,
+})
 </script>
 
 <template>
@@ -417,6 +432,7 @@ const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.bla
         {{ $t('workbench.simConfused') }}
       </div>
     </div>
+    <DiscoveryToast :id="discoveries.current.value" :name="profiles.active?.name ?? ''" :muted="props.muted" :reduced="reduced" @dismiss="discoveries.dismiss" />
     <ComponentCard
       v-if="selectedPart"
       :kind="selectedPart.kind"

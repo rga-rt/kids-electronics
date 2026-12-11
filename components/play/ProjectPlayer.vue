@@ -198,6 +198,7 @@ onBeforeUnmount(() => {
           :muted="profiles.muted"
           :highlight="player.highlight.value"
           :celebrate="celebrate"
+          :discover="player.phase.value === 'done'"
           @result="player.onResult"
           @reading="player.onReading"
           @part-popped="onPopped"
