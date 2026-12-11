@@ -3,6 +3,7 @@ import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from '#imports'
 import TopBar from '~/components/TopBar.vue'
+import NotSavedNotice from '~/components/NotSavedNotice.vue'
 import BackButton from '~/components/BackButton.vue'
 import DiscoveryIcon from '~/components/discover/DiscoveryIcon.vue'
 import { DISCOVERIES } from '~/content/discoveries'
@@ -25,9 +26,10 @@ onMounted(async () => {
   <div v-if="profiles.active" class="flex h-dvh flex-col overflow-hidden">
     <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name">
       <BackButton @back="router.push('/mapa')" />
-      <h2 class="truncate text-2xl font-extrabold text-lime">{{ t('album.title') }}</h2>
     </TopBar>
+    <NotSavedNotice v-if="!profiles.storageOk" />
     <main class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-6 pt-2">
+      <h2 class="text-3xl font-extrabold leading-tight text-lime">{{ t('album.title') }}</h2>
       <p class="mb-3 text-lg text-mist">{{ t('album.hint') }}</p>
       <ul :aria-label="t('album.list')" class="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         <li

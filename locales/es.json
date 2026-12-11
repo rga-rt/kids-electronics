@@ -8,7 +8,7 @@
     "led": "LED",
     "resistor": "Resistencia",
     "switch": "Interruptor",
-    "button": "Botón",
+    "button": "Mis descubrimientos {n} / {total}",
     "knob": "Perilla",
     "buzzer": "Zumbador",
     "motor": "Motor",
@@ -45,7 +45,7 @@
     "deleteWire": "Borrar cable"
   },
   "meter": {
-    "button": "Multímetro",
+    "button": "Mis descubrimientos {n} / {total}",
     "panel": "Lectura del multímetro",
     "reading": "Lectura",
     "help": "Cómo se usa",
@@ -158,7 +158,7 @@
   },
   "album": {
     "title": "Mis descubrimientos",
-    "button": "Mis descubrimientos: {n} de {total}",
+    "button": "Mis descubrimientos {n} / {total}",
     "count": "{n} / {total}",
     "found": "Encontrado",
     "missing": "Sin encontrar",

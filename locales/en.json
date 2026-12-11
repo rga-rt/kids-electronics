@@ -8,7 +8,7 @@
     "led": "LED",
     "resistor": "Resistor",
     "switch": "Switch",
-    "button": "Button",
+    "button": "My discoveries {n} / {total}",
     "knob": "Dimmer knob",
     "buzzer": "Buzzer",
     "motor": "Motor",
@@ -45,7 +45,7 @@
     "deleteWire": "Delete wire"
   },
   "meter": {
-    "button": "Multimeter",
+    "button": "My discoveries {n} / {total}",
     "panel": "Multimeter reading",
     "reading": "Reading",
     "help": "How to use it",
@@ -158,7 +158,7 @@
   },
   "album": {
     "title": "My discoveries",
-    "button": "My discoveries: {n} of {total}",
+    "button": "My discoveries {n} / {total}",
     "count": "{n} / {total}",
     "found": "Found",
     "missing": "Not found yet",

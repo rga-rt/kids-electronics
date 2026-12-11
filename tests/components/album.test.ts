@@ -68,6 +68,32 @@ describe('the discovery album', () => {
     w.unmount()
   })
 
+  it('English: an unfound card holds neither name', async () => {
+    await useProfilesStore().create('Sofi', 10, 'lumi')
+    const w = await open()
+    ;(useNuxtApp().$i18n as unknown as { locale: { value: string } }).locale.value = 'en'
+    await until(() => w.find('h2').text() === 'My discoveries')
+    for (const d of DISCOVERIES) {
+      const html = w.find(`[data-discovery="${d.id}"]`).html()
+      expect(html).toContain(d.riddle.en)
+      expect(html).not.toContain(d.name.en)
+      expect(html).not.toContain(d.name.es)
+    }
+    ;(useNuxtApp().$i18n as unknown as { locale: { value: string } }).locale.value = 'es'
+    w.unmount()
+  })
+
+  it('saved ids this release does not know are ignored', async () => {
+    await useProfilesStore().create('Sofi', 10, 'lumi')
+    await useProfilesStore().discover('pop')
+    const store = useProfilesStore()
+    store.progress!.badges = { ...store.progress!.badges, ghost: 1 } as never
+    const w = await open()
+    expect(w.findAll('[data-discovery]')).toHaveLength(12)
+    expect(w.findAll('[data-found="true"]')).toHaveLength(1)
+    w.unmount()
+  })
+
   it('the back button returns to the map', async () => {
     await useProfilesStore().create('Sofi', 10, 'lumi')
     const w = await open()
@@ -85,6 +111,7 @@ describe('the discovery album', () => {
     await until(() => w.find('[data-action="discoveries"]').exists())
     const b = w.find('[data-action="discoveries"]')
     expect(b.text()).toBe('1 / 12')
+    expect(b.attributes('aria-label')).toBe('Mis descubrimientos 1 / 12')
     expect(b.attributes('href')).toBe('/descubrimientos')
     expect(b.element.closest('header')).not.toBeNull()
     await b.trigger('click')
