@@ -5,11 +5,10 @@
 // the bench lacks it, and a wire only when it isn't there (a kid cannot lay the same wire twice).
 import type { CircuitDoc, PlacedPart, TerminalId } from '../../../lib/circuit/doc'
 import { toNetlist } from '../../../lib/circuit/doc'
-import { solve } from '../../../engine/solve'
-import { derive } from '../../../engine/derive'
 import { led, wire } from './world1-docs'
 import { buzzer, motor } from './world2-docs'
 import { SOLUTIONS_3, bat15, buttonLed, ohms } from './world3-docs'
+import { dangersIn } from './world2-hints'
 
 type Pair = [TerminalId, TerminalId]
 
@@ -162,14 +161,12 @@ export const afterLastHint3 = (id: string): CircuitDoc => edit3(GUIDED_BUILDS_3[
 export const weakMotor = (): CircuitDoc => edit3(buttonLed(), { dropParts: ['r', 'led'], addParts: [motor()], addWires: [['bat:a', 'm:a'], ['m:b', 't:c']] })
 
 /**
- * Names of what would pop or short (an overloaded part, a hot battery) in any state of the circuit; empty when safe.
- * The states: every button, switch and touch pad open and closed, every light sensor dark and bright, every reed
- * open and closed.
+ * `dangersIn` over every state of the circuit: every button, switch and touch pad open and closed, every light
+ * sensor dark and bright, every reed open and closed.
  */
 export function dangers3(doc: CircuitDoc): string[] {
-  const found = new Set<string>()
   const toggles = doc.parts.filter((p) => ['switch', 'button', 'touch', 'ldr', 'reed'].includes(p.kind))
-  for (let mask = 0; mask < 1 << toggles.length; mask++) {
+  return dangersIn(Array.from({ length: 1 << toggles.length }, (_, mask) => {
     const on = (p: PlacedPart) => (mask & (1 << toggles.indexOf(p))) !== 0
     const v: CircuitDoc = {
       ...doc,
@@ -178,18 +175,7 @@ export function dangers3(doc: CircuitDoc): string[] {
         return p.kind === 'ldr' ? { ...p, params: { ...p.params, light: on(p) ? 1 : 0 } } : { ...p, params: { ...p.params, closed: on(p) } }
       }),
     }
-    const net = toNetlist(v, {})
-    // A reed follows its magnet in the doc: force it here.
-    const forced = { parts: net.parts.map((p) => (p.kind === 'reed' ? { ...p, params: { ...p.params, closed: on(doc.parts.find((x) => x.id === p.id)!) } } : p)) }
-    const res = solve(forced)
-    if (!res.ok) { found.add('no solve'); continue }
-    for (const p of forced.parts) {
-      const r = res.parts[p.id]
-      if (!r) continue
-      const d = derive(p, r)
-      if (d.overloaded) found.add(`${p.id} overloaded`)
-      if (d.hot) found.add(`${p.id} hot`)
-    }
-  }
-  return [...found]
+    // A reed follows its magnet in the doc: say which are caught instead.
+    return toNetlist(v, {}, new Set(toggles.filter((p) => p.kind === 'reed' && on(p)).map((p) => p.id)))
+  }))
 }

@@ -37,10 +37,12 @@ export async function showInTray(page: Page, selector: string) {
   }
 }
 
-export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx: number, fy: number) {
+/** Drop a tray item at a fraction of the bench. `label` (the end of its aria-label) picks one of a kind that comes with several values. */
+export async function dropFromTray(page: Page, cdp: CDPSession, kind: string, fx: number, fy: number, label?: string) {
   const svg = (await page.locator('[data-workbench]').boundingBox())!
-  await showInTray(page, `[data-tray-item="${kind}"]`)
-  await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
+  const item = `[data-tray-item="${kind}"]${label ? `[aria-label$="${label}"]` : ''}`
+  await showInTray(page, item)
+  await touchDrag(cdp, await centre(page, item), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
 }
 
 /** First launch to the map, by touch, as Sofi (10, Lumi). Needs `hasTouch` and a Spanish locale. */
@@ -60,7 +62,7 @@ export async function completeOnboarding(page: Page) {
   await page.waitForURL(/\/mapa$/)
 }
 
-export const terminal = (page: Page, id: string, p: 'a' | 'b') => centre(page, `[data-terminal="${id}:${p}"]`)
+export const terminal = (page: Page, id: string, pin: string) => centre(page, `[data-terminal="${id}:${pin}"]`)
 export const partId = async (page: Page, kind: string, n = 0) =>
   (await page.locator(`[data-part-id][data-kind="${kind}"]`).nth(n).getAttribute('data-part-id'))!
 
@@ -74,20 +76,13 @@ export const wireMid = (page: Page, id: string) =>
   }, id)
 
 // World 3 helpers (shared by play-world-3 and the viewport checks).
-export const term = (page: Page, id: string, pin: string) => centre(page, `[data-terminal="${id}:${pin}"]`)
 export const reading = (page: Page) => page.locator('[data-meter-reading]')
 
 /** A finger drag from one terminal to another, to draw a wire. */
 export async function wire(page: Page, cdp: CDPSession, a: [string, string], b: [string, string]) {
   const before = await page.locator('[data-wire-id]').count()
-  await touchDrag(cdp, await term(page, ...a), await term(page, ...b))
+  await touchDrag(cdp, await terminal(page, ...a), await terminal(page, ...b))
   await expect(page.locator('[data-wire-id]')).toHaveCount(before + 1)
-}
-
-/** Drop a tray item by its aria-label (parts of one kind with different values) at a fraction of the bench. */
-export async function dropLabelled(page: Page, cdp: CDPSession, kind: string, label: string, fx: number, fy: number) {
-  const svg = (await page.locator('[data-workbench]').boundingBox())!
-  await touchDrag(cdp, await centre(page, `[data-tray-item="${kind}"][aria-label$="${label}"]`), { x: svg.x + svg.width * fx, y: svg.y + svg.height * fy })
 }
 
 /** A tap on an empty corner of the bench (one that nothing covers): nothing stays selected, so no card or buttons cover the parts. */
@@ -141,8 +136,8 @@ export async function playP1(page: Page, cdp: CDPSession, at: { near: [number, n
   // The meter button turns the probes on; both rest at the edge, and each is dragged onto a terminal.
   await page.locator('[data-action="meter"]').tap()
   await expect(page.locator('[data-meter-panel]')).toBeVisible()
-  await touchDrag(cdp, await centre(page, '[data-probe="red"]'), await term(page, bat, 'a'))
-  await touchDrag(cdp, await centre(page, '[data-probe="black"]'), await term(page, bat, 'b'))
+  await touchDrag(cdp, await centre(page, '[data-probe="red"]'), await terminal(page, bat, 'a'))
+  await touchDrag(cdp, await centre(page, '[data-probe="black"]'), await terminal(page, bat, 'b'))
   await expect(reading(page)).toContainText(/3[.,]\d* ?V/)
   await expect(player).toHaveAttribute('data-step', '2')
 
@@ -171,11 +166,11 @@ export async function playP1(page: Page, cdp: CDPSession, at: { near: [number, n
   }
   await expect(page.locator('[data-part-id][data-kind="lamp"]')).toHaveCount(0)
   await deselect(page)
-  await dropLabelled(page, cdp, 'battery', '1.5 V', ...at.far)
+  await dropFromTray(page, cdp, 'battery', ...at.far, '1.5 V')
   const bat2 = (await page.locator('[data-part-id][data-kind="battery"]').nth(1).getAttribute('data-part-id'))!
   await wire(page, cdp, [bat, 'b'], [bat2, 'a'])
-  await touchDrag(cdp, await centre(page, '[data-probe="red"]'), await term(page, bat, 'a'))
-  await touchDrag(cdp, await centre(page, '[data-probe="black"]'), await term(page, bat2, 'b'))
+  await touchDrag(cdp, await centre(page, '[data-probe="red"]'), await terminal(page, bat, 'a'))
+  await touchDrag(cdp, await centre(page, '[data-probe="black"]'), await terminal(page, bat2, 'b'))
   await expect(reading(page)).toContainText(/4[.,]5 ?V/)
   await expect(player).toHaveAttribute('data-phase', 'done')
   return { bat, bat2 }

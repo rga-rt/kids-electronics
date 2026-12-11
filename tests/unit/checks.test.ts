@@ -8,7 +8,8 @@ import { solve } from '../../engine/solve'
 import { derive } from '../../engine/derive'
 import { toNetlist } from '../../lib/circuit/doc'
 import { bat, btn, controlParallel, healthy, lamp, led, loop, part, poppedHealth, res, sw, wire } from './fixtures/world1-docs'
-import { SOLUTIONS_2, buzzer, knob, motor, npnMotor, rheo, sensorLed, transistorLed, switchedMotor } from './fixtures/world2-docs'
+import { SOLUTIONS_2, buzzer, knob, motor, rheo, switchedMotor } from './fixtures/world2-docs'
+import { npnMotor, sensorLed, transistorLed } from './fixtures/world3-docs'
 
 const empty: CircuitDoc = { parts: [], wires: [] }
 

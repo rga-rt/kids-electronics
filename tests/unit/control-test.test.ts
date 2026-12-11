@@ -4,7 +4,8 @@ import {
   type KnobCheck, type Look,
 } from '../../lib/controlTest'
 import { evaluate } from '../../lib/checks'
-import { SOLUTIONS_2, buzzer, knob, motor, npnMotor, rheo } from './fixtures/world2-docs'
+import { SOLUTIONS_2, buzzer, knob, motor, rheo } from './fixtures/world2-docs'
+import { npnMotor } from './fixtures/world3-docs'
 import { bat, btn, loop, part } from './fixtures/world1-docs'
 import { toNetlist } from '../../lib/circuit/doc'
 import type { CircuitDoc } from '../../lib/circuit/doc'

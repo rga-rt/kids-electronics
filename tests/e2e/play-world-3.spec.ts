@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { centre, deselect, dropFromTray, dropLabelled, holdWhile, onboard, partId, playP1, reading, showInTray, tapWire, term, touchDrag, wire } from './helpers'
+import { centre, deselect, dropFromTray, holdWhile, onboard, partId, playP1, reading, showInTray, tapWire, touchDrag, wire } from './helpers'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
 
@@ -25,8 +25,8 @@ test('w3-p3 by touch: the transistor, two measured wires, a weak motor on 10 kΩ
   await expect(player).toHaveAttribute('data-step', '1')
   await dropFromTray(page, cdp, 'battery', 0.4, 0.8)
   await dropFromTray(page, cdp, 'button', 0.5, 0.15)
-  await dropLabelled(page, cdp, 'resistor', '10 kΩ', 0.7, 0.15)
-  await dropLabelled(page, cdp, 'resistor', '330 Ω', 0.55, 0.55)
+  await dropFromTray(page, cdp, 'resistor', 0.7, 0.15, '10 kΩ')
+  await dropFromTray(page, cdp, 'resistor', 0.55, 0.55, '330 Ω')
   await dropFromTray(page, cdp, 'led', 0.75, 0.85)
   const t = await partId(page, 'transistor')
   const bat = await partId(page, 'battery')
@@ -77,7 +77,7 @@ test('w3-p3 by touch: the transistor, two measured wires, a weak motor on 10 kΩ
   await page.touchscreen.tap(del.x, del.y)
   await expect(page.locator('[data-part-id][data-kind="resistor"]')).toHaveCount(1)
   await deselect(page)
-  await dropLabelled(page, cdp, 'resistor', '1 kΩ', 0.7, 0.15)
+  await dropFromTray(page, cdp, 'resistor', 0.7, 0.15, '1 kΩ')
   const rk = (await page.locator('[data-part-id][data-kind="resistor"]').nth(1).getAttribute('data-part-id'))!
   await wire(page, cdp, [bt, 'b'], [rk, 'a'])
   await wire(page, cdp, [rk, 'b'], [t, 'b'])
@@ -105,7 +105,7 @@ test('w3-p5 by touch: wire the door alarm with the magnet beside the reed switch
   await expect(player).toHaveAttribute('data-step', '1')
   await dropFromTray(page, cdp, 'transistor', 0.9, 0.5)
   await dropFromTray(page, cdp, 'battery', 0.15, 0.7)
-  await dropLabelled(page, cdp, 'resistor', '10 kΩ', 0.45, 0.12)
+  await dropFromTray(page, cdp, 'resistor', 0.45, 0.12, '10 kΩ')
   await dropFromTray(page, cdp, 'buzzer', 0.8, 0.85)
   const reed = await partId(page, 'reed')
   const t = await partId(page, 'transistor')

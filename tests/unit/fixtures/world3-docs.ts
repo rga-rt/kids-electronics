@@ -6,7 +6,7 @@ import type { CircuitDoc, PlacedPart, TerminalId } from '../../../lib/circuit/do
 import { toNetlist } from '../../../lib/circuit/doc'
 import { solve } from '../../../engine/solve'
 import { voltsBetween, wireAmps, type Reading } from '../../../lib/meter'
-import { bat, led, part, wire } from './world1-docs'
+import { bat, led, loop, part, wire } from './world1-docs'
 import { buzzer, motor } from './world2-docs'
 
 type Pair = [TerminalId, TerminalId]
@@ -62,22 +62,22 @@ function baseShunt(sensor: PlacedPart, load: PlacedPart[], loadWires: Pair[], ex
   )
 }
 
+/** `d` with a second LED on its own path to the collector: + -> the resistor -> the LED -> collector. */
+const secondLed = (d: CircuitDoc, r: PlacedPart, second: PlacedPart): CircuitDoc => {
+  const path = w3([r, second], [['bat:a', `${r.id}:a`], [`${r.id}:b`, `${second.id}:a`], [`${second.id}:b`, 't:c']])
+  return { parts: [...d.parts, ...path.parts], wires: [...d.wires, ...path.wires] }
+}
+
 export const nightLight = (): CircuitDoc =>
   baseShunt(part('s', 'ldr', { light: 0.5 }), [ohms(330, 'r'), led()], COLLECTOR_LED)
 
 /** The second LED on its own 330 Ω path. */
-export const nightLight2 = (): CircuitDoc => {
-  const d = nightLight()
-  return { parts: [...d.parts, ohms(330, 'r2'), led('l2')], wires: [...d.wires, ...[['bat:a', 'r2:a'], ['r2:b', 'l2:a'], ['l2:b', 't:c']].map(([a, b]) => wire(a as TerminalId, b as TerminalId))] }
-}
+export const nightLight2 = (): CircuitDoc => secondLed(nightLight(), ohms(330, 'r2'), led('l2'))
 
 export const doorAlarm = (magnetNear = true): CircuitDoc =>
   baseShunt(part('s', 'reed'), [buzzer()], [['bat:a', 'bz:a'], ['bz:b', 't:c']], [magnet(magnetNear)])
 
-export const doorAlarm2 = (): CircuitDoc => {
-  const d = doorAlarm()
-  return { parts: [...d.parts, ohms(330, 'r'), led()], wires: [...d.wires, ...[['bat:a', 'r:a'], ['r:b', 'led:a'], ['led:b', 't:c']].map(([a, b]) => wire(a as TerminalId, b as TerminalId))] }
-}
+export const doorAlarm2 = (): CircuitDoc => secondLed(doorAlarm(), ohms(330, 'r'), led())
 
 /** The touch pad from the + to the base; `out` on the collector. */
 export const touchLed = (): CircuitDoc =>
@@ -89,6 +89,37 @@ export const touchBuzzer = (): CircuitDoc =>
 export const twoBatteries = (): CircuitDoc => w3([bat(3), bat15()], [['bat:b', 'b2:a']])
 
 export const lampLoop = (): CircuitDoc => w3([bat(3), lamp3()], [['bat:a', 'l:a'], ['l:b', 'bat:b']])
+
+/** Battery + -> base resistor -> base; battery + -> motor -> collector; emitter -> battery −. A button on the base path when `button`. */
+export function npnMotor(baseOhms: number, closed = true): CircuitDoc {
+  return w3(
+    [bat(9), part('rb', 'resistor', { ohms: baseOhms }), part('bt', 'button', { closed }), motor(), part('t', 'transistor')],
+    [['bat:a', 'bt:a'], ['bt:b', 'rb:a'], ['rb:b', 't:b'], ['bat:a', 'm:a'], ['m:b', 't:c'], ['t:e', 'bat:b']],
+  )
+}
+
+/** Battery + -> 330 Ω -> `sensor` -> LED -> battery −. */
+export function sensorLed(sensor: PlacedPart): CircuitDoc {
+  return loop(bat(9), part('r', 'resistor', { ohms: 330 }), sensor, led())
+}
+
+/**
+ * An LED switched by a transistor. `touch`: battery + -> pad -> base. Otherwise battery + -> 10 kΩ -> base with
+ * a reed (or light sensor) from the base to the emitter (closed / bright, it steals the base current: the LED is off).
+ * A magnet far from the reed.
+ */
+export function transistorLed(sensor: 'touch' | 'reed' | 'ldr'): CircuitDoc {
+  const base = sensor === 'touch'
+    ? [part('s', 'touch', { closed: false })]
+    : [part('rb', 'resistor', { ohms: 10000 }), part('s', sensor), ...(sensor === 'reed' ? [{ ...part('mg', 'magnet'), x: 900 }] : [])]
+  const feed: Array<[TerminalId, TerminalId]> = sensor === 'touch'
+    ? [['bat:a', 's:a'], ['s:b', 't:b']]
+    : [['bat:a', 'rb:a'], ['rb:b', 't:b'], ['t:b', 's:a'], ['s:b', 't:e']]
+  return w3(
+    [bat(9), part('r', 'resistor', { ohms: 330 }), led(), part('t', 'transistor'), ...base],
+    [...feed, ['bat:a', 'r:a'], ['r:b', 'led:a'], ['led:b', 't:c'], ['t:e', 'bat:b']],
+  )
+}
 
 /** One circuit per World 3 goal (spec §5.3) that meets it. */
 export const SOLUTIONS_3 = {
