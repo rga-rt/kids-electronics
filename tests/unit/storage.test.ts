@@ -62,6 +62,7 @@ describe('openStorage fallback', () => {
     expect(await s.listProfiles()).toEqual([])
     expect((await s.getProgress('p1')).projects).toEqual({})
     expect((await s.getProgress('p1')).badges).toBeUndefined()
+    expect((await s.getProgress('p1')).world1Choice).toBeUndefined()
   })
 })
 

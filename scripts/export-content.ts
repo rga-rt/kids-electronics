@@ -1,5 +1,6 @@
 // Writes the Spanish text of each world to docs/content-review/world-<n>-es.md, and the discovery badges to
-// docs/content-review/discoveries-es.md (Spanish and English side by side), for review.
+// docs/content-review/discoveries-es.md (Spanish and English side by side), and the World 1 skip offer to
+// docs/content-review/skip-world-1-es.md, for review.
 // Run with: npx tsx scripts/export-content.ts
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -13,6 +14,7 @@ import { COMPONENT_CARDS } from '../content/components'
 import type { TrayItem } from '../lib/circuit/doc'
 import { valueLabel } from '../lib/circuit/values'
 import es from '../locales/es.json'
+import en from '../locales/en.json'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -108,3 +110,25 @@ function exportDiscoveries() {
 }
 
 exportDiscoveries()
+
+// The offer to skip World 1 (11+ kids), in Spanish and English: what Gino reads to check the Spanish.
+function exportSkip() {
+  const out = resolve(root, 'docs/content-review/skip-world-1-es.md')
+  const keys = ['title', 'body', 'yes', 'no', 'back'] as const
+  const label: Record<(typeof keys)[number], string> = { title: 'Título', body: 'Texto', yes: 'Botón "sí"', no: 'Botón "no"', back: 'Enlace para volver' }
+  const lines: string[] = [
+    '# Saltar el Mundo 1 (texto para revisión)',
+    '',
+    'Se muestra en el mapa a los niños de 11 años o más que aún no tienen estrellas en el Mundo 1. El enlace para volver aparece junto al Mundo 1 después de elegir "sí".',
+    '',
+    ...keys.map((k) => `- **${label[k]}:** ${es.map.skip[k]}`),
+    '',
+    ...keys.map((k) => `- ${k}: ${en.map.skip[k]}`),
+    '',
+  ]
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, lines.join('\n'))
+  console.log(`Wrote ${out}`)
+}
+
+exportSkip()

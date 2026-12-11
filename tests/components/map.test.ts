@@ -242,3 +242,32 @@ describe('world map screen-reader labels', () => {
     expect(new Set(labels).size).toBe(labels.length)
   })
 })
+
+describe('world map after skipping World 1', () => {
+  afterEach(() => {
+    for (const m of mounted.splice(0)) m.unmount()
+  })
+
+  it('recommends the first World 2 project, keeps World 1 tappable and starless, and offers the way back', async () => {
+    const w = await render({}, { skipWorld1: true })
+    expect(w.find('[data-node="w2-p1"]').attributes('data-recommended')).toBe('true')
+    expect(w.findAll('[data-recommended="true"]')).toHaveLength(1)
+    for (const p of WORLD_1) {
+      const n = w.find(`[data-node="${p.id}"]`)
+      expect(n.attributes('href')).toBe(`/proyecto/${p.id}`)
+      expect(n.attributes('data-stars')).toBe('0')
+    }
+    const back = w.find('[data-action="back-to-world-1"]')
+    expect(back.element.tagName).toBe('BUTTON')
+    expect(back.text()).toBe('Volver al Mundo 1')
+    expect(back.classes()).toContain('min-h-12')
+    await back.trigger('click')
+    expect(w.emitted('back')).toHaveLength(1)
+  })
+
+  it('without the skip there is no way-back link and World 1 leads', async () => {
+    const w = await render({}, { skipWorld1: false })
+    expect(w.find('[data-action="back-to-world-1"]').exists()).toBe(false)
+    expect(w.find('[data-node="w1-p1"]').attributes('data-recommended')).toBe('true')
+  })
+})

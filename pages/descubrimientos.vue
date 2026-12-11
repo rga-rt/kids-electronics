@@ -25,7 +25,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div v-if="profiles.active" class="flex h-dvh flex-col overflow-hidden">
+  <div v-if="profiles.loaded && profiles.active" class="flex h-dvh flex-col overflow-hidden">
     <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name">
       <BackButton @back="router.push('/mapa')" />
     </TopBar>

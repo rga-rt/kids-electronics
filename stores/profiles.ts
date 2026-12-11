@@ -1,10 +1,11 @@
 import { defineStore } from 'pinia'
 import { uuid } from '../lib/id'
 import { sanitizeName } from '../lib/name'
+import { WORLD_1_IDS } from '../content/worlds'
 import { DISCOVERY_IDS } from '../content/discoveries'
 import type { DiscoveryId } from '../content/discoveries'
 import { openStorage } from '../lib/storage'
-import type { AvatarId, Profile, Progress, Storage } from '../lib/storage'
+import type { AvatarId, Profile, Progress, Storage, World1Choice } from '../lib/storage'
 
 const ACTIVE_KEY = 'chispa-active'
 let opening: Promise<Storage> | null = null
@@ -41,6 +42,15 @@ export const useProfilesStore = defineStore('profiles', {
     found(s): ReadonlySet<DiscoveryId> {
       const saved = s.progress?.badges ?? {}
       return new Set(DISCOVERY_IDS.filter((id) => id in saved))
+    },
+    /** What the kid in play said about World 1, if anything. */
+    world1Choice: (s): World1Choice | undefined => s.progress?.world1Choice,
+    /** From 11 on, a kid who has not answered and has not touched World 1 is asked whether to skip it. */
+    offerSkip(): boolean {
+      // While the profile's progress is still loading there is nothing to judge yet.
+      if (!this.progress || (this.active?.age ?? 0) < 11 || this.world1Choice) return false
+      const done = this.progress.projects
+      return ![...WORLD_1_IDS].some((id) => (done[id]?.stars ?? 0) > 0)
     },
   },
   actions: {
@@ -126,6 +136,13 @@ export const useProfilesStore = defineStore('profiles', {
       progress.badges = { ...progress.badges, [id]: Date.now() }
       await this.persist(progress)
       return true
+    },
+    /** Remembers the answer; the record changes before the first await. Nothing else is written. */
+    async chooseWorld1(choice: World1Choice) {
+      if (!this.activeId) return
+      const progress = this.progressOf(this.activeId)
+      progress.world1Choice = choice
+      await this.persist(progress)
     },
     async setMuted(muted: boolean) {
       const p = this.active

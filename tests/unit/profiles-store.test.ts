@@ -3,6 +3,7 @@ import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { setActivePinia, createPinia } from 'pinia'
 import { openRelease0 } from './fixtures/release-0'
+import { WORLDS } from '../../content/worlds'
 
 const g = globalThis as { indexedDB?: unknown; navigator?: unknown }
 
@@ -215,6 +216,135 @@ describe('profiles store', () => {
       st._db = { put: () => Promise.reject(new Error('quota')), close() {} }
       expect(await s.discover('magnet')).toBe(true)
       expect(s.found.has('magnet')).toBe(true)
+      expect(s.storageOk).toBe(false)
+    })
+  })
+  describe('world 1 choice', () => {
+    it('offers the skip from age 11 while nothing is chosen and World 1 is untouched', async () => {
+      const s = await freshStore()
+      await s.create('A', 11, 'chispa')
+      expect(s.offerSkip).toBe(true)
+      expect(s.world1Choice).toBeUndefined()
+    })
+
+    it('does not offer it to a younger kid, nor without an active profile', async () => {
+      const s = await freshStore()
+      expect(s.offerSkip).toBe(false)
+      await s.create('A', 10, 'chispa')
+      expect(s.offerSkip).toBe(false)
+    })
+
+    it('does not offer it once a World 1 project has a star', async () => {
+      const s = await freshStore()
+      await s.create('A', 13, 'chispa')
+      await s.recordProject(WORLDS[0]!.projects[0]!.id, 1, 0)
+      expect(s.offerSkip).toBe(false)
+    })
+
+    it('a World 2 star does not stop the offer', async () => {
+      const s = await freshStore()
+      await s.create('A', 13, 'chispa')
+      await s.recordProject(WORLDS[1]!.projects[0]!.id, 2, 0)
+      expect(s.offerSkip).toBe(true)
+    })
+
+    it.each(['start', 'skip'] as const)('stops offering after %s and remembers it', async (choice) => {
+      const s = await freshStore()
+      await s.create('A', 12, 'chispa')
+      await s.chooseWorld1(choice)
+      expect(s.world1Choice).toBe(choice)
+      expect(s.offerSkip).toBe(false)
+    })
+
+    it('is a no-op without an active profile', async () => {
+      const s = await freshStore()
+      await s.chooseWorld1('skip')
+      expect(s.progress).toBeNull()
+    })
+
+    it('two calls in a row leave one saved value', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 12, 'chispa')
+      await Promise.all([s.chooseWorld1('skip'), s.chooseWorld1('skip')])
+      await s.reload()
+      await s.select(a!.id)
+      expect(s.world1Choice).toBe('skip')
+    })
+
+    it('another profile is unaffected', async () => {
+      const s = await freshStore()
+      const a = await s.create('A', 12, 'chispa')
+      await s.chooseWorld1('skip')
+      const b = await s.create('B', 12, 'zum')
+      expect(s.world1Choice).toBeUndefined()
+      expect(s.offerSkip).toBe(true)
+      await s.select(a!.id)
+      expect(s.world1Choice).toBe('skip')
+      expect(b).not.toBeNull()
+    })
+
+    it('survives reload through storage', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 12, 'chispa')
+      await s.chooseWorld1('skip')
+      await s.reload()
+      await s.select(a!.id)
+      expect(s.world1Choice).toBe('skip')
+    })
+
+    it('keeps projects and badges, and recordProject and discover keep the choice', async () => {
+      const s = await freshStore()
+      await s.create('A', 12, 'chispa')
+      await s.recordProject('p1', 2, 0)
+      await s.discover('pop')
+      await s.chooseWorld1('skip')
+      expect(s.progress!.projects.p1!.stars).toBe(2)
+      expect(s.found.has('pop')).toBe(true)
+      await s.recordProject('p2', 1, 0)
+      await s.discover('meter')
+      expect(s.world1Choice).toBe('skip')
+    })
+
+    it('does not offer while the profile is selected but its progress is still loading', async () => {
+      const s = await freshStore()
+      await s.create('A', 12, 'chispa')
+      expect(s.offerSkip).toBe(true)
+      s.progress = null
+      expect(s.offerSkip).toBe(false)
+    })
+
+    it('two choices in a row without awaiting: the last one wins, also after a reload', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 12, 'chispa')
+      await Promise.all([s.chooseWorld1('skip'), s.chooseWorld1('start')])
+      expect(s.world1Choice).toBe('start')
+      await s.reload()
+      await s.select(a!.id)
+      expect(s.world1Choice).toBe('start')
+    })
+
+    it('a profile switch during an un-awaited choice keeps it on the profile active at the call', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 12, 'chispa')
+      const b = await s.create('B', 12, 'lumi')
+      await s.select(a!.id)
+      const pending = s.chooseWorld1('skip')
+      await s.select(b!.id)
+      await pending
+      expect(s.world1Choice).toBeUndefined()
+      await s.reload()
+      expect(s.world1Choice).toBeUndefined()
+      await s.select(a!.id)
+      expect(s.world1Choice).toBe('skip')
+    })
+
+    it('a failing write keeps the choice in memory and flags storageOk', async () => {
+      const s = await freshStore(true)
+      await s.create('A', 12, 'chispa')
+      const st = (await s.store()) as unknown as { _db: unknown }
+      st._db = { put: () => Promise.reject(new Error('quota')), close() {} }
+      await s.chooseWorld1('skip')
+      expect(s.world1Choice).toBe('skip')
       expect(s.storageOk).toBe(false)
     })
   })

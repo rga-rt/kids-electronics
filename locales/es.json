@@ -94,7 +94,14 @@
     "sandbox": "Taller libre",
     "node": "{world}. Proyecto {n}: {title}",
     "starsOf": "{n} de 3 estrellas",
-    "next": "¡Sigue aquí!"
+    "next": "¡Sigue aquí!",
+    "skip": {
+      "title": "¿Ya sabes esto?",
+      "body": "Si ya conoces pilas, bombillas e interruptores, puedes empezar en el Mundo 2.",
+      "yes": "Sí, empezar en el Mundo 2",
+      "no": "No, empiezo desde el principio",
+      "back": "Volver al Mundo 1"
+    }
   },
   "storage": {
     "notSaved": "Tu progreso no se guardará en este dispositivo.",

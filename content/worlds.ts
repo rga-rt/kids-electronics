@@ -1,5 +1,6 @@
 // Every world in path order, and lookups across them (each world's last project leads on to the next world's first).
 import type { Project } from './schema'
+import type { ProjectProgress } from '../lib/storage'
 import { WORLD_1 } from './world-1'
 import { WORLD_2 } from './world-2'
 import { WORLD_3 } from './world-3'
@@ -32,4 +33,12 @@ export const worldOf = (p: Project): World | undefined => WORLDS[p.world - 1]
 export function nextProject(id: string): Project | undefined {
   const i = ALL_PROJECTS.findIndex((p) => p.id === id)
   return i < 0 ? undefined : ALL_PROJECTS[i + 1]
+}
+
+/** The ids of World 1's projects. */
+export const WORLD_1_IDS: ReadonlySet<string> = new Set(WORLDS[0]!.projects.map((p) => p.id))
+
+/** The project the map points at: the first in path order under 2 stars; World 1 does not count when the kid skipped it. `null` when none is left. */
+export function recommendedProject(progress: Record<string, ProjectProgress>, skipWorld1: boolean): string | null {
+  return ALL_PROJECTS.find((p) => !(skipWorld1 && WORLD_1_IDS.has(p.id)) && (progress[p.id]?.stars ?? 0) < 2)?.id ?? null
 }

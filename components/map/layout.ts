@@ -19,7 +19,7 @@ const PANEL_GAP = 8
 // short loop down the side.
 const WIDE = { w: 1000, row: 290, left: 100, right: 870, header: { x: 20, y: 20 }, high: 122, low: 144 }
 // Tall (phones): one zigzag column, 210 units a node so labels never meet, with extra room for each header.
-const TALL = { w: 400, left: 100, right: 300, step: 210, header: 30, first: 150, headerAfter: 180, firstAfter: 320, tail: 150 }
+const TALL = { w: 400, left: 100, right: 300, step: 210, header: 30, first: 180, headerAfter: 180, firstAfter: 320, tail: 150 }
 
 function wide(sizes: number[]): MapLayout {
   const nodes: Pt[] = []
