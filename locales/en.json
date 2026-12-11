@@ -94,7 +94,14 @@
     "sandbox": "Free workshop",
     "node": "{world}. Project {n}: {title}",
     "starsOf": "{n} of 3 stars",
-    "next": "Keep going here!"
+    "next": "Keep going here!",
+    "skip": {
+      "title": "Do you know this already?",
+      "body": "If you already know batteries, bulbs and switches, you can start in World 2.",
+      "yes": "Yes, start in World 2",
+      "no": "No, I'll start from the beginning",
+      "back": "Back to World 1"
+    }
   },
   "storage": {
     "notSaved": "Your progress will not be saved on this device.",

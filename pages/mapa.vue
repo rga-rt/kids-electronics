@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from '#imports'
 import { NuxtLink } from '#components'
 import TopBar from '~/components/TopBar.vue'
+import SkipOffer from '~/components/map/SkipOffer.vue'
 import WorldMap from '~/components/map/WorldMap.vue'
 import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import AlbumIcon from '~/components/icons/AlbumIcon.vue'
@@ -38,6 +39,15 @@ onMounted(async () => {
 })
 
 const action = 'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-lg font-extrabold text-night shadow-[0_4px_0_var(--edge)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white'
+
+async function skip() {
+  await profiles.chooseWorld1('skip')
+  // The recommendation moved down the map: bring it into view.
+  await nextTick()
+  const map = root.value
+  const node = map?.querySelector('[data-recommended="true"]')
+  if (map && node) centre(map, node)
+}
 
 /** Scrolls only `box` (never the window) so that `el` sits in its middle. */
 function centre(box: HTMLElement, el: Element) {
@@ -74,7 +84,14 @@ function centre(box: HTMLElement, el: Element) {
       </template>
     </TopBar>
     <main ref="root" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2">
-      <WorldMap :worlds="WORLDS" :progress="profiles.progress?.projects ?? {}" :just-completed="justCompleted" />
+      <SkipOffer v-if="profiles.loaded && profiles.offerSkip" @yes="skip" @no="profiles.chooseWorld1('start')" />
+      <WorldMap
+        :worlds="WORLDS"
+        :progress="profiles.progress?.projects ?? {}"
+        :just-completed="justCompleted"
+        :skip-world1="profiles.world1Choice === 'skip'"
+        @back="profiles.chooseWorld1('start')"
+      />
     </main>
   </div>
 </template>

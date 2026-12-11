@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { NuxtLink } from '#components'
 import type { Project } from '~/content/schema'
-import type { World } from '~/content/worlds'
+import { recommendedProject, type World } from '~/content/worlds'
 import type { ProjectProgress } from '~/lib/storage'
 import { useMotion } from '~/composables/useMotion'
 import { useTimers } from '~/composables/useTimers'
@@ -11,7 +11,8 @@ import { setZoomOrigin } from '~/lib/flight'
 import { localized } from '~/lib/locale'
 import { mapLayout, segmentPath, segmentPoints, segmentWorld } from './layout'
 
-const props = defineProps<{ worlds: World[]; progress: Record<string, ProjectProgress>; justCompleted?: string | null }>()
+const props = defineProps<{ worlds: World[]; progress: Record<string, ProjectProgress>; justCompleted?: string | null; skipWorld1?: boolean }>()
+const emit = defineEmits<{ back: [] }>()
 const { t, locale } = useI18n()
 const { reduced } = useMotion()
 
@@ -27,7 +28,7 @@ const projects = computed(() => props.worlds.flatMap((w) => w.projects))
 const layout = computed(() => mapLayout(narrow.value, props.worlds.map((w) => w.projects.length)))
 const stars = (id: string) => props.progress[id]?.stars ?? 0
 const completed = (id: string) => stars(id) >= 2
-const recommended = computed(() => projects.value.find((p) => stars(p.id) < 2)?.id ?? null)
+const recommended = computed(() => recommendedProject(props.progress, props.skipWorld1 === true))
 const title = (p: Project) => localized(p.title, locale.value)
 
 // Each world glows in its own colour; the wire joining two worlds has a third.
@@ -119,6 +120,15 @@ function remember(e: MouseEvent) {
         :class="[w.tone.header, narrow ? '-translate-x-1/2' : '']"
         :style="pos(w.header)"
       >{{ t(w.title) }}</h3>
+      <button
+        v-if="skipWorld1 && w.nodes[0]?.p.id === worlds[0]!.projects[0]!.id"
+        type="button"
+        data-action="back-to-world-1"
+        class="absolute flex min-h-12 items-center whitespace-nowrap rounded-full px-3 text-base font-bold text-cyan underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+        :class="narrow ? 'translate-y-4' : '-translate-y-1/2 ml-60'"
+        :style="pos(w.header)"
+        @click="emit('back')"
+      >{{ t('map.skip.back') }}</button>
       <NuxtLink
         v-for="{ p, at } in w.nodes"
         :key="p.id"

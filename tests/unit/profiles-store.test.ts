@@ -305,6 +305,39 @@ describe('profiles store', () => {
       expect(s.world1Choice).toBe('skip')
     })
 
+    it('does not offer while the profile is selected but its progress is still loading', async () => {
+      const s = await freshStore()
+      await s.create('A', 12, 'chispa')
+      expect(s.offerSkip).toBe(true)
+      s.progress = null
+      expect(s.offerSkip).toBe(false)
+    })
+
+    it('two choices in a row without awaiting: the last one wins, also after a reload', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 12, 'chispa')
+      await Promise.all([s.chooseWorld1('skip'), s.chooseWorld1('start')])
+      expect(s.world1Choice).toBe('start')
+      await s.reload()
+      await s.select(a!.id)
+      expect(s.world1Choice).toBe('start')
+    })
+
+    it('a profile switch during an un-awaited choice keeps it on the profile active at the call', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 12, 'chispa')
+      const b = await s.create('B', 12, 'lumi')
+      await s.select(a!.id)
+      const pending = s.chooseWorld1('skip')
+      await s.select(b!.id)
+      await pending
+      expect(s.world1Choice).toBeUndefined()
+      await s.reload()
+      expect(s.world1Choice).toBeUndefined()
+      await s.select(a!.id)
+      expect(s.world1Choice).toBe('skip')
+    })
+
     it('a failing write keeps the choice in memory and flags storageOk', async () => {
       const s = await freshStore(true)
       await s.create('A', 12, 'chispa')

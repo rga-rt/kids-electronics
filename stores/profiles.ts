@@ -47,8 +47,9 @@ export const useProfilesStore = defineStore('profiles', {
     world1Choice: (s): 'skip' | 'start' | undefined => s.progress?.world1Choice,
     /** From 11 on, a kid who has not answered and has not touched World 1 is asked whether to skip it. */
     offerSkip(): boolean {
-      if ((this.active?.age ?? 0) < 11 || this.world1Choice) return false
-      const done = this.progress?.projects ?? {}
+      // While the profile's progress is still loading there is nothing to judge yet.
+      if (!this.progress || (this.active?.age ?? 0) < 11 || this.world1Choice) return false
+      const done = this.progress.projects
       return !WORLDS[0]!.projects.some((p) => (done[p.id]?.stars ?? 0) > 0)
     },
   },
