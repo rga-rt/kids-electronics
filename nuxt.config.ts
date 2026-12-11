@@ -53,7 +53,7 @@ export default defineNuxtConfig({
     // Always the plain static preset, also on Netlify: the netlify-static preset writes to dist/ and the PWA module then
     // misses the crawled HTML (/, /bienvenida, /mapa) in the precache, which crashes the service worker on install.
     preset: 'static',
-    prerender: { routes: ['/taller', ...ALL_PROJECTS.map(p => `/proyecto/${p.id}`)] },
+    prerender: { routes: ['/taller', '/descubrimientos', ...ALL_PROJECTS.map(p => `/proyecto/${p.id}`)] },
     ...(process.env.CHISPA_OUT_DIR ? { output: { dir: process.env.CHISPA_OUT_DIR } } : {}),
   },
   css: [

@@ -156,6 +156,15 @@
     "green": "green",
     "blue": "blue"
   },
+  "album": {
+    "title": "My discoveries",
+    "button": "My discoveries: {n} of {total}",
+    "count": "{n} / {total}",
+    "found": "Found",
+    "missing": "Not found yet",
+    "list": "List of discoveries",
+    "hint": "Try things in the Free workshop to find them all."
+  },
   "discover": {
     "cheer": "You found something new, {name}!"
   },

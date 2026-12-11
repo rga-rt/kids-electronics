@@ -6,6 +6,8 @@ import { NuxtLink } from '#components'
 import TopBar from '~/components/TopBar.vue'
 import WorldMap from '~/components/map/WorldMap.vue'
 import WrenchIcon from '~/components/icons/WrenchIcon.vue'
+import AlbumIcon from '~/components/icons/AlbumIcon.vue'
+import { DISCOVERY_IDS } from '~/content/discoveries'
 import { WORLDS } from '~/content/worlds'
 import { takeLeaving, zoomOut } from '~/lib/flight'
 import { useProfilesStore } from '~/stores/profiles'
@@ -35,6 +37,8 @@ onMounted(async () => {
   if (leaving) zoomOut(map, node?.querySelector('[data-disc]')?.getBoundingClientRect() ?? null)
 })
 
+const action = 'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-lg font-extrabold text-night shadow-[0_4px_0_var(--edge)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white'
+
 /** Scrolls only `box` (never the window) so that `el` sits in its middle. */
 function centre(box: HTMLElement, el: Element) {
   const b = box.getBoundingClientRect(), r = el.getBoundingClientRect()
@@ -44,18 +48,29 @@ function centre(box: HTMLElement, el: Element) {
 
 <template>
   <div v-if="profiles.active" class="flex h-dvh flex-col overflow-hidden">
-    <!-- Only the map below scrolls, so the Taller libre button is always on screen. Phones: it takes its own row. -->
+    <!-- Only the map below scrolls, so the two buttons are always on screen. Phones: they share their own row. -->
     <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name" class="flex-wrap">
       <h2 class="truncate text-2xl font-extrabold text-lime">{{ t('map.hello', { name: profiles.active.name }) }}</h2>
       <template #actions>
-        <NuxtLink
-          to="/taller"
-          data-action="sandbox"
-          class="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-cyan px-4 text-lg font-extrabold text-night shadow-[0_4px_0_var(--edge)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white max-[599px]:order-last max-[599px]:mb-1 max-[599px]:basis-full"
-        >
-          <WrenchIcon class="size-6" />
-          {{ t('map.sandbox') }}
-        </NuxtLink>
+        <div class="flex shrink-0 gap-2 max-[599px]:order-last max-[599px]:mb-1 max-[599px]:basis-full">
+          <NuxtLink
+            to="/taller"
+            data-action="sandbox"
+            :class="[action, 'bg-cyan']"
+          >
+            <WrenchIcon class="size-6" />
+            {{ t('map.sandbox') }}
+          </NuxtLink>
+          <NuxtLink
+            to="/descubrimientos"
+            data-action="discoveries"
+            :aria-label="t('album.button', { n: profiles.found.size, total: DISCOVERY_IDS.length })"
+            :class="[action, 'bg-yellow']"
+          >
+            <AlbumIcon class="size-6" />
+            {{ t('album.count', { n: profiles.found.size, total: DISCOVERY_IDS.length }) }}
+          </NuxtLink>
+        </div>
       </template>
     </TopBar>
     <main ref="root" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2">

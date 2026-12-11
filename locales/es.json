@@ -156,6 +156,15 @@
     "green": "verde",
     "blue": "azul"
   },
+  "album": {
+    "title": "Mis descubrimientos",
+    "button": "Mis descubrimientos: {n} de {total}",
+    "count": "{n} / {total}",
+    "found": "Encontrado",
+    "missing": "Sin encontrar",
+    "list": "Lista de descubrimientos",
+    "hint": "Prueba cosas en el Taller libre para encontrarlos todos."
+  },
   "discover": {
     "cheer": "¡Descubriste algo nuevo, {name}!"
   },
