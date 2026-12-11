@@ -159,6 +159,8 @@ for (const [width, height] of [[1024, 600], [390, 844]] as const) {
     expect(await toasts(), 'every toast seen in the whole run').toEqual(['pop'])
 
     await page.goto('/descubrimientos')
+    // The album shows once the profile has loaded: wait for the find, then read every found card.
+    await expect(page.locator('[data-discovery="pop"]')).toHaveAttribute('data-found', 'true')
     expect(await foundIds(page)).toEqual(['pop'])
   })
 }
