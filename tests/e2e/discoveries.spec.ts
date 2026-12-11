@@ -73,6 +73,20 @@ for (const [width, height] of [[1024, 600], [390, 844]] as const) {
     await page.setViewportSize({ width, height })
     const cdp = await page.context().newCDPSession(page)
     const at = W1[width]!
+    // Every toast node that ever shows up, whatever its life: the 4 s a toast stays must not hide a wrong award.
+    await page.addInitScript(() => {
+      const seen: string[] = []
+      ;(window as unknown as { __toasts: string[] }).__toasts = seen
+      const note = (n: Node) => {
+        if (!(n instanceof Element)) return
+        for (const e of [n, ...n.querySelectorAll('[data-discovery-toast]')]) {
+          const id = e.getAttribute('data-discovery-toast')
+          if (id) seen.push(id)
+        }
+      }
+      new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach(note))).observe(document, { childList: true, subtree: true })
+    })
+    const toasts = () => page.evaluate(() => (window as unknown as { __toasts: string[] }).__toasts)
     await onboard(page)
     await page.locator('[data-node="w1-p1"]').tap()
     await expect(page).toHaveURL(/\/proyecto\/w1-p1$/)
@@ -98,9 +112,9 @@ for (const [width, height] of [[1024, 600], [390, 844]] as const) {
     await expect(player).toHaveAttribute('data-phase', 'done')
     await expect(page.locator('[data-done]')).toBeVisible()
 
-    // Nothing the finished circuit already holds is awarded: the toast has its whole 4 s (and more) to show up.
-    await page.waitForTimeout(5000)
-    await expect(page.locator('[data-discovery-toast]')).toHaveCount(0)
+    // Nothing the finished circuit already holds is awarded: no toast node was ever added, from the first step to a settled bench.
+    await page.waitForTimeout(1500)
+    expect(await toasts(), 'toasts seen before the kid experiments').toEqual([])
 
     // A first experiment of the kid's own: an LED straight on the battery pops.
     await dropFromTray(page, cdp, 'led', ...at.led)
@@ -110,7 +124,9 @@ for (const [width, height] of [[1024, 600], [390, 844]] as const) {
     const toast = page.locator('[data-discovery-toast="pop"]')
     await expect(toast).toBeVisible({ timeout: 4000 })
     await expect(page.locator('[data-peek="oops"]')).toBeVisible()
-    await page.waitForTimeout(600) // the toast has landed
+    // The toast has landed: its box stops moving.
+    let last = ''
+    await expect.poll(async () => { const b = JSON.stringify(await toast.boundingBox()); const still = b === last; last = b; return still }).toBe(true)
 
     const boxes = await page.evaluate(() => {
       const r = (sel: string) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height } }
@@ -123,16 +139,26 @@ for (const [width, height] of [[1024, 600], [390, 844]] as const) {
     for (const name of ['banner', 'tray', 'meter'] as const) {
       if (boxes[name]) expect(overlap(boxes.toast!, boxes[name]!), `the toast overlaps the ${name}`).toBe(false)
     }
-    // Chispa's "¡Uy!" bubble comes with every pop and sits on the right, 11 rem above the tray. On the phone it is below the toast;
-    // at 1024x600 it covers most of the toast (a known overlap, reported in the task 6 review: not asserted away here).
-    const clash = overlap(boxes.toast!, boxes.peek!)
-    if (width === 390) expect(clash, 'the toast overlaps the peek').toBe(false)
-    else test.info().annotations.push({ type: 'known', description: `toast overlaps the peek bubble at ${width}x${height}: ${clash}` })
+    // Chispa's "¡Uy!" bubble comes with every pop. The toast is in front of it: with the bubble made hit-testable, the toast
+    // answers at its centre and near its corners (the bubble does not take taps in the app: this reads the paint order).
+    const bubbleOver = boxes.peek ? overlap(boxes.toast!, boxes.peek) : false
+    const topmost = await page.evaluate(() => {
+      const style = document.createElement('style')
+      style.textContent = '[data-peek], [data-peek] * { pointer-events: auto !important }'
+      document.head.append(style)
+      const t = document.querySelector('[data-discovery-toast]')!.getBoundingClientRect()
+      const pts = [[0.5, 0.5], [0.1, 0.2], [0.9, 0.2], [0.1, 0.8], [0.9, 0.8]]
+      const hits = pts.map(([fx, fy]) => document.elementFromPoint(t.x + t.width * fx!, t.y + t.height * fy!)?.closest('[data-discovery-toast]') !== null)
+      style.remove()
+      return hits
+    })
+    console.log(`TOPMOST ${width}`, JSON.stringify({ bubbleOver, topmost }))
+    expect(topmost.every(Boolean), `the toast is under the peek (bubble overlap ${bubbleOver})`).toBe(true)
     // Only a toast of this find, and series (held all along) never comes.
     await expect(page.locator('[data-discovery-toast]')).toHaveCount(1)
     await expect(toast).toHaveCount(0, { timeout: 6000 })
     await page.waitForTimeout(1000)
-    await expect(page.locator('[data-discovery-toast]')).toHaveCount(0)
+    expect(await toasts(), 'every toast seen in the whole run').toEqual(['pop'])
 
     await page.goto('/descubrimientos')
     expect(await foundIds(page)).toEqual(['pop'])
