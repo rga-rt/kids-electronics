@@ -8,7 +8,7 @@
     "led": "LED",
     "resistor": "Resistencia",
     "switch": "Interruptor",
-    "button": "Mis descubrimientos {n} / {total}",
+    "button": "Botón",
     "knob": "Perilla",
     "buzzer": "Zumbador",
     "motor": "Motor",
@@ -45,7 +45,7 @@
     "deleteWire": "Borrar cable"
   },
   "meter": {
-    "button": "Mis descubrimientos {n} / {total}",
+    "button": "Multímetro",
     "panel": "Lectura del multímetro",
     "reading": "Lectura",
     "help": "Cómo se usa",

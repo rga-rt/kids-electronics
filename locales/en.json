@@ -8,7 +8,7 @@
     "led": "LED",
     "resistor": "Resistor",
     "switch": "Switch",
-    "button": "My discoveries {n} / {total}",
+    "button": "Button",
     "knob": "Dimmer knob",
     "buzzer": "Buzzer",
     "motor": "Motor",
@@ -45,7 +45,7 @@
     "deleteWire": "Delete wire"
   },
   "meter": {
-    "button": "My discoveries {n} / {total}",
+    "button": "Multimeter",
     "panel": "Multimeter reading",
     "reading": "Reading",
     "help": "How to use it",

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { useRouter, useNuxtApp } from '#imports'
 import { setActivePinia } from 'pinia'
+import { readFileSync } from 'node:fs'
 import App from '~/app.vue'
 import { DISCOVERIES, DISCOVERY_IDS } from '~/content/discoveries'
 import { useProfilesStore } from '~/stores/profiles'
@@ -10,6 +11,18 @@ import { until } from './fixtures/until'
 vi.mock('~/composables/useSimulation', async () => {
   const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
   return { useSimulation: () => createSimulation(() => {}) }
+})
+
+// Read as plain JSON: importing it would hand back the i18n plugin's compiled messages.
+const load = (l: string) => JSON.parse(readFileSync(`locales/${l}.json`, 'utf8'))
+const es = load('es'), en = load('en')
+
+describe('locale strings', () => {
+  it.each([[es, 'Botón', 'Multímetro', 'Mis descubrimientos {n} / {total}'], [en, 'Button', 'Multimeter', 'My discoveries {n} / {total}']] as const)('parts.button, meter.button and album.button', (m, parts, meter, album) => {
+    expect(m.parts.button).toBe(parts)
+    expect(m.meter.button).toBe(meter)
+    expect(m.album.button).toBe(album)
+  })
 })
 
 describe('the discovery album', () => {
@@ -44,7 +57,7 @@ describe('the discovery album', () => {
     await useProfilesStore().create('Sofi', 10, 'lumi')
     await useProfilesStore().discover('reversed')
     const w = await open()
-    expect(w.find('h2').text()).toBe('Mis descubrimientos')
+    expect(w.find('main h2').text()).toBe('Mis descubrimientos')
     expect(w.findAll('[data-discovery]').map((c) => c.attributes('data-discovery'))).toEqual(DISCOVERY_IDS)
     expect(w.find('ul').element.tagName).toBe('UL')
     const found = w.find('[data-discovery="reversed"]')
@@ -72,7 +85,7 @@ describe('the discovery album', () => {
     await useProfilesStore().create('Sofi', 10, 'lumi')
     const w = await open()
     ;(useNuxtApp().$i18n as unknown as { locale: { value: string } }).locale.value = 'en'
-    await until(() => w.find('h2').text() === 'My discoveries')
+    await until(() => w.find('main h2').text() === 'My discoveries')
     for (const d of DISCOVERIES) {
       const html = w.find(`[data-discovery="${d.id}"]`).html()
       expect(html).toContain(d.riddle.en)
