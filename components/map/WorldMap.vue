@@ -125,7 +125,7 @@ function remember(e: MouseEvent) {
         v-if="skipWorld1 && w.nodes[0]?.p.id === worlds[0]!.projects[0]!.id"
         type="button"
         data-action="back-to-world-1"
-        class="absolute flex min-h-12 items-center whitespace-nowrap rounded-full px-3 text-base font-bold text-cyan underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+        class="absolute flex min-h-11 items-center whitespace-nowrap rounded-full px-3 text-base font-bold text-cyan underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
         :class="narrow ? '-translate-x-1/2 translate-y-4' : '-translate-y-1/2 ml-60'"
         :style="pos(w.header)"
         @click="emit('back')"
