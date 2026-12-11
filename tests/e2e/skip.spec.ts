@@ -11,6 +11,8 @@ const box = async (page: Page, sel: string) => {
   return b as Box
 }
 const noSideScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('main')].every((m) => m.scrollWidth <= m.clientWidth))
+// The map renders before the profile has loaded: only once the greeting names the kid are the offer and the choice settled.
+const loaded = (page: Page, name: string) => expect(page.locator('header h2')).toContainText(name)
 const recommended = (page: Page) => page.locator('[data-recommended="true"]')
 
 /** From the welcome form (on screen after `page.goto('/')` or "new player") to the map, as a kid of `age`. */
@@ -40,9 +42,10 @@ test('an 11-year-old is offered the skip: yes moves the recommended node to Worl
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-node'))).toBe('w2-p1')
 
   await page.reload()
-  await expect(page.locator('[data-node="w1-p1"]')).toBeVisible()
+  await loaded(page, 'Mar')
   await expect(offer).toHaveCount(0)
   await expect(recommended(page)).toHaveAttribute('data-node', 'w2-p1')
+  await expect(page.locator('[data-action="back-to-world-1"]')).toBeVisible()
 
   await page.locator('[data-action="back-to-world-1"]').tap()
   await expect(recommended(page)).toHaveAttribute('data-node', 'w1-p1')
@@ -50,8 +53,9 @@ test('an 11-year-old is offered the skip: yes moves the recommended node to Worl
   await expect(offer).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-node'))).toBe('w1-p1')
 
+  // Loaded, an 11-year-old with no saved choice would be offered the skip again: its absence proves "start" was saved.
   await page.reload()
-  await expect(page.locator('[data-node="w1-p1"]')).toBeVisible()
+  await loaded(page, 'Mar')
   await expect(offer).toHaveCount(0)
   await expect(recommended(page)).toHaveAttribute('data-node', 'w1-p1')
   await expect(page.locator('[data-action="back-to-world-1"]')).toHaveCount(0)
@@ -67,19 +71,19 @@ test('"no" keeps the start in World 1 and the offer does not come back; a 9-year
   await expect(recommended(page)).toHaveAttribute('data-node', 'w1-p1')
   await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-node'))).toBe('w1-p1')
   await page.reload()
-  await expect(page.locator('[data-node="w1-p1"]')).toBeVisible()
+  await loaded(page, 'Mar')
   await expect(page.locator('[data-skip-offer]')).toHaveCount(0)
 
   await page.goto('/')
   await page.getByTestId('new-player').tap()
   await createProfile(page, 'Leo', 9)
-  await expect(page.locator('[data-node="w1-p1"]')).toBeVisible()
+  await loaded(page, 'Leo')
   await expect(page.locator('[data-skip-offer]')).toHaveCount(0)
   await expect(page.locator('[data-action="back-to-world-1"]')).toHaveCount(0)
   await expect(recommended(page)).toHaveAttribute('data-node', 'w1-p1')
 })
 
-for (const [width, height] of [[390, 844], [1024, 600], [900, 700]] as const) {
+for (const [width, height] of [[360, 740], [390, 844], [768, 1024], [900, 700], [1024, 600]] as const) {
   test(`${width}x${height}: the offer is whole, big enough and clear of the top bar; the back link clears World 1's header (Spanish and English)`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.goto('/')
@@ -87,8 +91,7 @@ for (const [width, height] of [[390, 844], [1024, 600], [900, 700]] as const) {
     await expect(page.locator('[data-skip-offer]')).toBeVisible()
 
     const main = await box(page, 'main')
-    const bar = await page.locator('header button, header a').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height } }))
-    expect(bar.length).toBeGreaterThanOrEqual(3)
+    const measureBar = () => page.locator('header button, header a').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height } }))
 
     for (const lang of ['es', 'en'] as const) {
       if (lang === 'en') {
@@ -105,6 +108,9 @@ for (const [width, height] of [[390, 844], [1024, 600], [900, 700]] as const) {
       }
       for (const sel of ['[data-skip="yes"]', '[data-skip="no"]']) expect((await box(page, sel)).height).toBeGreaterThanOrEqual(44)
       const offer = await box(page, '[data-skip-offer]')
+      const bar = await measureBar() // measured again: the language changes the top bar's labels
+      expect(bar.length).toBeGreaterThanOrEqual(3)
+      test.info().annotations.push({ type: `offer ${lang}`, description: JSON.stringify({ offer, yes: await box(page, '[data-skip="yes"]'), no: await box(page, '[data-skip="no"]'), bar }) })
       const first = await box(page, '[data-node="w1-p1"]')
       expect(overlap(offer, first), `${lang} offer ${JSON.stringify(offer)} vs first node ${JSON.stringify(first)}`).toBe(false)
       for (const b of bar) expect(overlap(offer, b), `${lang} offer ${JSON.stringify(offer)} vs top bar ${JSON.stringify(b)}`).toBe(false)
@@ -127,8 +133,10 @@ for (const [width, height] of [[390, 844], [1024, 600], [900, 700]] as const) {
       expect(overlap(back, header), `${lang} back ${JSON.stringify(back)} vs header ${JSON.stringify(header)}`).toBe(false)
       expect(overlap(back, node), `${lang} back ${JSON.stringify(back)} vs first node ${JSON.stringify(node)}`).toBe(false)
       expect(inside(back, m), `${lang} back ${JSON.stringify(back)} on screen in main ${JSON.stringify(m)}`).toBe(true)
+      test.info().annotations.push({ type: `back ${lang}`, description: JSON.stringify({ back, header, node }) })
+      if (back.y + back.height <= node.y + 0.5) expect(node.y - (back.y + back.height), `${lang} gap between the back link and the first node`).toBeGreaterThanOrEqual(8) // stacked: clear of the node, not just touching
       expect(back.x + back.width).toBeLessThanOrEqual(width)
-      expect(back.height).toBeGreaterThanOrEqual(44)
+      expect(back.height).toBeGreaterThanOrEqual(48)
       expect(await noSideScroll(page)).toBe(true)
     }
   })
