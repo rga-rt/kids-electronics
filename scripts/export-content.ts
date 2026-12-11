@@ -1,4 +1,5 @@
-// Writes the Spanish text of each world to docs/content-review/world-<n>-es.md for review.
+// Writes the Spanish text of each world to docs/content-review/world-<n>-es.md, and the discovery badges to
+// docs/content-review/discoveries-es.md (Spanish and English side by side), for review.
 // Run with: npx tsx scripts/export-content.ts
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -7,6 +8,7 @@ import { WORLD_1 } from '../content/world-1'
 import { WORLD_2 } from '../content/world-2'
 import { WORLD_3 } from '../content/world-3'
 import type { Project } from '../content/schema'
+import { DISCOVERIES } from '../content/discoveries'
 import { COMPONENT_CARDS } from '../content/components'
 import type { TrayItem } from '../lib/circuit/doc'
 import { valueLabel } from '../lib/circuit/values'
@@ -76,3 +78,33 @@ function exportWorld(n: number, title: string, projects: Project[]) {
 exportWorld(1, 'El circuito', WORLD_1)
 exportWorld(2, 'Control', WORLD_2)
 exportWorld(3, 'Sensores', WORLD_3)
+
+// The discovery badges: what Gino reads to check the Spanish (the English is there to compare the meaning).
+function exportDiscoveries() {
+  const out = resolve(root, 'docs/content-review/discoveries-es.md')
+  const lines: string[] = [
+    '# Descubrimientos (texto para revisión)',
+    '',
+    'Cada descubrimiento se gana probando cosas en el Taller libre. **Nombre**: el título de la tarjeta. **Al encontrarlo**: lo que pasó, se muestra una vez ganado. **Acertijo**: se muestra mientras no se encuentra, sin dar pasos. Cada texto tiene como máximo 25 palabras.',
+    '',
+  ]
+  DISCOVERIES.forEach((d, i) => {
+    lines.push(
+      `## ${i + 1}. ${d.name.es} (\`${d.id}\`)`,
+      '',
+      `- **Nombre:** ${d.name.es}`,
+      `- **Al encontrarlo:** ${d.found.es}`,
+      `- **Acertijo:** ${d.riddle.es}`,
+      '',
+      `- Name: ${d.name.en}`,
+      `- Found: ${d.found.en}`,
+      `- Riddle: ${d.riddle.en}`,
+      '',
+    )
+  })
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, lines.join('\n'))
+  console.log(`Wrote ${out}`)
+}
+
+exportDiscoveries()
