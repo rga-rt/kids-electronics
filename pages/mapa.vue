@@ -9,10 +9,13 @@ import WorldMap from '~/components/map/WorldMap.vue'
 import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import AlbumIcon from '~/components/icons/AlbumIcon.vue'
 import { DISCOVERY_COUNT } from '~/content/discoveries'
-import { WORLDS } from '~/content/worlds'
+import { WORLDS, WORLD_1_IDS } from '~/content/worlds'
+import type { World1Choice } from '~/lib/storage'
 import { takeLeaving, zoomOut } from '~/lib/flight'
 import { useProfilesStore } from '~/stores/profiles'
 
+/** The node the map points at. */
+const RECOMMENDED = '[data-recommended="true"]'
 const { t } = useI18n()
 const router = useRouter()
 const profiles = useProfilesStore()
@@ -31,7 +34,7 @@ onMounted(async () => {
   await nextTick()
   const map = root.value
   if (!map) return
-  const node = map.querySelector(leaving ? `[data-node="${leaving.projectId}"]` : '[data-recommended="true"]')
+  const node = map.querySelector(leaving ? `[data-node="${leaving.projectId}"]` : RECOMMENDED)
   // A tall map scrolls: start at the project the kid just left (where the pulse starts), or the recommended one.
   // While the skip offer is showing, stay at the top so the whole banner is on screen; answering re-centres.
   if (node && (leaving || !profiles.offerSkip)) centre(map, node)
@@ -42,7 +45,7 @@ onMounted(async () => {
 const action = 'flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-2xl px-4 text-lg font-extrabold text-night shadow-[0_4px_0_var(--edge)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white'
 
 /** Saves the answer, then brings the node `selector` picks into view and moves focus to it: the control that was pressed is gone. */
-async function answer(choice: 'skip' | 'start', selector: string) {
+async function answer(choice: World1Choice, selector: string) {
   await profiles.chooseWorld1(choice)
   await nextTick()
   const map = root.value
@@ -51,8 +54,7 @@ async function answer(choice: 'skip' | 'start', selector: string) {
   centre(map, node)
   node.focus({ preventScroll: true })
 }
-const recommendedNode = '[data-recommended="true"]'
-const firstNode = `[data-node="${WORLDS[0]!.projects[0]!.id}"]`
+const firstNode = `[data-node="${[...WORLD_1_IDS][0]}"]`
 
 /** Scrolls only `box` (never the window) so that `el` sits in its middle. */
 function centre(box: HTMLElement, el: Element) {
@@ -89,7 +91,7 @@ function centre(box: HTMLElement, el: Element) {
       </template>
     </TopBar>
     <main ref="root" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2">
-      <SkipOffer v-if="profiles.loaded && profiles.offerSkip" @yes="answer('skip', recommendedNode)" @no="answer('start', recommendedNode)" />
+      <SkipOffer v-if="profiles.loaded && profiles.offerSkip" @yes="answer('skip', RECOMMENDED)" @no="answer('start', RECOMMENDED)" />
       <WorldMap
         :worlds="WORLDS"
         :progress="profiles.progress?.projects ?? {}"

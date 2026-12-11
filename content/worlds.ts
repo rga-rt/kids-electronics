@@ -35,8 +35,10 @@ export function nextProject(id: string): Project | undefined {
   return i < 0 ? undefined : ALL_PROJECTS[i + 1]
 }
 
+/** The ids of World 1's projects. */
+export const WORLD_1_IDS: ReadonlySet<string> = new Set(WORLDS[0]!.projects.map((p) => p.id))
+
 /** The project the map points at: the first in path order under 2 stars; World 1 does not count when the kid skipped it. `null` when none is left. */
 export function recommendedProject(progress: Record<string, ProjectProgress>, skipWorld1: boolean): string | null {
-  const skipped = skipWorld1 ? new Set(WORLDS[0]!.projects.map((p) => p.id)) : null
-  return ALL_PROJECTS.find((p) => !skipped?.has(p.id) && (progress[p.id]?.stars ?? 0) < 2)?.id ?? null
+  return ALL_PROJECTS.find((p) => !(skipWorld1 && WORLD_1_IDS.has(p.id)) && (progress[p.id]?.stars ?? 0) < 2)?.id ?? null
 }

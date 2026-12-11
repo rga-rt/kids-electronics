@@ -113,7 +113,7 @@ function remember(e: MouseEvent) {
     </svg>
 
     <!-- Header, then that world's nodes: the reading order a screen reader follows. -->
-    <template v-for="w in worldBlocks" :key="w.title">
+    <template v-for="(w, wi) in worldBlocks" :key="w.title">
       <h3
         data-world-header
         class="absolute -translate-y-1/2 whitespace-nowrap rounded-full border-2 bg-night px-4 text-base font-extrabold leading-7 tracking-wide"
@@ -122,7 +122,7 @@ function remember(e: MouseEvent) {
       >{{ t(w.title) }}</h3>
       <!-- Wide: the header's left end is the anchor and its width is its text, so `ml-60` (15rem) clears the longest, "World 1: The circuit". Narrow: centred just below it. -->
       <button
-        v-if="skipWorld1 && w.nodes[0]?.p.id === worlds[0]!.projects[0]!.id"
+        v-if="skipWorld1 && wi === 0"
         type="button"
         data-action="back-to-world-1"
         class="absolute flex min-h-12 items-center whitespace-nowrap rounded-full px-3 text-base font-bold text-cyan underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
