@@ -18,11 +18,11 @@ export interface Observation {
 
 type Solved = Extract<SolveResult, { ok: true }>
 
-/** The "true right now" discoveries: pop, reversed, liftoff, series, parallel, stacked, band. Ids in `skip` are not evaluated. */
-export function holding(o: Observation, skip: ReadonlySet<DiscoveryId>, memo?: PairMemo): Set<DiscoveryId> {
+/** The "true right now" discoveries: pop, reversed, liftoff, series, parallel, stacked, band. Ids `skip` accepts are not evaluated. */
+export function holding(o: Observation, skip: (id: DiscoveryId) => boolean, memo?: PairMemo): Set<DiscoveryId> {
   const found = new Set<DiscoveryId>()
   const check = (id: DiscoveryId, holds: () => boolean) => {
-    if (!skip.has(id) && holds()) found.add(id)
+    if (!skip(id) && holds()) found.add(id)
   }
   check('pop', () => Object.values(o.health).some((h) => h.popped))
 
@@ -36,7 +36,7 @@ export function holding(o: Observation, skip: ReadonlySet<DiscoveryId>, memo?: P
   check('stacked', () => stacked(net, result, active()))
   check('band', () => active().some((p) => isLightKind(p.kind)) && ['buzzer', 'motor'].every((k) => active().some((p) => p.kind === k)))
 
-  const wanted = (['series', 'parallel'] as const).filter((id) => !skip.has(id))
+  const wanted = (['series', 'parallel'] as const).filter((id) => !skip(id))
   const lamps = wanted.length ? active().filter((p) => p.kind === 'lamp') : []
   if (lamps.length >= 2) for (const id of memoPairs(net, lamps, wanted, memo)) found.add(id)
   return found
@@ -121,12 +121,13 @@ export function rewireKey(doc: CircuitDoc): string {
 
 const INSTANT: readonly DiscoveryId[] = ['pop', 'reversed', 'liftoff', 'series', 'parallel', 'stacked', 'band']
 
-type Params = Record<string, unknown>
+/** A part's param that differs between two netlists; `closedIn` says which one has it `true`. */
+interface ParamChange { kind: string; key: string; closedIn: 'a' | 'b' | null }
 
 /** The one param of one part that differs between two netlists, or null when they differ in anything else (or not at all). */
-function onlyParamChange(a: Netlist, b: Netlist): { kind: string; key: string; closedIn: 'a' | 'b' | null } | null {
+function onlyParamChange(a: Netlist, b: Netlist): ParamChange | null {
   if (a === b || a.parts.length !== b.parts.length) return null
-  let change: { kind: string; key: string; closedIn: 'a' | 'b' | null } | null = null
+  let change: ParamChange | null = null
   for (let i = 0; i < a.parts.length; i++) {
     const p = a.parts[i]!, q = b.parts[i]!
     if (p === q) continue
@@ -135,7 +136,7 @@ function onlyParamChange(a: Netlist, b: Netlist): { kind: string; key: string; c
     if (pn.length !== Object.keys(q.nodes).length || pn.some(([pin, node]) => q.nodes[pin] !== node)) return null
     const keys = new Set([...Object.keys(p.params), ...Object.keys(q.params)])
     for (const key of keys) {
-      const x = (p.params as Params)[key], y = (q.params as Params)[key]
+      const x: unknown = (p.params as Record<string, unknown>)[key], y: unknown = (q.params as Record<string, unknown>)[key]
       if (x === y) continue
       if (change) return null
       change = { kind: p.kind, key, closedIn: x === true ? 'a' : y === true ? 'b' : null }
@@ -181,8 +182,8 @@ export function createDiscoveryTracker() {
       const before = prev
       prev = o
 
-      const skip = { has: (id: DiscoveryId) => found.has(id) || earned.has(id) } as ReadonlySet<DiscoveryId>
-      const now = INSTANT.every(skip.has) ? new Set<DiscoveryId>() : holding(o, skip, memo)
+      const skip = (id: DiscoveryId) => found.has(id) || earned.has(id)
+      const now = INSTANT.every(skip) ? new Set<DiscoveryId>() : holding(o, skip, memo)
       if (!baselined) {
         baselined = true
         startKey ??= rewireKey(o.doc)
@@ -202,6 +203,7 @@ export function createDiscoveryTracker() {
       }
       if (wanted('backwards') && o.result?.ok) {
         for (const p of o.net.parts) {
+          if (spins.get(p.id)?.size === 2) continue
           const r = p.kind === 'motor' ? o.result.parts[p.id] : undefined
           if (r) { const spin = derive(p, r).spin; if (spin) { const seen = spins.get(p.id) ?? new Set<number>(); spins.set(p.id, seen.add(spin)) } }
         }

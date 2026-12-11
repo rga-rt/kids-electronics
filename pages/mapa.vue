@@ -7,7 +7,7 @@ import TopBar from '~/components/TopBar.vue'
 import WorldMap from '~/components/map/WorldMap.vue'
 import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import AlbumIcon from '~/components/icons/AlbumIcon.vue'
-import { DISCOVERY_IDS } from '~/content/discoveries'
+import { DISCOVERY_COUNT } from '~/content/discoveries'
 import { WORLDS } from '~/content/worlds'
 import { takeLeaving, zoomOut } from '~/lib/flight'
 import { useProfilesStore } from '~/stores/profiles'
@@ -64,11 +64,11 @@ function centre(box: HTMLElement, el: Element) {
           <NuxtLink
             to="/descubrimientos"
             data-action="discoveries"
-            :aria-label="t('album.button', { n: profiles.found.size, total: DISCOVERY_IDS.length })"
+            :aria-label="t('album.button', { n: profiles.found.size, total: DISCOVERY_COUNT })"
             :class="[action, 'bg-yellow']"
           >
             <AlbumIcon class="size-6" />
-            {{ t('album.count', { n: profiles.found.size, total: DISCOVERY_IDS.length }) }}
+            {{ t('album.count', { n: profiles.found.size, total: DISCOVERY_COUNT }) }}
           </NuxtLink>
         </div>
       </template>

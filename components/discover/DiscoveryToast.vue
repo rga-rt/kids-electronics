@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import DiscoveryIcon from './DiscoveryIcon.vue'
-import { DISCOVERIES } from '~/content/discoveries'
+import { findDiscovery } from '~/content/discoveries'
 import type { DiscoveryId } from '~/content/discoveries'
 import { localized } from '~/lib/locale'
 import { playSound } from '~/lib/sound'
@@ -24,7 +24,7 @@ const { later, cancel } = useTimers()
 const SHOW_MS = 4000
 
 const title = computed(() => {
-  const d = DISCOVERIES.find((x) => x.id === props.id)
+  const d = findDiscovery(props.id)
   return d ? localized(d.name, locale.value) : ''
 })
 let timer: ReturnType<typeof setTimeout> | null = null

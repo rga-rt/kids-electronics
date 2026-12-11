@@ -21,7 +21,7 @@ function observe(doc: CircuitDoc, health: Record<string, PartHealth> = healthy, 
 }
 
 const found = (doc: CircuitDoc, health?: Record<string, PartHealth>, launched?: boolean) =>
-  holding(observe(doc, health, launched), new Set())
+  holding(observe(doc, health, launched), () => false)
 
 const oneLamp = () => loop(bat(3), lamp('l1'))
 const seriesLamps = () => loop(bat(3), lamp('l1'), lamp('l2'))
@@ -216,35 +216,35 @@ describe('holding: unsolved and skipped', () => {
   it('returns only pop when there is no solved result', () => {
     const doc = parallel(bat(3), lamp('l1'), lamp('l2'), led())
     const o = observe(doc, poppedHealth('led'), true)
-    expect([...holding({ ...o, result: null }, new Set())]).toEqual(['pop'])
-    expect([...holding({ ...o, result: { ok: false, reason: 'no-converge' } }, new Set())]).toEqual(['pop'])
+    expect([...holding({ ...o, result: null }, () => false)]).toEqual(['pop'])
+    expect([...holding({ ...o, result: { ok: false, reason: 'no-converge' } }, () => false)]).toEqual(['pop'])
   })
 
   it('returns nothing and solves nothing when every id is skipped', () => {
     const o = observe(parallelLamps(), poppedHealth('none'), true)
     vi.mocked(solve).mockClear()
-    expect(holding(o, new Set<DiscoveryId>(DISCOVERY_IDS)).size).toBe(0)
+    expect(holding(o, () => true).size).toBe(0)
     expect(solve).not.toHaveBeenCalled()
   })
 
   it('runs no extra solve with one lit lamp', () => {
     const o = observe(oneLamp())
     vi.mocked(solve).mockClear()
-    holding(o, new Set())
+    holding(o, () => false)
     expect(solve).not.toHaveBeenCalled()
   })
 
   it('runs no extra solve once series and parallel are skipped', () => {
     const o = observe(parallelLamps())
     vi.mocked(solve).mockClear()
-    holding(o, new Set<DiscoveryId>(['series', 'parallel']))
+    holding(o, (id) => id === 'series' || id === 'parallel')
     expect(solve).not.toHaveBeenCalled()
   })
 })
 
 describe('holding: lamp pair memo', () => {
   const probe = (): CircuitDoc => ({ ...parallelLamps(), parts: [...parallelLamps().parts, part('s', 'ldr', { light: 0.5 }), part('k', 'knob', { ohms: 1000, position: 0.5 })] })
-  const none = new Set<DiscoveryId>()
+  const none = () => false
   const memoed = (doc: CircuitDoc, memo: PairMemo) => {
     const o = observe(doc)
     vi.mocked(solve).mockClear()

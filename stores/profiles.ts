@@ -39,8 +39,8 @@ export const useProfilesStore = defineStore('profiles', {
     },
     /** The discoveries the kid in play has made; saved ids this release does not know are ignored. */
     found(s): ReadonlySet<DiscoveryId> {
-      const saved = s.activeId ? s.progress?.badges : undefined
-      return new Set(DISCOVERY_IDS.filter((id) => saved !== undefined && id in saved))
+      const saved = s.progress?.badges ?? {}
+      return new Set(DISCOVERY_IDS.filter((id) => id in saved))
     },
   },
   actions: {
@@ -98,28 +98,33 @@ export const useProfilesStore = defineStore('profiles', {
         writeActive(null)
       }
     },
-    async recordProject(projectId: string, stars: 0 | 1 | 2 | 3, hintsUsed: number) {
-      if (!this.activeId) return
-      const st = await this.store()
-      const progress = this.progress ?? { profileId: this.activeId, projects: {} }
-      const old = progress.projects[projectId]
-      const better = !old || stars > old.stars || (stars === old.stars && hintsUsed < old.hintsUsed)
-      if (!better) return
-      progress.projects[projectId] = { stars, hintsUsed, completedAt: Date.now() }
-      this.progress = progress
-      await st.saveProgress(progress) // storage keeps its own copy
-      this.storageOk = st.persistent
+    /** The record in play, or an empty one for this profile. */
+    progressOf(profileId: string): Progress {
+      return this.progress ?? { profileId, projects: {} }
     },
-    /** True only the first time this kid makes the discovery. The record changes before the first await, so a second call in a row sees it. */
-    async discover(id: DiscoveryId): Promise<boolean> {
-      if (!this.activeId) return false
-      const progress = this.progress ?? { profileId: this.activeId, projects: {} }
-      if (progress.badges && id in progress.badges) return false
-      progress.badges = { ...progress.badges, [id]: Date.now() }
+    /** Makes `progress` the record in play (synchronously), then saves it; storage keeps its own copy. */
+    async persist(progress: Progress) {
       this.progress = progress
       const st = await this.store()
       await st.saveProgress(progress)
       this.storageOk = st.persistent
+    },
+    async recordProject(projectId: string, stars: 0 | 1 | 2 | 3, hintsUsed: number) {
+      if (!this.activeId) return
+      const progress = this.progressOf(this.activeId)
+      const old = progress.projects[projectId]
+      const better = !old || stars > old.stars || (stars === old.stars && hintsUsed < old.hintsUsed)
+      if (!better) return
+      progress.projects[projectId] = { stars, hintsUsed, completedAt: Date.now() }
+      await this.persist(progress)
+    },
+    /** True only the first time this kid makes the discovery. The record changes before the first await, so a second call in a row sees it. */
+    async discover(id: DiscoveryId): Promise<boolean> {
+      if (!this.activeId) return false
+      const progress = this.progressOf(this.activeId)
+      if (progress.badges && id in progress.badges) return false
+      progress.badges = { ...progress.badges, [id]: Date.now() }
+      await this.persist(progress)
       return true
     },
     async setMuted(muted: boolean) {

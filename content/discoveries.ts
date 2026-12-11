@@ -3,6 +3,7 @@ import type { Localized } from './schema'
 
 export const DISCOVERY_IDS = ['pop', 'reversed', 'backwards', 'liftoff', 'series', 'parallel', 'stacked', 'band', 'lightSound', 'touch', 'magnet', 'meter'] as const
 export type DiscoveryId = (typeof DISCOVERY_IDS)[number]
+export const DISCOVERY_COUNT = DISCOVERY_IDS.length
 
 /** `found` says what happened, shown once earned. `riddle` makes a kid wonder, shown until then, and gives no steps. */
 export interface Discovery { id: DiscoveryId; name: Localized; found: Localized; riddle: Localized }
@@ -82,3 +83,7 @@ export const DISCOVERIES: readonly Discovery[] = [
     riddle: { es: 'La electricidad no se ve. ¿Habrá forma de ponerle números?', en: 'You cannot see electricity. Is there a way to give it numbers?' },
   },
 ]
+
+const BY_ID = new Map(DISCOVERIES.map((d) => [d.id, d]))
+
+export const findDiscovery = (id: DiscoveryId | null): Discovery | undefined => (id ? BY_ID.get(id) : undefined)
