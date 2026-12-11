@@ -132,7 +132,6 @@ for (const [width, height] of [[1024, 600], [390, 844]] as const) {
       const r = (sel: string) => { const e = document.querySelector(sel); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, width: b.width, height: b.height } }
       return { toast: r('[data-discovery-toast]'), banner: r('[data-done]'), peek: r('[data-peek]'), bubble: r('[data-peek] > div'), tray: r('[data-tray-box]'), meter: r('[data-action="meter"]') }
     })
-    console.log(`BOXES done ${width}`, JSON.stringify(boxes))
     expect(boxes.toast).not.toBeNull()
     expect(boxes.toast!.x).toBeGreaterThanOrEqual(0)
     expect(boxes.toast!.x + boxes.toast!.width).toBeLessThanOrEqual(width)
@@ -152,7 +151,6 @@ for (const [width, height] of [[1024, 600], [390, 844]] as const) {
       style.remove()
       return hits
     })
-    console.log(`TOPMOST ${width}`, JSON.stringify({ bubbleOver, topmost }))
     expect(topmost.every(Boolean), `the toast is under the peek (bubble overlap ${bubbleOver})`).toBe(true)
     // Only a toast of this find, and series (held all along) never comes.
     await expect(page.locator('[data-discovery-toast]')).toHaveCount(1)

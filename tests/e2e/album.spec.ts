@@ -16,7 +16,6 @@ for (const [width, height] of [[390, 844], [1024, 600]] as const) {
     const sandbox = await box(page, '[data-action="sandbox"]')
     const album = await box(page, '[data-action="discoveries"]')
     const hello = await box(page, 'header h2')
-    console.log(width, 'map', JSON.stringify({ hello, sandbox, album }))
     expect(overlap(sandbox, album)).toBe(false)
     expect(overlap(hello, sandbox)).toBe(false)
     expect(overlap(hello, album)).toBe(false)
@@ -30,7 +29,6 @@ for (const [width, height] of [[390, 844], [1024, 600]] as const) {
     await expect(title).toHaveText('Mis descubrimientos')
     const t = await box(page, 'main h2')
     const parts = { back: await box(page, '[data-action="back"]'), mute: await box(page, '[data-action="mute"]'), avatar: await box(page, '[data-topbar-avatar]') }
-    console.log(width, 'album', JSON.stringify({ title: t, ...parts }))
     // Fully visible: not clipped, and the words are not cut off.
     expect(await title.evaluate((e) => e.scrollWidth <= e.clientWidth && getComputedStyle(e).textOverflow !== 'ellipsis')).toBe(true)
     expect(t.x + t.width).toBeLessThanOrEqual(width)

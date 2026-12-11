@@ -54,7 +54,6 @@ for (const [width, height] of [[390, 844], [1024, 600]] as const) {
     })
     const check = (state: Awaited<ReturnType<typeof snap>>, label: string) => {
       const { card, others, selection } = state
-      console.log(`BOXES ${width} ${label}`, JSON.stringify(state))
       expect(card, `the toast is still up (${label})`).not.toBeNull()
       expect(card!.x).toBeGreaterThanOrEqual(0)
       expect(card!.x + card!.width).toBeLessThanOrEqual(width)
