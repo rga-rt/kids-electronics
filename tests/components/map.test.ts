@@ -260,7 +260,7 @@ describe('world map after skipping World 1', () => {
     const back = w.find('[data-action="back-to-world-1"]')
     expect(back.element.tagName).toBe('BUTTON')
     expect(back.text()).toBe('Volver al Mundo 1')
-    expect(back.classes()).toContain('min-h-11')
+    expect(back.classes()).toContain('min-h-12')
     await back.trigger('click')
     expect(w.emitted('back')).toHaveLength(1)
   })
