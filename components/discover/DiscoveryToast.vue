@@ -12,6 +12,9 @@ import { useTimers } from '~/composables/useTimers'
 // A new discovery drops in at the top of the bench for 4 s (or until tapped): a spring bounce and a shine sweep,
 // with reduced motion a fade. The live region is always there so screen readers hear each card; it never takes
 // focus, and only the card catches taps, so the bench underneath stays playable.
+// It lives in the bench's dock (above the tray, over the canvas's bottom edge), first in the column so the delete-wire
+// button and the player's banner keep their place beneath it. The top of the bench belongs to the meter (button,
+// panel, resting probes) and the heat and solver notices. A toast queued just before `discover` turns off may still show.
 const props = defineProps<{ id: DiscoveryId | null; name: string; muted: boolean; reduced: boolean }>()
 const emit = defineEmits<{ dismiss: [] }>()
 const { t, locale } = useI18n()
@@ -36,12 +39,13 @@ onBeforeUnmount(() => cancel(timer))
 <template>
   <div
     role="status" aria-live="polite"
-    class="pointer-events-none absolute right-2 top-2 z-40 w-[min(18rem,calc(100%-4.5rem))]"
+    class="pointer-events-none w-full max-w-72"
+    :class="id ? '' : '-mb-2'"
   >
     <Transition
       mode="out-in"
       :enter-active-class="reduced ? 'transition-opacity duration-200' : 'discovery-drop'"
-      :leave-active-class="'transition-opacity duration-150'"
+      leave-active-class="transition-opacity duration-150"
       enter-from-class="opacity-0"
       leave-to-class="opacity-0"
     >

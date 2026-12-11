@@ -157,8 +157,7 @@
     "blue": "azul"
   },
   "discover": {
-    "cheer": "¡Descubriste algo nuevo, {name}!",
-    "toast": "Nuevo descubrimiento: {badge}"
+    "cheer": "¡Descubriste algo nuevo, {name}!"
   },
   "sandbox": {
     "title": "Taller libre",

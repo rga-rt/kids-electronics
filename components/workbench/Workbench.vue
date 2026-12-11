@@ -388,6 +388,7 @@ const discoveries = useDiscoveries({
          player's banner) grows upward over the canvas and only catches taps on itself. -->
     <div class="relative z-10 h-0">
       <div class="pointer-events-none absolute inset-x-0 bottom-2 flex flex-col items-center gap-2 px-2" data-dock>
+        <DiscoveryToast :id="discoveries.current.value" :name="profiles.active?.name ?? ''" :muted="props.muted" :reduced="reduced" @dismiss="discoveries.dismiss" />
         <button
           v-if="!selectedPart && selectedWire"
           type="button"
@@ -432,7 +433,6 @@ const discoveries = useDiscoveries({
         {{ $t('workbench.simConfused') }}
       </div>
     </div>
-    <DiscoveryToast :id="discoveries.current.value" :name="profiles.active?.name ?? ''" :muted="props.muted" :reduced="reduced" @dismiss="discoveries.dismiss" />
     <ComponentCard
       v-if="selectedPart"
       :kind="selectedPart.kind"
