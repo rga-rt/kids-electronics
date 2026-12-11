@@ -40,7 +40,7 @@ describe('the skip offer on the map', () => {
   async function open() {
     const router = useRouter()
     await router.push('/mapa')
-    const w = await mountSuspended(App, { route: '/mapa' })
+    const w = await mountSuspended(App, { route: '/mapa', attachTo: document.body })
     await until(() => w.findAll('[data-node]').length === 17)
     return w
   }
@@ -129,6 +129,59 @@ describe('the skip offer on the map', () => {
     expect(recommended(w)).toBe('w2-p1')
     expect(w.find('[data-action="back-to-world-1"]').exists()).toBe(true)
     await s.select(b!.id)
+    w.unmount()
+  })
+
+  const focused = () => document.activeElement?.getAttribute('data-node')
+
+  it('focus follows the answer: yes and no land on the recommended node, back on the first World 1 node', async () => {
+    const s = useProfilesStore()
+    await s.create('Sofi', 11, 'lumi')
+    let w = await open()
+    await w.find('[data-skip="yes"]').trigger('click')
+    await until(() => focused() === 'w2-p1')
+    expect(focused()).toBe('w2-p1')
+    await w.find('[data-action="back-to-world-1"]').trigger('click')
+    await until(() => focused() === 'w1-p1')
+    expect(focused()).toBe('w1-p1')
+    w.unmount()
+    // A fresh kid answering no.
+    await s.remove(s.profiles[0]!.id)
+    await s.create('Beto', 12, 'lumi')
+    w = await open()
+    await w.find('[data-skip="no"]').trigger('click')
+    await until(() => focused() === 'w1-p1')
+    expect(focused()).toBe('w1-p1')
+    w.unmount()
+  })
+
+  it('a 10-year-old with skip already stored sees no offer but does get the way back (the link depends on the choice, not the age)', async () => {
+    const s = useProfilesStore()
+    await s.create('Tino', 10, 'lumi')
+    await s.chooseWorld1('skip')
+    const w = await open()
+    expect(w.find('[data-skip-offer]').exists()).toBe(false)
+    expect(recommended(w)).toBe('w2-p1')
+    expect(w.find('[data-action="back-to-world-1"]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('after yes, finishing World 2 projects moves the recommendation along World 2, and a reload keeps it', async () => {
+    const s = useProfilesStore()
+    const a = await s.create('Sofi', 11, 'lumi')
+    let w = await open()
+    await w.find('[data-skip="yes"]').trigger('click')
+    await until(() => recommended(w) === 'w2-p1')
+    await s.recordProject('w2-p1', 2, 0)
+    await s.recordProject('w2-p2', 3, 0)
+    await until(() => recommended(w) === 'w2-p3')
+    expect(recommended(w)).toBe('w2-p3')
+    w.unmount()
+    await s.reload()
+    await s.select(a!.id)
+    w = await open()
+    expect(recommended(w)).toBe('w2-p3')
+    expect(w.find('[data-action="back-to-world-1"]').exists()).toBe(true)
     w.unmount()
   })
 })

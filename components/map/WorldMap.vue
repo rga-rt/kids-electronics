@@ -120,12 +120,13 @@ function remember(e: MouseEvent) {
         :class="[w.tone.header, narrow ? '-translate-x-1/2' : '']"
         :style="pos(w.header)"
       >{{ t(w.title) }}</h3>
+      <!-- Wide: the header's left end is the anchor and its width is its text, so `ml-60` (15rem) clears the longest, "World 1: The circuit". Narrow: centred just below it. -->
       <button
         v-if="skipWorld1 && w.nodes[0]?.p.id === worlds[0]!.projects[0]!.id"
         type="button"
         data-action="back-to-world-1"
         class="absolute flex min-h-12 items-center whitespace-nowrap rounded-full px-3 text-base font-bold text-cyan underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
-        :class="narrow ? 'translate-y-4' : '-translate-y-1/2 ml-60'"
+        :class="narrow ? '-translate-x-1/2 translate-y-4' : '-translate-y-1/2 ml-60'"
         :style="pos(w.header)"
         @click="emit('back')"
       >{{ t('map.skip.back') }}</button>
