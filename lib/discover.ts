@@ -19,7 +19,7 @@ export interface Observation {
 type Solved = Extract<SolveResult, { ok: true }>
 
 /** The "true right now" discoveries: pop, reversed, liftoff, series, parallel, stacked, band. Ids in `skip` are not evaluated. */
-export function holding(o: Observation, skip: ReadonlySet<DiscoveryId>): Set<DiscoveryId> {
+export function holding(o: Observation, skip: ReadonlySet<DiscoveryId>, memo?: PairMemo): Set<DiscoveryId> {
   const found = new Set<DiscoveryId>()
   const check = (id: DiscoveryId, holds: () => boolean) => {
     if (!skip.has(id) && holds()) found.add(id)
@@ -38,8 +38,26 @@ export function holding(o: Observation, skip: ReadonlySet<DiscoveryId>): Set<Dis
 
   const wanted = (['series', 'parallel'] as const).filter((id) => !skip.has(id))
   const lamps = wanted.length ? active().filter((p) => p.kind === 'lamp') : []
-  if (lamps.length >= 2) for (const id of lampPairs(net, lamps, wanted)) found.add(id)
+  if (lamps.length >= 2) for (const id of memoPairs(net, lamps, wanted, memo)) found.add(id)
   return found
+}
+
+/** The most recent lamp-pair verdict and what it was reached for. One entry only, so it can never grow. */
+export interface PairMemo { key: string; verdict: Set<DiscoveryId> }
+
+/**
+ * `lampPairs`, reused while only a light sensor's light or a knob's slider moved: those change no part, wire or
+ * battery/resistor value, so the same lamps are lit and the same pairs hold. Key: the net without those two params,
+ * the wanted ids and the lit lamps.
+ */
+function memoPairs(net: Netlist, lamps: NetPart[], wanted: readonly ('series' | 'parallel')[], memo?: PairMemo): Set<DiscoveryId> {
+  if (!memo) return lampPairs(net, lamps, wanted)
+  const key = JSON.stringify([wanted, lamps.map((l) => l.id), net.parts.map((p) => {
+    const { light, position, ...rest } = p.params
+    return [p.id, p.kind, p.nodes, rest]
+  })])
+  if (memo.key !== key) { memo.verdict = lampPairs(net, lamps, wanted); memo.key = key }
+  return new Set(memo.verdict)
 }
 
 /**
@@ -146,12 +164,14 @@ export function createDiscoveryTracker() {
   let prev: Observation | null = null
   let spins = new Map<string, Set<number>>()
   let metered = new Set<string>()
+  const memo: PairMemo = { key: '', verdict: new Set() }
 
   return {
     open(doc: CircuitDoc): void {
       startKey = rewireKey(doc)
       edited = baselined = false
       stale = new Set(); earned = new Set(); prev = null; spins = new Map(); metered = new Set()
+      memo.key = ''; memo.verdict = new Set()
     },
 
     see(o: Observation, found: ReadonlySet<DiscoveryId>): DiscoveryId[] {
@@ -162,7 +182,7 @@ export function createDiscoveryTracker() {
       prev = o
 
       const skip = { has: (id: DiscoveryId) => found.has(id) || earned.has(id) } as ReadonlySet<DiscoveryId>
-      const now = INSTANT.every(skip.has) ? new Set<DiscoveryId>() : holding(o, skip)
+      const now = INSTANT.every(skip.has) ? new Set<DiscoveryId>() : holding(o, skip, memo)
       if (!baselined) {
         baselined = true
         startKey ??= rewireKey(o.doc)
@@ -174,6 +194,8 @@ export function createDiscoveryTracker() {
       // Before the first rewiring, whatever becomes true was made by presses and slides: it counts only once seen false and true again.
       if (!edited) for (const id of now) stale.add(id)
 
+      if (!edited) return []
+
       if (o.reading) {
         const { quantity, value } = o.reading
         if (Math.abs(value) >= (quantity === 'volts' ? 0.05 : 0.0005)) metered.add(quantity)
@@ -184,7 +206,6 @@ export function createDiscoveryTracker() {
           if (r) { const spin = derive(p, r).spin; if (spin) { const seen = spins.get(p.id) ?? new Set<number>(); spins.set(p.id, seen.add(spin)) } }
         }
       }
-      if (!edited) return []
 
       for (const id of now) if (!stale.has(id)) earn(id)
       if ([...spins.values()].some((seen) => seen.size === 2)) earn('backwards')

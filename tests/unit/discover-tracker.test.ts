@@ -113,6 +113,13 @@ describe('tracker: backwards', () => {
   it('does not award one direction only', () => {
     expect(run(empty, spin(false), spin(false))).toEqual([[], []])
   })
+  it('ignores spins made before the first rewiring', () => {
+    const t = createDiscoveryTracker()
+    t.open(spin(false)); t.see(observe(spin(false)), none)
+    t.see(observe(spin(true)), none)
+    const edited = { ...spin(true), parts: [...spin(true).parts, part('r', 'resistor', { ohms: 100 })] }
+    expect(t.see(observe(edited), none)).toEqual([])
+  })
 })
 
 describe('tracker: lightSound', () => {
@@ -188,6 +195,12 @@ describe('tracker: meter', () => {
     const t = start()
     t.see(rd('volts', 2), none); t.see(rd('volts', 3), none)
     expect(t.see(rd('amps', 0.0001), none)).not.toContain('meter')
+  })
+  it('ignores readings taken before the first rewiring', () => {
+    const t = start()
+    t.see(rd('volts', 2), none); t.see(rd('amps', 0.01), none)
+    const edited = { ...twoLampsDoc, parts: [...twoLampsDoc.parts, part('r', 'resistor', { ohms: 100 })] }
+    expect(t.see(observe(edited), none)).toEqual([])
   })
   it('ignores the baseline reading', () => {
     const t = createDiscoveryTracker()

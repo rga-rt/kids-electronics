@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DISCOVERIES, DISCOVERY_IDS, type DiscoveryId } from '../../content/discoveries'
-import { holding, type Observation } from '../../lib/discover'
+import { holding, type Observation, type PairMemo } from '../../lib/discover'
 import { toNetlist, type CircuitDoc, type PlacedPart } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { PartHealth } from '../../engine/health'
 import { bat, healthy, lamp, led, loop, part, poppedHealth, res } from './fixtures/world1-docs'
 import { buzzer, motor, parallel } from './fixtures/world2-docs'
-import { bat15, ohms, w3 } from './fixtures/world3-docs'
+import { bat15, ohms, setParams, w3 } from './fixtures/world3-docs'
 
 // The real solver, wrapped so that the tests can count the extra solves `holding` makes.
 vi.mock('../../engine/solve', async (importOriginal) => {
@@ -239,6 +239,47 @@ describe('holding: unsolved and skipped', () => {
     vi.mocked(solve).mockClear()
     holding(o, new Set<DiscoveryId>(['series', 'parallel']))
     expect(solve).not.toHaveBeenCalled()
+  })
+})
+
+describe('holding: lamp pair memo', () => {
+  const probe = (): CircuitDoc => ({ ...parallelLamps(), parts: [...parallelLamps().parts, part('s', 'ldr', { light: 0.5 }), part('k', 'knob', { ohms: 1000, position: 0.5 })] })
+  const none = new Set<DiscoveryId>()
+  const memoed = (doc: CircuitDoc, memo: PairMemo) => {
+    const o = observe(doc)
+    vi.mocked(solve).mockClear()
+    const got = holding(o, none, memo)
+    return { got, extra: vi.mocked(solve).mock.calls.length }
+  }
+  const fresh = (): PairMemo => ({ key: '', verdict: new Set() })
+
+  it('probes once, then reuses the verdict while only the light or a slider moves', () => {
+    const memo = fresh(), base = probe()
+    const first = memoed(base, memo)
+    expect(first.extra).toBeGreaterThan(0)
+    for (const doc of [setParams(base, 's', { light: 0.1 }), setParams(base, 'k', { position: 0.9 })]) {
+      const next = memoed(doc, memo)
+      expect(next.extra).toBe(0)
+      expect([...next.got].sort()).toEqual([...first.got].sort())
+    }
+    expect(first.got.has('parallel')).toBe(true)
+  })
+
+  it('probes again when a different lamp set is lit, or the circuit is rewired', () => {
+    const memo = fresh(), base = probe()
+    memoed(base, memo)
+    const opened = w3(
+      [bat(3), lamp('l1'), lamp('l2'), part('sw', 'switch', { closed: true })],
+      [['bat:a', 'l1:a'], ['l1:b', 'bat:b'], ['bat:a', 'sw:a'], ['sw:b', 'l2:a'], ['l2:b', 'bat:b']],
+    )
+    const m2 = fresh()
+    expect(memoed(opened, m2).got.has('parallel')).toBe(true)
+    const cut = memoed(setParams(opened, 'sw', { closed: false }), m2)
+    expect(cut.got.has('parallel')).toBe(false)
+    const rewired = { ...base, wires: [...base.wires, { id: 'x', from: 'k:a' as const, to: 's:a' as const }] }
+    const again = memoed(rewired, memo)
+    expect(again.extra).toBeGreaterThan(0)
+    expect(again.got.has('parallel')).toBe(true)
   })
 })
 
