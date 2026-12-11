@@ -4,7 +4,8 @@ import type { CircuitDoc } from './circuit/doc'
 export type AvatarId = 'chispa' | 'lumi' | 'volti' | 'robi' | 'ajo' | 'zum'
 export interface Profile { id: string; name: string; age: number; avatar: AvatarId; muted: boolean; createdAt: number }
 export interface ProjectProgress { stars: 0 | 1 | 2 | 3; completedAt: number; hintsUsed: number }
-export interface Progress { profileId: string; projects: Record<string, ProjectProgress> }
+/** `badges` maps a discovery id to when it was found (ms). Progress saved before it existed has none. */
+export interface Progress { profileId: string; projects: Record<string, ProjectProgress>; badges?: Record<string, number> }
 export interface SavedCircuit { id: string; profileId: string; name: string; doc: CircuitDoc; schemaVersion: 1; createdAt: number; updatedAt: number }
 export interface Storage {
   listProfiles(): Promise<Profile[]>

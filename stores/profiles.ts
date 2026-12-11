@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { uuid } from '../lib/id'
 import { sanitizeName } from '../lib/name'
+import { DISCOVERY_IDS } from '../content/discoveries'
+import type { DiscoveryId } from '../content/discoveries'
 import { openStorage } from '../lib/storage'
 import type { AvatarId, Profile, Progress, Storage } from '../lib/storage'
 
@@ -34,6 +36,11 @@ export const useProfilesStore = defineStore('profiles', {
     /** From 11 on, component cards show the units too. */
     showUnits(): boolean {
       return (this.active?.age ?? 0) >= 11
+    },
+    /** The discoveries the kid in play has made; saved ids this release does not know are ignored. */
+    found(s): ReadonlySet<DiscoveryId> {
+      const saved = s.activeId ? s.progress?.badges : undefined
+      return new Set(DISCOVERY_IDS.filter((id) => saved !== undefined && id in saved))
     },
   },
   actions: {
@@ -102,6 +109,18 @@ export const useProfilesStore = defineStore('profiles', {
       this.progress = progress
       await st.saveProgress(progress) // storage keeps its own copy
       this.storageOk = st.persistent
+    },
+    /** True only the first time this kid makes the discovery. The record changes before the first await, so a second call in a row sees it. */
+    async discover(id: DiscoveryId): Promise<boolean> {
+      if (!this.activeId) return false
+      const progress = this.progress ?? { profileId: this.activeId, projects: {} }
+      if (progress.badges && id in progress.badges) return false
+      progress.badges = { ...progress.badges, [id]: Date.now() }
+      this.progress = progress
+      const st = await this.store()
+      await st.saveProgress(progress)
+      this.storageOk = st.persistent
+      return true
     },
     async setMuted(muted: boolean) {
       const p = this.active
