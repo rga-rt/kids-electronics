@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { DISCOVERIES, DISCOVERY_IDS, type DiscoveryId } from '../../content/discoveries'
 import { holding, type Observation } from '../../lib/discover'
-import { toNetlist, type CircuitDoc } from '../../lib/circuit/doc'
+import { toNetlist, type CircuitDoc, type PlacedPart } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import type { PartHealth } from '../../engine/health'
 import { bat, healthy, lamp, led, loop, part, poppedHealth, res } from './fixtures/world1-docs'
 import { buzzer, motor, parallel } from './fixtures/world2-docs'
-import { bat15, w3 } from './fixtures/world3-docs'
+import { bat15, ohms, w3 } from './fixtures/world3-docs'
 
 // The real solver, wrapped so that the tests can count the extra solves `holding` makes.
 vi.mock('../../engine/solve', async (importOriginal) => {
@@ -83,6 +83,25 @@ describe('holding: series and parallel', () => {
     }
   })
 
+  it('ignores a lamp behind an open switch', () => {
+    const doc = w3(
+      [bat(3), lamp('l1'), lamp('l2'), part('sw', 'switch', { closed: false })],
+      [['bat:a', 'l1:a'], ['l1:b', 'bat:b'], ['bat:a', 'sw:a'], ['sw:b', 'l2:a'], ['l2:b', 'bat:b']],
+    )
+    const got = found(doc)
+    expect(got.has('series')).toBe(false)
+    expect(got.has('parallel')).toBe(false)
+  })
+
+  it('ignores a popped lamp and a lamp shorted by a wire', () => {
+    const shorted = seriesLamps()
+    shorted.wires.push({ id: 'short', from: 'l2:a', to: 'l2:b' })
+    for (const got of [found(parallelLamps(), poppedHealth('l2')), found(shorted)]) {
+      expect(got.has('series')).toBe(false)
+      expect(got.has('parallel')).toBe(false)
+    }
+  })
+
   it('wants it both ways round: a lamp feeding two others is not in series with either', () => {
     const doc = w3(
       [bat(9), lamp('l1'), lamp('l2'), lamp('l3')],
@@ -108,17 +127,55 @@ describe('holding: series and parallel', () => {
 })
 
 describe('holding: stacked', () => {
-  it('holds when two batteries in a row give an output more than either one', () => {
+  /** 3 V and 1.5 V in a row, with a lamp and a resistor of `r` ohms side by side across the pair. */
+  const rowLoad = (r: number): CircuitDoc =>
+    w3(
+      [bat(3), bat15(), lamp('l1'), ohms(r, 'r')],
+      [['bat:b', 'b2:a'], ['bat:a', 'l1:a'], ['bat:a', 'r:a'], ['l1:b', 'b2:b'], ['r:b', 'b2:b']],
+    )
+  const throughLed = (closed: boolean): CircuitDoc =>
+    w3(
+      [bat(3), bat(3, 'b2'), res(330), led()],
+      [['bat:b', 'b2:a'], ['bat:a', 'r:a'], ['r:b', 'led:a'], ...(closed ? [['led:b', 'b2:b'] as [`${string}:${string}`, `${string}:${string}`]] : [])],
+    )
+
+  it('holds when two batteries in a row give a lamp more than either one', () => {
     const doc = w3([bat(3), bat15(), lamp('l1')], [['bat:b', 'b2:a'], ['bat:a', 'l1:a'], ['l1:b', 'b2:b']])
     expect(found(doc).has('stacked')).toBe(true)
   })
 
-  it('does not hold for two batteries side by side', () => {
-    const doc = w3(
-      [bat(3), bat(3, 'b2'), lamp('l1')],
+  it('holds for 3 V and 3 V in a row through a resistor and an LED, though the LED gets only its own 1.8 V', () => {
+    expect(found(throughLed(true)).has('stacked')).toBe(true)
+  })
+
+  it('does not hold for the same circuit with the loop open', () => {
+    expect(found(throughLed(false)).has('stacked')).toBe(false)
+  })
+
+  it('needs the volts to beat the largest battery by more than 0.1 V', () => {
+    expect(found(rowLoad(4.7)).has('stacked')).toBe(false) // the pair gives the load about 3.06 V
+    expect(found(rowLoad(5.5)).has('stacked')).toBe(true) // and about 3.16 V
+  })
+
+  it('does not hold for batteries side by side, equal or not', () => {
+    const side = (b2: PlacedPart) => w3(
+      [bat(3), b2, lamp('l1')],
       [['bat:a', 'b2:a'], ['bat:b', 'b2:b'], ['bat:a', 'l1:a'], ['l1:b', 'bat:b']],
     )
+    expect(found(side(bat(3, 'b2'))).has('stacked')).toBe(false)
+    expect(found(side(bat(9, 'b2'))).has('stacked')).toBe(false)
+  })
+
+  it('does not hold for two batteries against each other', () => {
+    const doc = w3(
+      [bat(9), bat(3, 'b2'), lamp('l1')],
+      [['bat:a', 'b2:a'], ['bat:b', 'l1:a'], ['l1:b', 'b2:b']],
+    )
     expect(found(doc).has('stacked')).toBe(false)
+  })
+
+  it('does not hold for a lone battery', () => {
+    expect(found(oneLamp()).has('stacked')).toBe(false)
   })
 
   it('does not hold for the volts a dangling LED seems to have', () => {

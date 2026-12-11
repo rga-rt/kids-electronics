@@ -28,28 +28,37 @@ export function holding(o: Observation, skip: ReadonlySet<DiscoveryId>): Set<Dis
 
   const { net, result } = o
   if (!result?.ok) return found
-  const active = net.parts.filter((p) => isActive(p, result))
+  let on: NetPart[] | undefined
+  const active = (): NetPart[] => (on ??= net.parts.filter((p) => isActive(p, result)))
 
   check('reversed', () => evaluate({ type: 'reversed', kind: 'led' }, o.doc, o.health, result))
   check('liftoff', () => o.launched)
-  check('stacked', () => stacked(net, result, active))
-  check('band', () => active.some((p) => isLightKind(p.kind)) && ['buzzer', 'motor'].every((k) => active.some((p) => p.kind === k)))
+  check('stacked', () => stacked(net, result, active()))
+  check('band', () => active().some((p) => isLightKind(p.kind)) && ['buzzer', 'motor'].every((k) => active().some((p) => p.kind === k)))
 
   const wanted = (['series', 'parallel'] as const).filter((id) => !skip.has(id))
-  const lamps = active.filter((p) => p.kind === 'lamp')
-  if (wanted.length && lamps.length >= 2) for (const id of lampPairs(net, lamps, wanted)) found.add(id)
+  const lamps = wanted.length ? active().filter((p) => p.kind === 'lamp') : []
+  if (lamps.length >= 2) for (const id of lampPairs(net, lamps, wanted)) found.add(id)
   return found
 }
 
 /**
- * An output that is on gets more volts than any battery on the bench could give it alone. It must be on: an LED
- * hanging by one leg reads volts that aren't there.
+ * Batteries joined so their volts add up: inside one island of the solve, the nodes spread over more volts than the
+ * largest battery gives, and an output that is on sits in that island. Batteries side by side, against each other
+ * or alone never spread that far. The output must be on: an LED hanging by one leg reads volts that aren't there.
  */
 function stacked(net: Netlist, result: Solved, active: NetPart[]): boolean {
-  const batteries = net.parts.filter((p) => p.kind === 'battery')
-  if (batteries.length < 2) return false
-  const top = Math.max(...batteries.map((p) => p.params.voltage ?? 0)) + STACKED_MARGIN_V
-  return active.some((p) => Math.abs(result.parts[p.id]!.voltage) > top)
+  const top = Math.max(0, ...net.parts.filter((p) => p.kind === 'battery').map((p) => p.params.voltage ?? 0)) + STACKED_MARGIN_V
+  const span = new Map<string, { lo: number; hi: number }>()
+  for (const [node, v] of Object.entries(result.nodes)) {
+    const island = result.islands[node]!
+    const s = span.get(island)
+    if (s) { s.lo = Math.min(s.lo, v); s.hi = Math.max(s.hi, v) } else span.set(island, { lo: v, hi: v })
+  }
+  return active.some((p) => {
+    const s = span.get(result.islands[Object.values(p.nodes)[0]!]!)
+    return s !== undefined && s.hi - s.lo > top
+  })
 }
 
 /**

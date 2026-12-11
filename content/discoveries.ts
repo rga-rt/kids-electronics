@@ -48,14 +48,14 @@ export const DISCOVERIES: readonly Discovery[] = [
   {
     id: 'stacked',
     name: { es: 'Doble fuerza', en: 'Double power' },
-    found: { es: 'Juntaste la fuerza de varias pilas y una pieza recibió más voltios.', en: 'You teamed up batteries, and a part got more volts than one can give.' },
+    found: { es: 'Uniste dos pilas y sus voltios se sumaron.', en: 'You joined two batteries and their volts added up.' },
     riddle: { es: '¿Pueden dos pilas empujar más fuerte que una sola?', en: 'Can two batteries push harder than just one?' },
   },
   {
     id: 'band',
     name: { es: 'Orquesta', en: 'One-kid band' },
     found: { es: '¡Luz, sonido y movimiento al mismo tiempo!', en: 'Light, sound and motion, all at the same time!' },
-    riddle: { es: '¿Puede un circuito brillar, sonar y moverse a la vez?', en: 'Can one circuit shine, buzz and move all at once?' },
+    riddle: { es: '¿Puede un circuito hacer muchas cosas a la vez?', en: 'Can one circuit do lots of things at once?' },
   },
   {
     id: 'lightSound',
