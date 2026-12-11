@@ -32,6 +32,11 @@ export function batteryNorton(p: NetPart): { v: number; r: number } | null {
   return { v, r: BATTERY_R_INT[v] }
 }
 
+/** A 0..1 param (a slider's): clamped, and `fallback` when missing, NaN or not a number. */
+export function unitParam(raw: unknown, fallback: number): number {
+  return typeof raw !== 'number' || Number.isNaN(raw) ? fallback : Math.min(1, Math.max(0, raw))
+}
+
 /** A part's `ohms` param, or null when it is missing or not a positive number. */
 export function validOhms(p: NetPart): number | null {
   const o = p.params.ohms
@@ -64,13 +69,16 @@ export function pnjlim(vnew: number, vold: number, vt: number, vcrit: number): n
   return vnew
 }
 
-/** Critical voltage above which pnjlim starts limiting. */
-export function ledVcrit(is: number): number {
-  return LED_N_VT * Math.log(LED_N_VT / (Math.SQRT2 * is))
+/** Critical voltage above which pnjlim starts limiting, for saturation current `is` and thermal voltage `vt`. */
+export function vcrit(is: number, vt: number): number {
+  return vt * Math.log(vt / (Math.SQRT2 * is))
 }
 
-/** Diode current and small-signal conductance at junction voltage v, with GMIN across the junction. */
-export function diodeEval(v: number, is: number): { i: number; g: number } {
-  const e = Math.exp(Math.min(v / LED_N_VT, 700))
-  return { i: is * (e - 1) + GMIN * v, g: (is * e) / LED_N_VT + GMIN }
+/**
+ * Diode current IS(e^(v/VT) − 1) and small-signal conductance at junction voltage v, with GMIN across the junction
+ * as in ngspice. `vt` defaults to the LED's.
+ */
+export function diodeEval(v: number, is: number, vt = LED_N_VT): { i: number; g: number } {
+  const e = Math.exp(Math.min(v / vt, 700))
+  return { i: is * (e - 1) + GMIN * v, g: (is * e) / vt + GMIN }
 }

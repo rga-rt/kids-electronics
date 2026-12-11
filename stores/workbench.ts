@@ -25,16 +25,21 @@ export const useWorkbenchStore = defineStore('workbench', {
     canRedo: (s) => s.redoStack.length > 0,
     /** Health ticks replace `health` every frame while something is overloaded; this only changes on a pop or repair. */
     poppedKey: (s) => poppedKeyOf(s.health),
-    /** Depends on the doc and the popped set only, so health ticks don't rebuild it. */
+    /** The reeds a magnet is holding closed (derived from positions, never stored). */
+    caught: (s) => caughtReeds(s.doc),
+    /** `caught` follows every move of a magnet or a reed; this only changes when a reed is caught or let go. */
+    caughtKey(): string {
+      return [...this.caught].sort().join(',')
+    },
+    /** Depends on the doc (not on where parts sit), the popped set and the caught set, so health ticks and drags don't rebuild it. */
     netlist(): Netlist {
-      return toNetlist(this.doc, new Set(this.poppedKey ? this.poppedKey.split(',') : []))
+      const ids = (key: string) => new Set(key ? key.split(',') : [])
+      return toNetlist(this.doc, ids(this.poppedKey), ids(this.caughtKey))
     },
     /** The netlist's content as a string: watch this to re-solve only when the circuit really changed. */
     netlistKey(): string {
       return JSON.stringify(this.netlist)
     },
-    /** The reeds a magnet is holding closed (derived from positions, never stored). */
-    caught: (s) => caughtReeds(s.doc),
     partsById: (s) => new Map(s.doc.parts.map((p) => [p.id, p])),
   },
   actions: {

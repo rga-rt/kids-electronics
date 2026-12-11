@@ -1,13 +1,10 @@
-import { GMIN, NPN_BF, NPN_BR, NPN_IS, NPN_VT, pnjlim } from '../models'
+import { diodeEval, NPN_BF, NPN_BR, NPN_IS, NPN_VT, pnjlim, vcrit } from '../models'
 import { pinNode, type PartModel } from './types'
 
-const VCRIT = NPN_VT * Math.log(NPN_VT / (Math.SQRT2 * NPN_IS))
+const VCRIT = vcrit(NPN_IS, NPN_VT)
 
-/** One junction's diode current IS(e^(v/VT) − 1) and its slope, with GMIN across it as in ngspice. */
-function junction(v: number): { i: number; g: number } {
-  const e = Math.exp(Math.min(v / NPN_VT, 700))
-  return { i: NPN_IS * (e - 1) + GMIN * v, g: (NPN_IS * e) / NPN_VT + GMIN }
-}
+/** One junction's diode current and its slope. */
+const junction = (v: number) => diodeEval(v, NPN_IS, NPN_VT)
 
 /**
  * An NPN transistor, Ebers-Moll in transport form (ngspice's, with qb = 1): If − Ir flows from the collector to

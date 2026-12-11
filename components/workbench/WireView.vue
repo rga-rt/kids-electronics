@@ -6,18 +6,21 @@ type Pt = { x: number; y: number }
 const props = defineProps<{ id: string; from: Pt; to: Pt; fromDir: Pt; toDir: Pt; current: number; reduced: boolean; selected?: boolean; race?: boolean; focusable?: boolean; label?: string; metered?: boolean }>()
 
 const DASH_PERIOD = 18
-const d = computed(() => {
+// The control points of the wire's curve: each end leaves its terminal in the pin's direction.
+const controls = computed(() => {
   const k = Math.min(90, Math.hypot(props.to.x - props.from.x, props.to.y - props.from.y) / 2)
   const c1 = { x: props.from.x + props.fromDir.x * k, y: props.from.y + props.fromDir.y * k }
   const c2 = { x: props.to.x + props.toDir.x * k, y: props.to.y + props.toDir.y * k }
+  return { c1, c2 }
+})
+const d = computed(() => {
+  const { c1, c2 } = controls.value
   return `M${props.from.x} ${props.from.y} C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${props.to.x} ${props.to.y}`
 })
 // The multimeter's arrow sits mid-wire, pointing from the wire's first end to its second when the current runs that way.
 const arrow = computed(() => {
   if (!props.metered || Math.abs(props.current) < 1e-9) return null
-  const k = Math.min(90, Math.hypot(props.to.x - props.from.x, props.to.y - props.from.y) / 2)
-  const c1 = { x: props.from.x + props.fromDir.x * k, y: props.from.y + props.fromDir.y * k }
-  const c2 = { x: props.to.x + props.toDir.x * k, y: props.to.y + props.toDir.y * k }
+  const { c1, c2 } = controls.value
   const x = (props.from.x + 3 * c1.x + 3 * c2.x + props.to.x) / 8
   const y = (props.from.y + 3 * c1.y + 3 * c2.y + props.to.y) / 8
   let tx = props.to.x + c2.x - c1.x - props.from.x

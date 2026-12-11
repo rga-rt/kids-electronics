@@ -1,12 +1,9 @@
 import type { NetPart } from '../types'
-import { POT_MIN_R, validOhms } from '../models'
+import { POT_MIN_R, unitParam, validOhms } from '../models'
 import { pinNode, type PartModel } from './types'
 
 /** Where a knob's slider sits, from a (0) to b (1): clamped, and the middle when missing, NaN or not a number. */
-export function knobPosition(p: Pick<NetPart, 'params'>): number {
-  const raw = p.params.position
-  return typeof raw !== 'number' || Number.isNaN(raw) ? 0.5 : Math.min(1, Math.max(0, raw))
-}
+export const knobPosition = (p: Pick<NetPart, 'params'>): number => unitParam(p.params.position, 0.5)
 
 /** The ohms of the two sections, a–w and w–b, or null (open) when the total resistance is invalid. */
 function sectionOhms(p: NetPart): [number, number] | null {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { TRACK_HALF, TRACK_Y } from '~/lib/circuit/slide'
+import LightIcon from '../LightIcon.vue'
 
 // A round yellow sensor with a pin each side and a little track under it: moon at the dark end, sun at the bright one.
 withDefaults(defineProps<{ lit: number; closed?: boolean; light?: number }>(), { light: 1 })
-const SUN_RAYS = [0, 45, 90, 135, 180, 225, 270, 315]
 </script>
 
 <template>
@@ -15,9 +15,6 @@ const SUN_RAYS = [0, 45, 90, 135, 180, 225, 270, 315]
   <rect x="-44" :y="TRACK_Y - 12" width="88" height="24" rx="12" fill="var(--panel)" stroke="var(--yellow)" stroke-width="2" />
   <line :x1="-TRACK_HALF" :y1="TRACK_Y" :x2="TRACK_HALF" :y2="TRACK_Y" stroke="var(--night-3)" stroke-width="6" stroke-linecap="round" />
   <circle data-light-thumb :cx="-TRACK_HALF + 2 * TRACK_HALF * light" :cy="TRACK_Y" r="6.5" fill="var(--yellow)" stroke="#fff" stroke-width="2" />
-  <path :transform="`translate(-34 ${TRACK_Y})`" d="M2 -6 A6.5 6.5 0 1 0 6 3 A5 5 0 0 1 2 -6 Z" fill="#fff" opacity=".85" />
-  <g :transform="`translate(34 ${TRACK_Y})`" stroke="var(--yellow)" stroke-width="1.6" stroke-linecap="round">
-    <circle r="3.4" fill="var(--yellow)" />
-    <line v-for="a in SUN_RAYS" :key="a" x1="0" y1="-5.4" x2="0" y2="-7.4" :transform="`rotate(${a})`" />
-  </g>
+  <LightIcon name="moon" :transform="`translate(-34 ${TRACK_Y})`" />
+  <LightIcon name="sun" :transform="`translate(34 ${TRACK_Y})`" />
 </template>

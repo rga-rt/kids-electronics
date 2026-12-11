@@ -20,7 +20,17 @@ export function wireAmps(res: SolveResult | null | undefined, wireId: string): n
   return res.parts[wireId]?.current ?? null
 }
 
-const fixed = (locale: string, digits: number) => new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+// Building a formatter is slow and a reading is formatted on every change, so each one is kept.
+const formats = new Map<string, Intl.NumberFormat>()
+function fixed(locale: string, digits: number): Intl.NumberFormat {
+  const key = `${locale} ${digits}`
+  let f = formats.get(key)
+  if (!f) {
+    f = new Intl.NumberFormat(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    formats.set(key, f)
+  }
+  return f
+}
 
 /** "4.5 V" (one decimal) or "273 mA" (whole, one decimal under 10 mA), in the locale's number format; "—" for null. */
 export function formatReading(r: Reading | null, locale: string): string {

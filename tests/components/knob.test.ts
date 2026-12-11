@@ -204,7 +204,7 @@ describe('turning the cap', () => {
 })
 
 describe('the knob slider', () => {
-  const slider = '[data-knob-slider]'
+  const slider = '[data-part-slider="k1"]'
   async function selected(doc = lone()) {
     const r = await render(doc)
     r.store.selectedId = 'k1'
@@ -212,7 +212,7 @@ describe('the knob slider', () => {
     const s = () => r.w.find(slider)
     /** The pointer position over the slider's track at fraction `f`. */
     const track = (f: number) => {
-      const el = r.w.find('[data-knob-track]')
+      const el = r.w.find(`${slider} [data-slider-track]`)
       return ptr(Number(el.attributes('x1')) + f * (Number(el.attributes('x2')) - Number(el.attributes('x1'))), Number(el.attributes('y1')))
     }
     return { ...r, s, track }
@@ -430,7 +430,7 @@ describe('touch targets', () => {
       const el = w.find(sel)
       return { top: n(el, 'y'), bottom: n(el, 'y') + n(el, 'height') }
     }
-    const s = box('[data-knob-slider] [data-hit]')
+    const s = box('[data-part-slider="k1"] [data-hit]')
     expect((s.bottom - s.top) * 0.5).toBeGreaterThanOrEqual(44)
     const rotate = w.find('[data-action="rotate"] [data-hit]')
     const topOfButtons = n(rotate, 'cy') - n(rotate, 'r')
@@ -445,6 +445,6 @@ describe('touch targets', () => {
     store.movePart('k1', KX, 60, true) // after loading: a loaded doc near the edge is re-fitted into view
     store.selectedId = 'k1'
     await flushPromises()
-    expect(Number(w.find('[data-knob-slider] [data-hit]').attributes('y'))).toBeGreaterThan(60 + 44)
+    expect(Number(w.find('[data-part-slider="k1"] [data-hit]').attributes('y'))).toBeGreaterThan(60 + 44)
   })
 })

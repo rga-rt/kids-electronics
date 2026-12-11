@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PlacedPart } from '~/lib/circuit/doc'
 import type { Box, Pt } from '~/composables/useCanvasView'
-import KnobSlider from './KnobSlider.vue'
+import PartSlider from './PartSlider.vue'
 import { PART_DEFS } from '~/lib/circuit/parts'
 import { hasValue, valueLabel } from '~/lib/circuit/values'
 
@@ -70,7 +70,7 @@ const slider = computed(() => {
 
 <template>
   <g>
-    <KnobSlider v-if="slider" :key="part.id" :part="part" v-bind="slider" :r="r" :k="k" :to-canvas="toCanvas" />
+    <PartSlider v-if="slider" :key="part.id" :part="part" v-bind="slider" :r="r" :k="k" :to-canvas="toCanvas" />
     <g
       v-if="popped"
       data-action="repair"

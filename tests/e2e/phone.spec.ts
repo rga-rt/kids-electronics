@@ -59,15 +59,15 @@ test('390×844: a kid turns the knob by touch, taps it, and uses its slider', as
 
   // A tap on the cap selects it; the slider is a full touch target and sets the position.
   await page.touchscreen.tap(c.x, c.y)
-  const slider = page.locator('[data-knob-slider]')
+  const slider = page.locator('[data-part-slider="knob"]')
   await expect(slider).toBeVisible()
   const hit = (await slider.locator('[data-hit]').boundingBox())!
   expect(hit.height).toBeGreaterThanOrEqual(43.9)
   expect(hit.x).toBeGreaterThanOrEqual(0)
   expect(hit.x + hit.width).toBeLessThanOrEqual(390)
-  const track = (await slider.locator('[data-knob-track]').boundingBox())!
+  const track = (await slider.locator('[data-slider-track]').boundingBox())!
   const y = hit.y + hit.height / 2
-  await touchDrag(cdp, await centre(page, '[data-knob-slider] [data-hit]'), { x: track.x - 40, y })
+  await touchDrag(cdp, await centre(page, '[data-part-slider="knob"] [data-hit]'), { x: track.x - 40, y })
   await expect(knob).toHaveAttribute('data-position', '0')
   await expect(knob).toHaveAttribute('transform', where!)
 

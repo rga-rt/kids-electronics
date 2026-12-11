@@ -9,19 +9,24 @@ export interface World {
   title: string
   /** Static class names, so Tailwind sees them. */
   tone: { wire: string; header: string }
+  /** What the bench offers in this world's projects: the multimeter, and part values shown whatever the profile says. */
+  tools: { meter: boolean; units: boolean }
   projects: Project[]
 }
 
 export const WORLDS: World[] = [
-  { title: 'map.title', tone: { wire: 'var(--cyan)', header: 'border-cyan text-cyan' }, projects: WORLD_1 },
-  { title: 'map.world2', tone: { wire: 'var(--magenta)', header: 'border-magenta text-magenta' }, projects: WORLD_2 },
-  { title: 'map.world3', tone: { wire: 'var(--lime)', header: 'border-lime text-lime' }, projects: WORLD_3 },
+  { title: 'map.title', tone: { wire: 'var(--cyan)', header: 'border-cyan text-cyan' }, tools: { meter: false, units: false }, projects: WORLD_1 },
+  { title: 'map.world2', tone: { wire: 'var(--magenta)', header: 'border-magenta text-magenta' }, tools: { meter: false, units: false }, projects: WORLD_2 },
+  { title: 'map.world3', tone: { wire: 'var(--lime)', header: 'border-lime text-lime' }, tools: { meter: true, units: true }, projects: WORLD_3 },
 ]
 
 /** Every project, world by world, in path order. */
 export const ALL_PROJECTS: Project[] = WORLDS.flatMap((w) => w.projects)
 
 export const findProject = (id: string): Project | undefined => ALL_PROJECTS.find((p) => p.id === id)
+
+/** The world a project belongs to (`world` counts from 1). */
+export const worldOf = (p: Project): World | undefined => WORLDS[p.world - 1]
 
 /** The project after `id` in path order; undefined after the last one or for an unknown id. */
 export function nextProject(id: string): Project | undefined {

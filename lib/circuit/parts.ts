@@ -25,6 +25,10 @@ export interface PartDef {
   value?: { key: 'voltage' | 'ohms'; options: readonly number[] }
   /** The param a slider on the part moves, from 0 to 1 (arrow keys, the selected part's big slider and its own control). */
   slide?: SlideKey
+  /** Works only while pressed: its `closed` is never saved, undone or redone. */
+  momentary?: boolean
+  /** The i18n key of the repair help shown when it pops, when the general one would not do. */
+  popHintKey?: string
 }
 
 const POLAR = { a: 'plus', b: 'minus' } as const
@@ -38,7 +42,7 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   led: { ...INLINE, group: 'output', poles: POLAR }, // a = anode, b = cathode
   lamp: { ...INLINE, group: 'output' },
   switch: { ...INLINE, group: 'control' },
-  button: { ...INLINE, group: 'control' },
+  button: { ...INLINE, group: 'control', momentary: true },
   // Square, with the ends low on the sides and the slider ('w') at the bottom.
   knob: { group: 'control', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, value: { key: 'ohms', options: KNOB_OHMS }, slide: 'position' },
   buzzer: { ...INLINE, group: 'output' },
@@ -49,14 +53,15 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
     size: { w: 88, h: 88 },
     pins: { c: { dx: 22, dy: -44 }, b: { dx: -44, dy: 0 }, e: { dx: 22, dy: 44 } },
     names: { c: 'collector', b: 'base', e: 'emitter' },
+    popHintKey: 'play.oopsBase',
   },
-  // Square: the sensor on top with a pin each side, a track for the light under it.
   // The pad: a round touch plate between two pins.
-  touch: { ...INLINE, group: 'control' },
+  touch: { ...INLINE, group: 'control', momentary: true },
   // The reed switch: a glass capsule between two pins, closed by a magnet nearby.
   reed: { ...INLINE, group: 'control' },
   // The magnet has no pins: it closes any reed within reach (lib/circuit/magnet).
   magnet: { group: 'control', size: { w: 56, h: 56 }, pins: {} },
+  // Square: the sensor on top with a pin each side, a track for the light under it.
   ldr: { group: 'parts', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
 }
 

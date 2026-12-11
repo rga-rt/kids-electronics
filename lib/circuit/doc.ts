@@ -12,7 +12,7 @@ export interface CircuitDoc { parts: PlacedPart[]; wires: Wire[] }
 export interface TrayItem { kind: PlaceableKind; params?: PartParams }
 
 /** Momentary parts (button, touch pad) work only while pressed: a press is never saved, undone or redone. */
-export const isMomentary = (kind: PartKind): boolean => kind === 'button' || kind === 'touch'
+export const isMomentary = (kind: PartKind): boolean => kind !== 'wire' && PART_DEFS[kind].momentary === true
 
 export function partIdOf(t: string): string {
   return t.slice(0, t.lastIndexOf(':'))
@@ -36,14 +36,15 @@ export const poppedKeyOf = (health: Record<string, PartHealth>): string =>
   Object.entries(health).filter(([, h]) => h.popped).map(([id]) => id).sort().join(',')
 
 // Node id = terminal id. Popped parts (and wires touching them) are omitted; pass the health record or
-// the set of popped ids.
-export function toNetlist(doc: CircuitDoc, health: Record<string, PartHealth> | ReadonlySet<string>): Netlist {
+// the set of popped ids. `caught` is the reeds a magnet holds closed, when the caller already knows them;
+// only working them out reads where the parts are.
+export function toNetlist(doc: CircuitDoc, health: Record<string, PartHealth> | ReadonlySet<string>, caught: ReadonlySet<string> = caughtReeds(doc)): Netlist {
   const popped = health instanceof Set ? (id: string) => health.has(id) : (id: string) => (health as Record<string, PartHealth>)[id]?.popped === true
   const parts: NetPart[] = []
-  const caught = caughtReeds(doc)
   for (const p of doc.parts) {
-    if (popped(p.id) || p.kind === 'magnet') continue // a magnet has no pins: it only closes reeds
-    const nodes = Object.fromEntries(Object.keys(PART_DEFS[p.kind].pins).map((pin) => [pin, `${p.id}:${pin}`]))
+    const pins = Object.keys(PART_DEFS[p.kind].pins)
+    if (popped(p.id) || !pins.length) continue // a part with no pins (the magnet) is not in the circuit
+    const nodes = Object.fromEntries(pins.map((pin) => [pin, `${p.id}:${pin}`]))
     const params = { ...p.params }
     if (p.kind === 'reed') params.closed = caught.has(p.id)
     parts.push({ id: p.id, kind: p.kind, nodes, params })

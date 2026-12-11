@@ -2,7 +2,7 @@
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
-import { evaluate as defaultEvaluate, findChecks, walkChecks } from '../lib/checks'
+import { evaluate as defaultEvaluate, findChecks, readingMeets, walkChecks } from '../lib/checks'
 import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
 import { isActive, type OutputKind } from '../engine/derive'
@@ -84,6 +84,33 @@ function goalKind(c: Check): string {
   return ''
 }
 
+/** A timer that fires at most once until `reset`: `arm` it while its condition holds, `clear` it when that stops. */
+function onceTimer(ms: number) {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let fired = false
+  const clear = () => {
+    if (timer) clearTimeout(timer)
+    timer = null
+  }
+  return {
+    get fired() { return fired },
+    /** Start waiting, unless it is already waiting or has fired. */
+    arm(fire: () => void) {
+      if (fired || timer) return
+      timer = setTimeout(() => {
+        timer = null
+        fired = true
+        fire()
+      }, ms)
+    },
+    clear,
+    reset() {
+      fired = false
+      clear()
+    },
+  }
+}
+
 export function createProjectPlayer(opts: PlayerOptions) {
   const { project, store, record, onEvent } = opts
   const check$ = opts.evaluate ?? defaultEvaluate
@@ -99,10 +126,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
   /** The netlist object `lastResult` answers, when known. */
   let lastNet: Netlist | null = null
   const seen = new Map<TestCheck, { state: TestState; passed: boolean }>()
-  let nudged = false
-  let nudge: ReturnType<typeof setTimeout> | null = null
-  let weaked = false
-  let weak: ReturnType<typeof setTimeout> | null = null
+  const nudge = onceTimer(NUDGE_MS)
+  const weak = onceTimer(NUDGE_MS)
   /** What the kid has measured with the multimeter for the current goal. */
   let readings: Reading[] = []
 
@@ -136,22 +161,12 @@ export function createProjectPlayer(opts: PlayerOptions) {
     for (const h of hintTimers) clearTimeout(h)
     hintTimers = []
   }
-  function clearNudge() {
-    if (nudge) clearTimeout(nudge)
-    nudge = null
-  }
-  function clearWeak() {
-    if (weak) clearTimeout(weak)
-    weak = null
-  }
   /** A new goal: nothing seen yet, and it may nudge (and say "weak") once. */
   function newGoal() {
     seen.clear()
     readings = []
-    nudged = false
-    weaked = false
-    clearNudge()
-    clearWeak()
+    nudge.reset()
+    weak.reset()
   }
 
   /** The first of the goal's tests the kid hasn't done yet, as a nudge. */
@@ -181,32 +196,27 @@ export function createProjectPlayer(opts: PlayerOptions) {
       let tried = true
       let weakKind: OutputKind | null = null
       for (const t of tests) {
-        // A goal that is just one controls check is its own structure: reuse its answer.
+        // A goal that is just one controls or responds check is its own structure: reuse its answer.
         const r = lookAt(t, seen.get(t)?.state, look, t === g ? ok : undefined)
         seen.set(t, { state: r.state, passed: r.passed })
         built &&= r.structure
         tried &&= r.passed
         // Wired right, but the output stays under the level asked: it would pass at the default one.
-        if (t.type === 'controls' && t.min !== undefined && !r.structure && !weakKind && check$({ ...t, min: undefined }, store.doc, store.health)) weakKind = t.kind
+        // Not asked once "weak" has been said: the answer could no longer change anything.
+        if (!weak.fired && t.type === 'controls' && t.min !== undefined && !r.structure && !weakKind && check$({ ...t, min: undefined }, store.doc, store.health, fresh)) weakKind = t.kind
       }
-      if (!weakKind) clearWeak()
-      else if (!weaked && !weak) {
+      if (!weakKind) weak.clear()
+      else {
         const kind = weakKind
-        weak = setTimeout(() => {
-          weak = null
-          weaked = true
-          onEvent?.({ type: 'weak', kind })
-        }, NUDGE_MS)
+        weak.arm(() => onEvent?.({ type: 'weak', kind }))
       }
       // A nudge (once per goal) waits only while everything is built right but something is still untried.
-      if (!built || tried) clearNudge()
-      else if (!nudged && !nudge) {
-        nudge = setTimeout(() => {
-          nudge = null
-          nudged = true
+      if (!built || tried) nudge.clear()
+      else {
+        nudge.arm(() => {
           const e = nudgeFor(testsIn(goal.value))
           if (e) onEvent?.(e)
-        }, NUDGE_MS)
+        })
       }
       if (!tried) return clearHold()
     }
@@ -267,9 +277,14 @@ export function createProjectPlayer(opts: PlayerOptions) {
     check()
   }
 
-  /** A multimeter reading (null: nothing readable): kept for the current goal, which is re-checked. */
+  /**
+   * A multimeter reading (null: nothing readable). It is kept, and the goal re-checked, only when it is one the
+   * current goal asks to measure and nothing kept answers yet: nothing else a reading says can change the goal.
+   */
   function onReading(r: Reading | null) {
     if (!r) return
+    const news = findChecks(goal.value, 'measured').some((c) => readingMeets(r, c) && !readings.some((x) => readingMeets(x, c)))
+    if (!news) return
     readings = [...readings, r]
     check()
   }
@@ -294,8 +309,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
   function dispose() {
     clearHold()
     clearHints()
-    clearNudge()
-    clearWeak()
+    nudge.clear()
+    weak.clear()
   }
 
   // Popped goals change with health, not with the solve result.

@@ -78,10 +78,10 @@ export function derive(part: NetPart, r: PartResult): PartVisual {
   }
 }
 
-/** Is this output on (level LIT_MIN or more) in a solved circuit? False for other parts and unsolved ones. */
-export function isActive(part: NetPart, result: Extract<SolveResult, { ok: true }>): boolean {
+/** Is this output on (level `min` or more) in a solved circuit? False for other parts and unsolved ones. */
+export function isActive(part: NetPart, result: Extract<SolveResult, { ok: true }>, min = LIT_MIN): boolean {
   const r = result.parts[part.id]
-  return isOutputKind(part.kind) && r !== undefined && derive(part, r).lit >= LIT_MIN
+  return isOutputKind(part.kind) && r !== undefined && derive(part, r).lit >= min
 }
 
 export function dotSpeed(currentA: number): number {

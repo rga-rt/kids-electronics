@@ -8,9 +8,8 @@ import { useSimulation } from '~/composables/useSimulation'
 import { useMotion } from '~/composables/useMotion'
 import { derive, UNLIT, type PartVisual } from '~/engine/derive'
 import { pinOf, terminalOf, terminalsOf } from '~/lib/circuit/geometry'
-import { terminalKey } from '~/lib/circuit/parts'
+import { slideValue, terminalKey } from '~/lib/circuit/parts'
 import { slideStep } from '~/lib/circuit/slide'
-import { slideValue } from '~/lib/circuit/parts'
 import { playSound } from '~/lib/sound'
 import { pointInEl } from '~/lib/dom'
 import { useHealthTicker } from '~/composables/useHealthTicker'
@@ -232,8 +231,7 @@ function wireCurrent(id: string) {
 
 // The multimeter: probe state lives in its own store, never in the doc. What it shows follows the latest result.
 const meterOn = computed(() => props.meter && meter.on)
-if (!props.meter) meter.reset()
-watch(() => props.meter, (m) => { if (!m) meter.reset() })
+watch(() => props.meter, (m) => { if (!m) meter.reset() }, { immediate: true })
 // A probe on a part that is gone (deleted, undone away) or a tapped wire that is gone comes off.
 watch(() => [store.doc.parts, store.doc.wires], () => meter.prune(
   (tid) => terminalOf(store.partsById, tid) !== null,
@@ -390,19 +388,21 @@ const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.bla
     <div v-if="props.tray.length" ref="trayBox" data-tray-box>
       <Tray :items="props.tray" :highlight="props.highlight" @drop="drop" @pick="pick" />
     </div>
-    <button
-      v-if="props.meter"
-      type="button"
-      data-action="meter"
-      :aria-pressed="meterOn"
-      class="absolute left-2 top-2 z-[25] flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold focus-visible:outline-3 focus-visible:outline-white"
-      :class="meterOn ? 'border-yellow bg-yellow text-night' : 'border-yellow bg-panel text-yellow'"
-      @click="meter.on = !meter.on"
-    >
-      <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0" /><path d="M12 17l4-6" /><path d="M3 20h18" /></svg>
-      <span class="max-[599px]:sr-only">{{ $t('meter.button') }}</span>
-    </button>
-    <MeterPanel v-if="meterOn" class="!top-16" :reading="reading" @clear="meter.clearProbes()" />
+    <!-- The meter's button and, under it, its panel. Only those two catch taps; the full-width column lets the rest through. -->
+    <div v-if="props.meter" class="pointer-events-none absolute inset-x-0 top-2 z-[25] flex flex-col items-start gap-2">
+      <button
+        type="button"
+        data-action="meter"
+        :aria-pressed="meterOn"
+        class="pointer-events-auto ml-2 flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-2xl border-2 px-3 text-base font-bold focus-visible:outline-3 focus-visible:outline-white"
+        :class="meterOn ? 'border-yellow bg-yellow text-night' : 'border-yellow bg-panel text-yellow'"
+        @click="meter.on = !meter.on"
+      >
+        <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0" /><path d="M12 17l4-6" /><path d="M3 20h18" /></svg>
+        <span class="max-[599px]:sr-only">{{ $t('meter.button') }}</span>
+      </button>
+      <MeterPanel v-if="meterOn" class="pointer-events-auto ml-2" :reading="reading" @clear="meter.clearProbes()" />
+    </div>
     <div aria-live="polite" role="status" class="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-4">
       <div
         v-if="batteryHot" data-toast="battery-hot"

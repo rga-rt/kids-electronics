@@ -59,6 +59,17 @@ const volts = (_: NetPart, r: PartResult | undefined): number => r?.voltage ?? 0
 const launchReady = (part: NetPart, r: PartResult | undefined): boolean => r !== undefined && derive(part, r).launchReady
 
 /**
+ * At least `count` outputs at level `min` or more when on, and every output at zero when off. `off` is only
+ * solved once `on` has passed.
+ */
+function onThenOff(on: () => number[] | null, off: () => number[] | null, count: number, min: number): boolean {
+  const lit = on()
+  if (!lit || lit.filter((b) => b >= min).length < count) return false
+  const dark = off()
+  return dark !== null && dark.every((b) => b === 0)
+}
+
+/**
  * Reversed: an unpopped LED with V(anode) − V(cathode) < −0.5 V that sits in a closed loop
  * with a source. The voltage alone is not enough: every node is tied to its island's reference
  * through GMIN, so an LED with one leg floating can read a large reverse voltage while no loop
@@ -80,6 +91,10 @@ function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
   }
   return false
 }
+
+/** Is this one multimeter reading the one a `measured` check asks for? Either probe order counts. */
+export const readingMeets = (r: Reading, check: Extract<Check, { type: 'measured' }>): boolean =>
+  r.quantity === check.quantity && Math.abs(r.value) >= check.min && Math.abs(r.value) <= check.max
 
 /**
  * Is the check met by this doc and health? `result`, when given, must be the solve of exactly
@@ -110,10 +125,7 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       // The known result already answers for whichever state the controls are in right now.
       const now = (closed: boolean) => (controls.every((p) => (p.params.closed === true) === closed) ? result : undefined)
       const at = (closed: boolean) => eachOutput(withParams(net, [check.control], { closed }), check.kind, level, now(closed))
-      const closed = at(true)
-      if (!closed || closed.filter((b) => b >= (check.min ?? LIT_MIN)).length < (check.count ?? 1)) return false
-      const open = at(false)
-      return open !== null && open.every((b) => b === 0)
+      return onThenOff(() => at(true), () => at(false), check.count ?? 1, check.min ?? LIT_MIN)
     }
 
     case 'responds': {
@@ -121,10 +133,7 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       const [kind, on, off] = RESPONDS[check.to]
       if (!net.parts.some((p) => p.kind === kind)) return false
       const at = (patch: PartParams) => eachOutput(withParams(net, [kind], patch), check.kind, level)
-      const lit = at(on)
-      if (!lit || lit.filter((b) => b >= LIT_MIN).length < (check.count ?? 1)) return false
-      const dark = at(off)
-      return dark !== null && dark.every((b) => b === 0)
+      return onThenOff(() => at(on), () => at(off), check.count ?? 1, LIT_MIN)
     }
 
     case 'knobControls': {
@@ -153,7 +162,7 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
       return hasReversedLed(toNetlist(doc, health), result)
 
     case 'measured':
-      return readings.some((r) => r.quantity === check.quantity && Math.abs(r.value) >= check.min && Math.abs(r.value) <= check.max)
+      return readings.some((r) => readingMeets(r, check))
 
     case 'allOf':
       return check.checks.every((c) => evaluate(c, doc, health, result, readings))

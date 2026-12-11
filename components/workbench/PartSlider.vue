@@ -6,6 +6,7 @@ import type { Pt } from '~/composables/useCanvasView'
 import { PART_DEFS, slideValue } from '~/lib/circuit/parts'
 import { capturePointer } from '~/lib/dom'
 import { useWorkbenchStore } from '~/stores/workbench'
+import LightIcon from './LightIcon.vue'
 
 // The selected knob's (or light sensor's) big slider, drawn on the canvas beside it. (x, y) is its centre and r half its touch
 // height, in canvas units; `width` is in screen px, which k turns into canvas units (like the selection buttons).
@@ -51,8 +52,6 @@ onBeforeUnmount(end)
   <g
     data-sel-action
     :data-part-slider="part.id"
-    :data-knob-slider="isLight ? undefined : part.id"
-    :data-light-slider="isLight ? part.id : undefined"
     role="slider"
     tabindex="0"
     class="group cursor-ew-resize touch-none outline-none"
@@ -74,14 +73,11 @@ onBeforeUnmount(end)
         fill="none" stroke="#fff" :stroke-width="2 * k" class="opacity-0 group-focus-visible:opacity-100"
       />
       <rect :x="x - w / 2" :y="y - 18 * k" :width="w" :height="36 * k" :rx="18 * k" fill="var(--panel)" stroke="var(--yellow)" :stroke-width="2 * k" />
-      <line data-slider-track :data-knob-track="isLight ? undefined : ''" :x1="x1" :y1="y" :x2="x2" :y2="y" stroke="var(--night-3)" :stroke-width="10 * k" stroke-linecap="round" />
+      <line data-slider-track :x1="x1" :y1="y" :x2="x2" :y2="y" stroke="var(--night-3)" :stroke-width="10 * k" stroke-linecap="round" />
       <line v-if="position > 0" :x1="x1" :y1="y" :x2="thumb" :y2="y" stroke="var(--yellow)" :stroke-width="6 * k" stroke-linecap="round" />
       <template v-if="isLight">
-        <path :transform="`translate(${x - w / 2 + 21 * k} ${y}) scale(${k * 1.6})`" data-icon="moon" d="M2 -6 A6.5 6.5 0 1 0 6 3 A5 5 0 0 1 2 -6 Z" fill="#fff" opacity=".85" />
-        <g :transform="`translate(${x + w / 2 - 21 * k} ${y}) scale(${k * 1.6})`" data-icon="sun" stroke="var(--yellow)" stroke-width="1.6" stroke-linecap="round">
-          <circle r="3.4" fill="var(--yellow)" />
-          <line v-for="a in [0, 45, 90, 135, 180, 225, 270, 315]" :key="a" x1="0" y1="-5.4" x2="0" y2="-7.4" :transform="`rotate(${a})`" />
-        </g>
+        <LightIcon name="moon" data-icon="moon" :transform="`translate(${x - w / 2 + 21 * k} ${y}) scale(${k * 1.6})`" />
+        <LightIcon name="sun" data-icon="sun" :transform="`translate(${x + w / 2 - 21 * k} ${y}) scale(${k * 1.6})`" />
       </template>
       <circle :cx="thumb" :cy="y" :r="13 * k" fill="var(--yellow)" stroke="#fff" :stroke-width="3 * k" />
     </g>

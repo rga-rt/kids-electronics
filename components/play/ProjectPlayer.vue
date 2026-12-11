@@ -17,11 +17,12 @@ import { useTimers } from '~/composables/useTimers'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { useProfilesStore } from '~/stores/profiles'
 import { useSandboxStore } from '~/stores/sandbox'
-import { nextProject } from '~/content/worlds'
+import { nextProject, worldOf } from '~/content/worlds'
 import type { Localized, Project } from '~/content/schema'
 import { FROM_PROJECT } from '~/content/sandbox'
 import { playSound } from '~/lib/sound'
 import { localized } from '~/lib/locale'
+import { PART_DEFS } from '~/lib/circuit/parts'
 
 const props = defineProps<{ project: Project }>()
 const emit = defineEmits<{ next: [id: string]; map: []; completed: []; workshop: [circuitId: string] }>()
@@ -36,6 +37,7 @@ const avatar = computed(() => profiles.active?.avatar ?? 'chispa')
 const L = (x: Localized) => localized(x, locale.value).replaceAll('{name}', name.value)
 const steps = computed(() => props.project.guided.map((s) => L(s.text)))
 const next = computed(() => nextProject(props.project.id) ?? null)
+const tools = computed(() => worldOf(props.project)?.tools)
 
 // Speech from the avatar: hints, cheers and "¡Uy!". Stored as i18n keys / hint numbers and translated
 // on render, so a language switch updates an open bubble. Cheers fade out on their own; hints wait for a tap.
@@ -139,8 +141,9 @@ function onPopped(id: string) {
     return
   }
   // Repair guidance first; in the challenge the current hint follows once the kid closes it.
-  const transistor = store.doc.parts.some((p) => p.id === id && p.kind === 'transistor')
-  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text: { key: transistor ? 'play.oopsBase' : 'play.oopsHint' } })
+  const kind = store.partsById.get(id)?.kind
+  const key = (kind && PART_DEFS[kind].popHintKey) ?? 'play.oopsHint'
+  say({ kind: 'oops', reaction: 'oops', label: { key: 'play.oops' }, text: { key } })
   if (player.phase.value === 'challenge') followUp = hint(player.hintsShown.value)
 }
 
@@ -190,8 +193,8 @@ onBeforeUnmount(() => {
       <div class="relative mx-2 mb-2 min-h-0 flex-1 overflow-hidden rounded-3xl border border-edge/40 bg-night/40 min-[760px]:ml-0">
         <Workbench
           :tray="player.phase.value === 'intro' ? [] : player.tray.value"
-          :show-units="profiles.showUnits || project.world >= 3"
-          :meter="project.world === 3"
+          :show-units="profiles.showUnits || tools?.units"
+          :meter="tools?.meter"
           :muted="profiles.muted"
           :highlight="player.highlight.value"
           :celebrate="celebrate"

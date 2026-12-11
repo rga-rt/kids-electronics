@@ -167,14 +167,14 @@ describe('the track under the sensor', () => {
 })
 
 describe('the light slider', () => {
-  const slider = '[data-part-slider]'
+  const slider = '[data-part-slider="s1"]'
   async function selected(doc = lone()) {
     const r = await render(doc)
     r.store.selectedId = 's1'
     await flushPromises()
     const s = () => r.w.find(slider)
     const at = (f: number) => {
-      const el = r.w.find('[data-slider-track]')
+      const el = r.w.find(`${slider} [data-slider-track]`)
       return ptr(Number(el.attributes('x1')) + f * (Number(el.attributes('x2')) - Number(el.attributes('x1'))), Number(el.attributes('y1')))
     }
     return { ...r, s, at }
@@ -186,10 +186,9 @@ describe('the light slider', () => {
     expect(s().attributes('tabindex')).toBe('0')
     expect(s().attributes('aria-label')).toBe('Luz sobre el sensor')
     expect(s().attributes('aria-valuenow')).toBe('100')
-    expect(w.find('[data-knob-slider]').exists()).toBe(false)
+    expect(w.findAll('[data-part-slider]')).toHaveLength(1)
     expect(s().find('[data-icon="moon"]').exists()).toBe(true)
     expect(s().find('[data-icon="sun"]').exists()).toBe(true)
-    expect(s().find('[data-knob-track]').exists()).toBe(false)
   })
 
   it('slides the light with one history entry', async () => {
