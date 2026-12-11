@@ -1,6 +1,6 @@
 // When a discovery (content/discoveries.ts) counts. Pure: nothing it is given is changed.
 import { solve } from '../engine/solve'
-import { isActive, isLightKind } from '../engine/derive'
+import { derive, isActive, isLightKind } from '../engine/derive'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, SolveResult } from '../engine/types'
 import type { DiscoveryId } from '../content/discoveries'
@@ -92,4 +92,111 @@ function lampPairs(net: Netlist, lamps: NetPart[], wanted: readonly ('series' | 
     }
   }
   return found
+}
+
+/** Part ids, kinds, battery volts, resistor ohms and wire ends, order-independent. Positions, rotation, switches, presses and sliders are not rewiring. */
+export function rewireKey(doc: CircuitDoc): string {
+  const parts = doc.parts.map((p) => `${p.id}|${p.kind}|${p.kind === 'battery' ? p.params.voltage : p.kind === 'resistor' ? p.params.ohms : ''}`)
+  const wires = doc.wires.map((w) => [w.from, w.to].sort().join('~'))
+  return `${parts.sort().join(';')}#${wires.sort().join(';')}`
+}
+
+type Params = Record<string, unknown>
+
+/** The one param of one part that differs between two netlists, or null when they differ in anything else (or not at all). */
+function onlyParamChange(a: Netlist, b: Netlist): { kind: string; key: string; closedIn: 'a' | 'b' | null } | null {
+  if (a === b || a.parts.length !== b.parts.length) return null
+  let change: { kind: string; key: string; closedIn: 'a' | 'b' | null } | null = null
+  for (let i = 0; i < a.parts.length; i++) {
+    const p = a.parts[i]!, q = b.parts[i]!
+    if (p === q) continue
+    if (p.id !== q.id || p.kind !== q.kind) return null
+    const pn = Object.entries(p.nodes)
+    if (pn.length !== Object.keys(q.nodes).length || pn.some(([pin, node]) => q.nodes[pin] !== node)) return null
+    const keys = new Set([...Object.keys(p.params), ...Object.keys(q.params)])
+    for (const key of keys) {
+      const x = (p.params as Params)[key], y = (q.params as Params)[key]
+      if (x === y) continue
+      if (change) return null
+      change = { kind: p.kind, key, closedIn: x === true ? 'a' : y === true ? 'b' : null }
+    }
+  }
+  return change
+}
+
+const activeIds = (o: Observation, kind?: string): Set<string> =>
+  new Set(!o.result?.ok ? [] : o.net.parts.filter((p) => (!kind || p.kind === kind) && isActive(p, o.result as Solved)).map((p) => p.id))
+
+const sameSet = (a: Set<string>, b: Set<string>): boolean => a.size === b.size && [...a].every((x) => b.has(x))
+
+/**
+ * Watches one bench for discoveries that count only for the kid's own experiments. Call `open` when a bench
+ * opens, then `see` on every change. The composable should call `see` right after `open` when a fresh result
+ * exists: that first observation is the baseline (what was already true is stale until seen false, its meter
+ * reading is ignored), so the first real change after opening is not swallowed as baseline.
+ */
+export function createDiscoveryTracker() {
+  let startKey = ''
+  let edited = false
+  let baselined = false
+  let stale = new Set<DiscoveryId>()
+  let earned = new Set<DiscoveryId>()
+  let prev: Observation | null = null
+  let spins = new Set<number>()
+  let metered = new Set<string>()
+
+  return {
+    open(doc: CircuitDoc): void {
+      startKey = rewireKey(doc)
+      edited = baselined = false
+      stale = new Set(); earned = new Set(); prev = null; spins = new Set(); metered = new Set()
+    },
+
+    see(o: Observation, found: ReadonlySet<DiscoveryId>): DiscoveryId[] {
+      const wanted = (id: DiscoveryId) => !found.has(id) && !earned.has(id)
+      const out: DiscoveryId[] = []
+      const earn = (id: DiscoveryId) => { if (wanted(id)) { earned.add(id); out.push(id) } }
+      const before = prev
+      prev = o
+
+      const now = holding(o, new Set([...found, ...earned]))
+      if (!baselined) {
+        baselined = true
+        stale = now
+        return []
+      }
+      for (const id of stale) if (!now.has(id)) stale.delete(id)
+      if (!edited && rewireKey(o.doc) !== startKey) edited = true
+
+      if (o.reading) {
+        const { quantity, value } = o.reading
+        if (Math.abs(value) >= (quantity === 'volts' ? 0.05 : 0.0005)) metered.add(quantity)
+      }
+      if (wanted('backwards') && o.result?.ok) {
+        for (const p of o.net.parts) {
+          const r = p.kind === 'motor' ? o.result.parts[p.id] : undefined
+          if (r) { const spin = derive(p, r).spin; if (spin) spins.add(spin) }
+        }
+      }
+      if (!edited) return []
+
+      for (const id of now) if (!stale.has(id)) earn(id)
+      if (spins.size === 2) earn('backwards')
+      if (metered.size === 2) earn('meter')
+
+      if (before && (wanted('lightSound') || wanted('touch') || wanted('magnet'))) {
+        const change = onlyParamChange(before.net, o.net)
+        if (change?.kind === 'ldr' && change.key === 'light' && wanted('lightSound')) {
+          if (!sameSet(activeIds(before, 'buzzer'), activeIds(o, 'buzzer'))) earn('lightSound')
+        } else if (change?.kind === 'touch' && change.key === 'closed' && wanted('touch')) {
+          const [closed, open] = change.closedIn === 'a' ? [before, o] : [o, before]
+          const off = activeIds(open)
+          if ([...activeIds(closed)].some((id) => !off.has(id))) earn('touch')
+        } else if (change?.kind === 'reed' && change.key === 'closed' && wanted('magnet')) {
+          if (!sameSet(activeIds(before), activeIds(o))) earn('magnet')
+        }
+      }
+      return out
+    },
+  }
 }

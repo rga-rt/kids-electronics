@@ -1,0 +1,171 @@
+import { describe, expect, it } from 'vitest'
+import type { DiscoveryId } from '../../content/discoveries'
+import { createDiscoveryTracker, rewireKey, type Observation } from '../../lib/discover'
+import { toNetlist, type CircuitDoc } from '../../lib/circuit/doc'
+import { solve } from '../../engine/solve'
+import type { PartHealth } from '../../engine/health'
+import { bat, healthy, lamp, loop, part, poppedHealth } from './fixtures/world1-docs'
+import { buzzer, motor, parallel } from './fixtures/world2-docs'
+import { buttonLed, doorAlarm, lightBuzzer, lightEye, magnetAt, setParams, touchBuzzer, w3 } from './fixtures/world3-docs'
+
+function observe(doc: CircuitDoc, extra: Partial<Observation> = {}, health: Record<string, PartHealth> = healthy): Observation {
+  const net = toNetlist(doc, health)
+  return { doc, health, net, result: solve(net), launched: false, reading: null, ...extra }
+}
+const none = new Set<DiscoveryId>()
+const empty: CircuitDoc = { parts: [], wires: [] }
+const twoLampsDoc = parallel(bat(3), lamp('l1'), lamp('l2'))
+const twoLamps = () => twoLampsDoc
+/** A tracker opened on `start`, baselined on it, then fed each doc. */
+function run(start: CircuitDoc, ...docs: CircuitDoc[]): DiscoveryId[][] {
+  const t = createDiscoveryTracker()
+  t.open(start)
+  t.see(observe(start), none)
+  return docs.map((d) => t.see(observe(d), none))
+}
+
+describe('rewireKey', () => {
+  it('ignores positions, switches and sliders, order and wire direction', () => {
+    const a = buttonLed()
+    const moved = { parts: [...a.parts].reverse().map((p) => ({ ...p, x: 50, rotation: 90 as const, params: p.kind === 'button' ? { closed: true } : p.params })), wires: a.wires.map((w) => ({ ...w, from: w.to, to: w.from })) }
+    expect(rewireKey(moved)).toBe(rewireKey(a))
+  })
+  it('changes with battery volts, resistor ohms, wires and parts', () => {
+    const a = loop(bat(3), lamp('l1'))
+    expect(rewireKey(loop(bat(9), lamp('l1')))).not.toBe(rewireKey(a))
+    expect(rewireKey(loop(bat(3), lamp('l2')))).not.toBe(rewireKey(a))
+    expect(rewireKey({ ...a, wires: a.wires.slice(1) })).not.toBe(rewireKey(a))
+  })
+})
+
+describe('tracker: edited and baseline', () => {
+  it('returns nothing for a working circuit seen again', () => {
+    expect(run(twoLamps(), twoLamps(), twoLamps())).toEqual([[], []])
+  })
+  it('returns nothing for presses and slides only', () => {
+    expect(run(lightBuzzer(), setParams(lightBuzzer(), 's', { light: 0.9 }), setParams(lightBuzzer(), 's', { light: 0.1 }))).toEqual([[], []])
+    expect(run(buttonLed(), setParams(buttonLed(), 'bt', { closed: true }))).toEqual([[]])
+  })
+  it('awards parallel once when built from an empty bench', () => {
+    expect(run(empty, twoLamps(), twoLamps())).toEqual([['parallel'], []])
+  })
+  it('awards a stale fact after it was seen false and rebuilt', () => {
+    const series = loop(bat(3), lamp('l1'), lamp('l2'))
+    const broken = { ...series, wires: series.wires.slice(1) }
+    expect(run(series, broken, series)).toEqual([[], ['series']])
+  })
+  it('does not award a part popped at open', () => {
+    const t = createDiscoveryTracker()
+    const doc = loop(bat(9), part('led', 'led', { color: 'red' }))
+    const h = poppedHealth('led')
+    t.open(doc)
+    t.see(observe(doc, {}, h), none)
+    expect(t.see(observe(loop(bat(9), part('led', 'led', { color: 'red' }), lamp('l1')), {}, h), none)).toEqual([])
+  })
+  it('never returns an id in found', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    expect(t.see(observe(twoLamps()), new Set<DiscoveryId>(['parallel']))).toEqual([])
+  })
+  it('open forgets everything', () => {
+    const t = createDiscoveryTracker()
+    const spin = (flip: boolean) => w3([bat(3), motor()], flip ? [['bat:a', 'm:b'], ['m:a', 'bat:b']] : [['bat:a', 'm:a'], ['m:b', 'bat:b']])
+    const fwd = spin(false), back = spin(true)
+    t.open(empty); t.see(observe(empty), none)
+    t.see(observe(fwd), none)
+    t.open(empty); t.see(observe(empty), none)
+    expect(t.see(observe(back), none)).toEqual([])
+  })
+})
+
+describe('tracker: backwards', () => {
+  const spin = (flip: boolean) => w3([bat(3), motor()], flip ? [['bat:a', 'm:b'], ['m:a', 'bat:b']] : [['bat:a', 'm:a'], ['m:b', 'bat:b']])
+  it('awards a motor seen spinning both ways', () => {
+    expect(run(empty, spin(false), spin(true))).toEqual([[], ['backwards']])
+  })
+  it('does not award one direction only', () => {
+    expect(run(empty, spin(false), spin(false))).toEqual([[], []])
+  })
+})
+
+describe('tracker: lightSound', () => {
+  const base = lightBuzzer(), eye = lightEye()
+  const bright = () => setParams(base, 's', { light: 1 })
+  const dark = () => setParams(base, 's', { light: 0 })
+  const edit = (d: CircuitDoc) => ({ ...d, parts: d.parts.map((p) => (p.kind === 'resistor' ? { ...p, params: { ohms: 470 } } : p)) })
+  it('awards a buzzer that goes on or off with the light', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    t.see(observe(bright()), none)
+    expect(t.see(observe(dark()), none)).toEqual(['lightSound'])
+  })
+  it('awards nothing when an LED, not a buzzer, changes', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    t.see(observe(setParams(eye, 's', { light: 1 })), none)
+    expect(t.see(observe(setParams(eye, 's', { light: 0 })), none)).not.toContain('lightSound')
+  })
+  it('awards nothing when two params differ', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    t.see(observe(bright()), none)
+    expect(t.see(observe(edit(dark())), none)).toEqual([])
+  })
+})
+
+describe('tracker: touch', () => {
+  const held = (d: CircuitDoc, closed: boolean) => setParams(d, 's', { closed })
+  const tb = touchBuzzer()
+  it('awards an output active only while the pad is closed', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    t.see(observe(held(tb, false)), none)
+    expect(t.see(observe(held(tb, true)), none)).toEqual(['touch'])
+  })
+  it('awards nothing for a pad that only turns something off', () => {
+    // a buzzer fed straight from the battery is on regardless; the pad adds nothing, closed or not
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    const doc = w3([bat(9), part('s', 'touch', { closed: false }), buzzer()], [['bat:a', 'bz:a'], ['bz:b', 's:a'], ['s:b', 'bat:b']])
+    t.see(observe(held(doc, true)), none)
+    expect(t.see(observe(held(doc, false)), none)).toEqual([])
+  })
+})
+
+describe('tracker: magnet', () => {
+  const door = doorAlarm()
+  it('awards a reed whose outputs change with the magnet', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    t.see(observe(magnetAt(door, false)), none)
+    expect(t.see(observe(magnetAt(door, true)), none)).toEqual(['magnet'])
+  })
+  it('awards nothing when both params change', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty); t.see(observe(empty), none)
+    t.see(observe(magnetAt(door, false)), none)
+    const other = setParams(magnetAt(door, true), 'bat', { voltage: 3 })
+    expect(t.see(observe(other), none)).toEqual([])
+  })
+})
+
+describe('tracker: meter', () => {
+  const rd = (quantity: 'volts' | 'amps', value: number) => observe(twoLamps(), { reading: { quantity, value } })
+  const start = () => { const t = createDiscoveryTracker(); t.open(empty); t.see(observe(empty), none); return t }
+  it('awards after a volts and an amps reading', () => {
+    const t = start()
+    expect(t.see(rd('volts', 2), none)).not.toContain('meter')
+    expect(t.see(rd('amps', 0.01), none)).toContain('meter')
+  })
+  it('awards nothing for volts only, or for tiny readings', () => {
+    const t = start()
+    t.see(rd('volts', 2), none); t.see(rd('volts', 3), none)
+    expect(t.see(rd('amps', 0.0001), none)).not.toContain('meter')
+  })
+  it('ignores the baseline reading', () => {
+    const t = createDiscoveryTracker()
+    t.open(empty)
+    t.see(rd('volts', 2), none)
+    expect(t.see(rd('amps', 0.01), none)).not.toContain('meter')
+  })
+})
