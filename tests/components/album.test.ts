@@ -58,6 +58,7 @@ describe('the discovery album', () => {
     await useProfilesStore().discover('reversed')
     const w = await open()
     expect(w.find('main h2').text()).toBe('Mis descubrimientos')
+    expect(w.find('[data-album-count]').text()).toBe('1 / 12')
     expect(w.findAll('[data-discovery]').map((c) => c.attributes('data-discovery'))).toEqual(DISCOVERY_IDS)
     expect(w.find('ul').element.tagName).toBe('UL')
     const found = w.find('[data-discovery="reversed"]')

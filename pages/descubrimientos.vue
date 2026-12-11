@@ -6,7 +6,7 @@ import TopBar from '~/components/TopBar.vue'
 import NotSavedNotice from '~/components/NotSavedNotice.vue'
 import BackButton from '~/components/BackButton.vue'
 import DiscoveryIcon from '~/components/discover/DiscoveryIcon.vue'
-import { DISCOVERIES } from '~/content/discoveries'
+import { DISCOVERIES, DISCOVERY_IDS } from '~/content/discoveries'
 import { localized } from '~/lib/locale'
 import { useProfilesStore } from '~/stores/profiles'
 
@@ -29,7 +29,10 @@ onMounted(async () => {
     </TopBar>
     <NotSavedNotice v-if="!profiles.storageOk" />
     <main class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-6 pt-2">
-      <h2 class="text-3xl font-extrabold leading-tight text-lime">{{ t('album.title') }}</h2>
+      <div class="flex flex-wrap items-baseline gap-x-3">
+        <h2 class="text-3xl font-extrabold leading-tight text-lime">{{ t('album.title') }}</h2>
+        <p data-album-count class="text-2xl font-extrabold text-yellow">{{ t('album.count', { n: profiles.found.size, total: DISCOVERY_IDS.length }) }}</p>
+      </div>
       <p class="mb-3 text-lg text-mist">{{ t('album.hint') }}</p>
       <ul :aria-label="t('album.list')" class="grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
         <li
