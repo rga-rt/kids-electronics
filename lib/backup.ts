@@ -19,12 +19,15 @@ export interface BackupData {
 export type BackupFailure = 'empty' | 'version' | 'checksum' | 'format' | 'tooLong'
 export type BackupResult = { ok: true; data: BackupData } | { ok: false; reason: BackupFailure }
 
+// FORMAT FREEZE: the prefix, alphabet, CRC, check character, byte layout and hash16 below are what every saved
+// code depends on. Never change any of them without moving to CHISPA2 and keeping a CHISPA1 decoder.
+// Project and badge ids must never be reused for a different project or badge (see the golden tests).
 const PREFIX = 'CHISPA1-'
 // No 0/O, 1/I/L: 31 symbols. The number is written in base 31.
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'
 const BASE = BigInt(ALPHABET.length)
 const GROUP = 5
-// The longest valid code is under 1000 characters; anything past this is not a code.
+// A full profile is ~350 characters and the longest valid code stays well under 1000; anything past this is not a code.
 const MAX_INPUT = 2000
 const MAX_HINTS = 63
 const MAX_TIME = 2 ** 48 - 1
@@ -37,6 +40,7 @@ const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/
 
 // --- ids are written as a 16-bit hash, so the order of the content never matters ---
 
+// Frozen (see FORMAT FREEZE): ids are stored as this hash, with the 'p:' / 'b:' prefixes used below.
 function hash16(s: string): number {
   let h = 0x811c9dc5
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)

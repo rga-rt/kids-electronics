@@ -163,4 +163,55 @@ describe('backup codec', () => {
     expect(codeFromLink(null as unknown as string)).toBe('')
     expect(ok(link)).toEqual(ok(code))
   })
+
+  describe('pinned format (codes users already saved must keep restoring)', () => {
+    const GOLDEN_FULL = 'CHISPA1-BQFVB-JHP8F-6YRGA-TVVUQ-X29F2-5VFPW-AK6WJ-25AKU-9DTQW-DMQ6T-DECWR-M3KSR-ET9QM-SR7XV-GDX4B-HFU53-4TJDC-FV6RB-PJUK2'
+    const GOLDEN_MIN = 'CHISPA1-KQJWC-TKGT4-7VB5G-W2CNP-T9N47-CM'
+    const fullData = {
+      id: ID, name: 'Sofi', age: 10, avatar: 'lumi', world1Choice: 'skip',
+      projects: { 'w1-p1': { stars: 3, hintsUsed: 0 }, 'w1-p2': { stars: 2, hintsUsed: 4 }, 'w2-p1': { stars: 1, hintsUsed: 63 }, 'w3-p6': { stars: 0, hintsUsed: 1 } },
+      badges: { pop: 1790000000000, meter: 1700000123456 },
+    }
+    const fullIn: Progress = {
+      profileId: ID, world1Choice: 'skip',
+      projects: Object.fromEntries(Object.entries(fullData.projects).map(([k, v]) => [k, { ...v, completedAt: 1 }])) as Progress['projects'],
+      badges: fullData.badges,
+    }
+    const minData = { id: 'p1', name: 'Ana', age: 8, avatar: 'zum', projects: {}, badges: {} }
+
+    it('decodes the golden codes to exact data', () => {
+      expect(ok(GOLDEN_FULL)).toEqual(fullData)
+      expect(ok(GOLDEN_MIN)).toEqual(minData)
+    })
+
+    it('encodes that data to exactly the golden codes', () => {
+      expect(encodeBackup(profile, fullIn)).toBe(GOLDEN_FULL)
+      expect(encodeBackup({ ...profile, id: 'p1', name: 'Ana', age: 8, avatar: 'zum' }, { profileId: 'p1', projects: {} })).toBe(GOLDEN_MIN)
+    })
+  })
+
+  it('never throws on seeded random strings and always fails them', () => {
+    let seed = 12345
+    const rnd = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+    const chars = '23456789ABCDEFGHJKMNPQRSTUVWXYZabc01OIL -#/\n\u0000💥'
+    const chunks = Array.from(chars)
+    for (let i = 0; i < 3000; i++) {
+      let body = ''
+      for (let n = Math.floor(rnd() * 120); n > 0; n--) body += chunks[Math.floor(rnd() * chunks.length)]
+      for (const text of [body, `CHISPA1-${body}`]) {
+        expect(() => decodeBackup(text)).not.toThrow()
+        expect(reason(text)).not.toBe('ok')
+      }
+    }
+  })
+
+  it('reads extreme badge times as finite, non-negative numbers', () => {
+    const pop = encodeBackup(profile, { profileId: ID, projects: {}, badges: { pop: 1 } })
+    expect(ok(pop).badges).toEqual({ pop: 1 })
+    const h = ok(encodeBackup(profile, { profileId: ID, projects: {}, badges: { pop: 0 } })).badges
+    expect(h).toEqual({ pop: 0 })
+    const huge = ok(encodeBackup(profile, { profileId: ID, projects: {}, badges: { pop: 2 ** 60 } })).badges.pop!
+    expect(Number.isFinite(huge) && huge >= 0).toBe(true)
+    expect(huge).toBe(2 ** 48 - 1)
+  })
 })
