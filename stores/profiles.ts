@@ -12,12 +12,24 @@ import type { AvatarId, Profile, Progress, Storage, World1Choice } from '../lib/
 const ACTIVE_KEY = 'chispa-active'
 let opening: Promise<Storage> | null = null
 let loading: Promise<void> | null = null
+/** `select` and `mergeBackup` run one after another in call order, so the last one called leaves the kid in play and no merge overwrites another. */
+let turn: Promise<unknown> = Promise.resolve()
+function inTurn<T>(fn: () => Promise<T>): Promise<T> {
+  const run = turn.then(fn, fn)
+  turn = run.catch(() => {})
+  return run
+}
 
 function readActive(): string | null {
   try { return sessionStorage.getItem(ACTIVE_KEY) } catch { return null }
 }
 function writeActive(id: string | null) {
   try { id ? sessionStorage.setItem(ACTIVE_KEY, id) : sessionStorage.removeItem(ACTIVE_KEY) } catch { /* session storage unavailable */ }
+}
+
+/** Asks the browser to keep our data; best effort, wanted when the first profile appears. */
+async function requestPersistent() {
+  try { await navigator.storage?.persist?.() } catch { /* best effort */ }
 }
 
 export const useProfilesStore = defineStore('profiles', {
@@ -100,18 +112,18 @@ export const useProfilesStore = defineStore('profiles', {
       await st.saveProfile(p)
       this.profiles.push(p)
       this.storageOk = st.persistent
-      if (first) {
-        try { await navigator.storage?.persist?.() } catch { /* best effort */ }
-      }
+      if (first) await requestPersistent()
       await this.select(p.id)
       return p
     },
-    async select(id: string) {
-      if (!this.profiles.some((p) => p.id === id)) return
-      const st = await this.store()
-      this.progress = await st.getProgress(id)
-      this.activeId = id
-      writeActive(id)
+    select(id: string): Promise<void> {
+      return inTurn(async () => {
+        if (!this.profiles.some((p) => p.id === id)) return
+        const st = await this.store()
+        this.progress = await st.getProgress(id)
+        this.activeId = id
+        writeActive(id)
+      })
     },
     async remove(id: string) {
       const st = await this.store()
@@ -169,37 +181,41 @@ export const useProfilesStore = defineStore('profiles', {
     },
     /**
      * Adds or merges the profile in a code and makes it the active one. Never deletes or lowers anything.
-     * The profile and its record change in memory right after the storage opens, before any write.
+     * Runs in turn with `select`, so two imports of one profile add up and the call made last is the one in play.
+     * A restored profile gets no `backupAt` on purpose: the new device is not backed up yet.
      */
-    async mergeBackup(data: BackupData): Promise<{ created: boolean }> {
-      const now = Date.now()
-      const st = await this.store()
-      const existing = this.profiles.find((p) => p.id === data.id)
-      let progress: Progress
-      if (!existing) {
-        const p: Profile = { id: data.id, name: data.name, age: data.age, avatar: data.avatar, muted: false, createdAt: now }
-        this.profiles.push(p)
-        progress = { profileId: data.id, projects: {}, badges: {} }
-        this.activate(progress)
-        await st.saveProfile(p)
-      } else {
-        progress = existing.id === this.activeId ? this.progressOf(data.id) : await st.getProgress(data.id)
-      }
-      for (const [id, n] of Object.entries(data.projects)) {
-        const old = progress.projects[id]
-        if (!old || n.stars > old.stars || (n.stars === old.stars && n.hintsUsed < old.hintsUsed)) {
-          progress.projects[id] = { stars: n.stars, hintsUsed: n.hintsUsed, completedAt: now }
+    mergeBackup(data: BackupData): Promise<{ created: boolean }> {
+      return inTurn(async () => {
+        const now = Date.now()
+        const st = await this.store()
+        const existing = this.profiles.find((p) => p.id === data.id)
+        const progress: Progress = !existing
+          ? { profileId: data.id, projects: {} }
+          : existing.id === this.activeId ? this.progressOf(data.id) : await st.getProgress(data.id)
+        for (const [id, n] of Object.entries(data.projects)) {
+          const old = progress.projects[id]
+          if (!old ? n.stars > 0 : n.stars > old.stars || (n.stars === old.stars && n.hintsUsed < old.hintsUsed)) {
+            progress.projects[id] = { stars: n.stars, hintsUsed: n.hintsUsed, completedAt: now }
+          }
         }
-      }
-      const badges = { ...progress.badges }
-      for (const [id, at] of Object.entries(data.badges)) {
-        if (!(id in badges) || at < badges[id]!) badges[id] = at
-      }
-      if (Object.keys(badges).length) progress.badges = badges
-      if (!progress.world1Choice && data.world1Choice) progress.world1Choice = data.world1Choice
-      this.activate(progress)
-      await this.persist(progress)
-      return { created: !existing }
+        const badges = { ...progress.badges }
+        for (const [id, at] of Object.entries(data.badges)) {
+          if (!(id in badges) || at < badges[id]!) badges[id] = at
+        }
+        if (Object.keys(badges).length) progress.badges = badges
+        if (!progress.world1Choice && data.world1Choice) progress.world1Choice = data.world1Choice
+        if (!existing) {
+          const p: Profile = { id: data.id, name: data.name, age: data.age, avatar: data.avatar, muted: false, createdAt: now }
+          this.profiles.push(p)
+          this.activate(progress)
+          try { await st.saveProfile(p) } catch { this.storageOk = false }
+          if (this.profiles.length === 1) await requestPersistent()
+        } else {
+          this.activate(progress)
+        }
+        await this.persist(progress)
+        return { created: !existing }
+      })
     },
     /** Makes the profile of `progress` the one in play, synchronously. */
     activate(progress: Progress) {

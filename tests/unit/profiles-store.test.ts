@@ -424,17 +424,75 @@ describe('profiles store', () => {
       expect(s.storageOk).toBe(false)
     })
 
-    it('a profile switch during an un-awaited import still ends on the imported profile with its data', async () => {
+    it('an import and a select run in call order: the last call is the one in play', async () => {
       const s = await freshStore()
       const a = await s.create('A', 9, 'chispa')
       const b = await s.create('B', 9, 'zum')
-      const m = s.mergeBackup(data({ id: a!.id }))
-      const sw = s.select(b!.id)
-      await Promise.all([m, sw])
-      await s.select(a!.id)
+      await Promise.all([s.mergeBackup(data({ id: a!.id })), s.select(b!.id)])
+      expect(s.activeId).toBe(b!.id)
+      expect(s.progress!.profileId).toBe(b!.id)
+      await Promise.all([s.select(b!.id), s.mergeBackup(data({ id: a!.id }))])
+      expect(s.activeId).toBe(a!.id)
+      expect(s.progress!.profileId).toBe(a!.id)
       expect(s.progress!.projects.p1!.stars).toBe(2)
       await s.select(b!.id)
       expect(s.progress!.projects.p1).toBeUndefined()
+    })
+
+    it('two un-awaited imports for one inactive profile keep both additions', async () => {
+      const s = await freshStore()
+      const a = await s.create('A', 9, 'chispa')
+      await s.create('B', 9, 'zum')
+      await Promise.all([
+        s.mergeBackup(data({ id: a!.id, projects: { x: { stars: 1, hintsUsed: 0 } }, badges: { pop: 3 } })),
+        s.mergeBackup(data({ id: a!.id, projects: { y: { stars: 2, hintsUsed: 0 } }, badges: { band: 4 } })),
+      ])
+      expect(Object.keys(s.progress!.projects).sort()).toEqual(['x', 'y'])
+      expect(s.progress!.badges).toEqual({ pop: 3, band: 4 })
+      await s.reload()
+      await s.select(a!.id)
+      expect(Object.keys(s.progress!.projects).sort()).toEqual(['x', 'y'])
+    })
+
+    it('asks for persistent storage for the first imported profile only', async () => {
+      const persist = vi.fn().mockResolvedValue(true)
+      vi.stubGlobal('navigator', { storage: { persist } })
+      const s = await freshStore()
+      await s.mergeBackup(data())
+      expect(persist).toHaveBeenCalledTimes(1)
+      await s.mergeBackup(data({ id: 'rem-2' }))
+      expect(persist).toHaveBeenCalledTimes(1)
+      vi.unstubAllGlobals()
+    })
+
+    it('same name with another id makes a second profile', async () => {
+      const s = await freshStore()
+      await s.mergeBackup(data())
+      expect(await s.mergeBackup(data({ id: 'rem-2' }))).toEqual({ created: true })
+      expect(s.profiles.map((p) => p.name)).toEqual(['Sofi', 'Sofi'])
+    })
+
+    it('ties keep the existing entry and badge, and a zero-star project is not added', async () => {
+      const s = await freshStore()
+      await s.mergeBackup(data({ projects: { a: { stars: 2, hintsUsed: 0 }, b: { stars: 2, hintsUsed: 4 } }, badges: { pop: 10 } }))
+      const at = s.progress!.projects.a!.completedAt
+      await s.mergeBackup(data({ projects: { a: { stars: 2, hintsUsed: 3 }, b: { stars: 2, hintsUsed: 0 }, z: { stars: 0, hintsUsed: 0 } }, badges: { pop: 10 } }))
+      expect(s.progress!.projects.a).toMatchObject({ hintsUsed: 0, completedAt: at })
+      expect(s.progress!.projects.b!.hintsUsed).toBe(0)
+      expect(s.progress!.projects.z).toBeUndefined()
+      expect(s.progress!.badges).toEqual({ pop: 10 })
+    })
+
+    it('the reminder is false before the store has loaded', async () => {
+      vi.resetModules()
+      g.indexedDB = undefined
+      setActivePinia(createPinia())
+      const { useProfilesStore } = await import('../../stores/profiles')
+      const s = useProfilesStore()
+      s.activeId = 'x'
+      s.progress = { profileId: 'x', projects: { p: { stars: 1, hintsUsed: 0, completedAt: 1 } } }
+      expect(s.loaded).toBe(false)
+      expect(s.needsBackupReminder(true)).toBe(false)
     })
 
     it('backupCode is the active code and empty without a profile', async () => {
