@@ -172,6 +172,21 @@
     "list": "Lista de descubrimientos",
     "hint": "Prueba cosas en el Taller libre para encontrarlos todos."
   },
+  "backup": {
+    "title": "Guardar mi progreso",
+    "hint": "Guarda esto en un lugar seguro. Con él puedes recuperar el progreso de {name} en otro dispositivo.",
+    "codeLabel": "Código de progreso",
+    "copy": "Copiar código",
+    "copied": "Código copiado",
+    "qr": "O escanea este QR con la cámara del otro dispositivo.",
+    "button": "Guardar mi progreso",
+    "reminder": {
+      "title": "Guarda tu código por si acaso",
+      "body": "En iPhone y iPad el navegador puede borrar los datos. Guarda tu código para no perder tus estrellas.",
+      "save": "Guardar mi código",
+      "later": "Ahora no"
+    }
+  },
   "discover": {
     "cheer": "¡Descubriste algo nuevo, {name}!"
   },

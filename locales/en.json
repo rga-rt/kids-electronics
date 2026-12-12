@@ -172,6 +172,21 @@
     "list": "List of discoveries",
     "hint": "Try things in the Free workshop to find them all."
   },
+  "backup": {
+    "title": "Save my progress",
+    "hint": "Keep this somewhere safe. With it you can bring back {name}'s progress on another device.",
+    "codeLabel": "Progress code",
+    "copy": "Copy code",
+    "copied": "Code copied",
+    "qr": "Or scan this QR with the camera of the other device.",
+    "button": "Save my progress",
+    "reminder": {
+      "title": "Save your code, just in case",
+      "body": "On iPhone and iPad the browser can erase data. Save your code so you do not lose your stars.",
+      "save": "Save my code",
+      "later": "Not now"
+    }
+  },
   "discover": {
     "cheer": "You found something new, {name}!"
   },

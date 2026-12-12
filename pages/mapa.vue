@@ -5,6 +5,7 @@ import { useRouter } from '#imports'
 import { NuxtLink } from '#components'
 import TopBar from '~/components/TopBar.vue'
 import SkipOffer from '~/components/map/SkipOffer.vue'
+import BackupReminder from '~/components/backup/BackupReminder.vue'
 import WorldMap from '~/components/map/WorldMap.vue'
 import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import AlbumIcon from '~/components/icons/AlbumIcon.vue'
@@ -12,6 +13,8 @@ import { DISCOVERY_COUNT } from '~/content/discoveries'
 import { WORLDS, WORLD_1_IDS } from '~/content/worlds'
 import type { World1Choice } from '~/lib/storage'
 import { takeLeaving, zoomOut } from '~/lib/flight'
+import { isIosSafari } from '~/lib/ios'
+import { reminderDismissed } from '~/lib/reminder'
 import { useProfilesStore } from '~/stores/profiles'
 
 /** The node the map points at. */
@@ -21,11 +24,13 @@ const router = useRouter()
 const profiles = useProfilesStore()
 const root = ref<HTMLElement | null>(null)
 const justCompleted = ref<string | null>(null)
+const ios = ref(false)
 // Taken at setup, before the map renders, so the pulse is decided on the first paint.
 const leaving = takeLeaving()
 if (leaving?.completed) justCompleted.value = leaving.projectId
 
 onMounted(async () => {
+  ios.value = isIosSafari()
   if (!profiles.loaded) await profiles.load()
   if (!profiles.active) {
     await router.replace('/')
@@ -92,6 +97,7 @@ function centre(box: HTMLElement, el: Element) {
     </TopBar>
     <main ref="root" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2">
       <SkipOffer v-if="profiles.loaded && profiles.offerSkip" @yes="answer('skip', RECOMMENDED)" @no="answer('start', RECOMMENDED)" />
+      <BackupReminder v-if="profiles.loaded && ios && !reminderDismissed && profiles.needsBackupReminder(true)" />
       <WorldMap
         :worlds="WORLDS"
         :progress="profiles.progress?.projects ?? {}"
@@ -99,6 +105,11 @@ function centre(box: HTMLElement, el: Element) {
         :skip-world1="profiles.world1Choice === 'skip'"
         @back="answer('start', firstNode)"
       />
+      <NuxtLink
+        to="/respaldo"
+        data-action="backup"
+        class="mx-auto mb-2 mt-4 flex min-h-12 w-full max-w-md items-center justify-center rounded-2xl border-2 border-edge bg-panel px-4 text-lg font-extrabold text-white shadow-[0_4px_0_var(--edge)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >{{ t('backup.button') }}</NuxtLink>
     </main>
   </div>
 </template>
