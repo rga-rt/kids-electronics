@@ -4,6 +4,8 @@ import { sanitizeName } from '../lib/name'
 import { WORLD_1_IDS } from '../content/worlds'
 import { DISCOVERY_IDS } from '../content/discoveries'
 import type { DiscoveryId } from '../content/discoveries'
+import { encodeBackup } from '../lib/backup'
+import type { BackupData } from '../lib/backup'
 import { openStorage } from '../lib/storage'
 import type { AvatarId, Profile, Progress, Storage, World1Choice } from '../lib/storage'
 
@@ -51,6 +53,20 @@ export const useProfilesStore = defineStore('profiles', {
       if (!this.progress || (this.active?.age ?? 0) < 11 || this.world1Choice) return false
       const done = this.progress.projects
       return ![...WORLD_1_IDS].some((id) => (done[id]?.stars ?? 0) > 0)
+    },
+    /** The active profile's progress code; '' without a profile or its progress. */
+    backupCode(s): () => string {
+      return () => {
+        const p = s.profiles.find((x) => x.id === s.activeId)
+        return p && s.progress ? encodeBackup(p, s.progress) : ''
+      }
+    },
+    /** iPhone/iPad only: the kid has finished something and the code was never saved. */
+    needsBackupReminder(s): (ios: boolean) => boolean {
+      return (ios) => {
+        if (!ios || !s.loaded || !s.activeId || !s.progress || s.progress.backupAt) return false
+        return Object.values(s.progress.projects).some((p) => p.stars > 0)
+      }
     },
   },
   actions: {
@@ -143,6 +159,53 @@ export const useProfilesStore = defineStore('profiles', {
       const progress = this.progressOf(this.activeId)
       progress.world1Choice = choice
       await this.persist(progress)
+    },
+    /** Notes the code was saved; the record changes before the first await. */
+    async markBackedUp() {
+      if (!this.activeId) return
+      const progress = this.progressOf(this.activeId)
+      progress.backupAt = Date.now()
+      await this.persist(progress)
+    },
+    /**
+     * Adds or merges the profile in a code and makes it the active one. Never deletes or lowers anything.
+     * The profile and its record change in memory right after the storage opens, before any write.
+     */
+    async mergeBackup(data: BackupData): Promise<{ created: boolean }> {
+      const now = Date.now()
+      const st = await this.store()
+      const existing = this.profiles.find((p) => p.id === data.id)
+      let progress: Progress
+      if (!existing) {
+        const p: Profile = { id: data.id, name: data.name, age: data.age, avatar: data.avatar, muted: false, createdAt: now }
+        this.profiles.push(p)
+        progress = { profileId: data.id, projects: {}, badges: {} }
+        this.activate(progress)
+        await st.saveProfile(p)
+      } else {
+        progress = existing.id === this.activeId ? this.progressOf(data.id) : await st.getProgress(data.id)
+      }
+      for (const [id, n] of Object.entries(data.projects)) {
+        const old = progress.projects[id]
+        if (!old || n.stars > old.stars || (n.stars === old.stars && n.hintsUsed < old.hintsUsed)) {
+          progress.projects[id] = { stars: n.stars, hintsUsed: n.hintsUsed, completedAt: now }
+        }
+      }
+      const badges = { ...progress.badges }
+      for (const [id, at] of Object.entries(data.badges)) {
+        if (!(id in badges) || at < badges[id]!) badges[id] = at
+      }
+      if (Object.keys(badges).length) progress.badges = badges
+      if (!progress.world1Choice && data.world1Choice) progress.world1Choice = data.world1Choice
+      this.activate(progress)
+      await this.persist(progress)
+      return { created: !existing }
+    },
+    /** Makes the profile of `progress` the one in play, synchronously. */
+    activate(progress: Progress) {
+      this.activeId = progress.profileId
+      this.progress = progress
+      writeActive(progress.profileId)
     },
     async setMuted(muted: boolean) {
       const p = this.active

@@ -4,6 +4,8 @@ import { IDBFactory } from 'fake-indexeddb'
 import { setActivePinia, createPinia } from 'pinia'
 import { openRelease0 } from './fixtures/release-0'
 import { WORLDS } from '../../content/worlds'
+import { decodeBackup } from '../../lib/backup'
+import type { BackupData } from '../../lib/backup'
 
 const g = globalThis as { indexedDB?: unknown; navigator?: unknown }
 
@@ -346,6 +348,153 @@ describe('profiles store', () => {
       await s.chooseWorld1('skip')
       expect(s.world1Choice).toBe('skip')
       expect(s.storageOk).toBe(false)
+    })
+  })
+  describe('backup', () => {
+    const data = (o: Partial<BackupData> = {}): BackupData => ({ id: 'rem-1', name: 'Sofi', age: 9, avatar: 'lumi', projects: { p1: { stars: 2, hintsUsed: 1 } }, badges: { pop: 50 }, ...o })
+
+    it('a new id adds the profile and its progress and makes it active', async () => {
+      const s = await freshStore(true)
+      expect(await s.mergeBackup(data({ world1Choice: 'skip' }))).toEqual({ created: true })
+      expect(s.activeId).toBe('rem-1')
+      expect(s.active).toMatchObject({ name: 'Sofi', age: 9, avatar: 'lumi', muted: false })
+      expect(s.progress!.projects.p1).toMatchObject({ stars: 2, hintsUsed: 1 })
+      expect(s.world1Choice).toBe('skip')
+      await s.reload()
+      await s.select('rem-1')
+      expect(s.progress!.badges).toEqual({ pop: 50 })
+      expect(s.profiles).toHaveLength(1)
+    })
+
+    it('the same id merges: best stars, fewer hints, earliest badge, existing choice', async () => {
+      const s = await freshStore()
+      await s.mergeBackup(data({ projects: { a: { stars: 3, hintsUsed: 2 }, b: { stars: 1, hintsUsed: 0 }, c: { stars: 2, hintsUsed: 3 }, d: { stars: 1, hintsUsed: 1 } }, badges: { pop: 10, band: 90 }, world1Choice: 'start' }))
+      const r = await s.mergeBackup(data({ name: 'Other', age: 12, avatar: 'zum', projects: { a: { stars: 2, hintsUsed: 0 }, b: { stars: 3, hintsUsed: 5 }, c: { stars: 2, hintsUsed: 1 }, e: { stars: 1, hintsUsed: 0 } }, badges: { pop: 5, band: 99, meter: 7 }, world1Choice: 'skip' }))
+      expect(r).toEqual({ created: false })
+      const pr = s.progress!.projects
+      expect([pr.a!.stars, pr.a!.hintsUsed]).toEqual([3, 2])
+      expect([pr.b!.stars, pr.b!.hintsUsed]).toEqual([3, 5])
+      expect([pr.c!.stars, pr.c!.hintsUsed]).toEqual([2, 1])
+      expect(Object.keys(pr).sort()).toEqual(['a', 'b', 'c', 'd', 'e'])
+      expect(s.progress!.badges).toEqual({ pop: 5, band: 90, meter: 7 })
+      expect(s.world1Choice).toBe('start')
+      expect(s.active).toMatchObject({ name: 'Sofi', age: 9, avatar: 'lumi' })
+    })
+
+    it('a code with a choice fills an unset one', async () => {
+      const s = await freshStore()
+      await s.mergeBackup(data())
+      await s.mergeBackup(data({ world1Choice: 'skip' }))
+      expect(s.world1Choice).toBe('skip')
+    })
+
+    it('importing twice leaves the same state', async () => {
+      const s = await freshStore()
+      await s.mergeBackup(data({ world1Choice: 'start' }))
+      const first = JSON.stringify(s.progress)
+      const profiles = JSON.stringify(s.profiles)
+      expect(await s.mergeBackup(data({ world1Choice: 'start' }))).toEqual({ created: false })
+      expect(JSON.stringify(s.progress)).toBe(first)
+      expect(JSON.stringify(s.profiles)).toBe(profiles)
+    })
+
+    it('leaves another profile untouched, and activates the imported one from elsewhere', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 9, 'chispa')
+      await s.recordProject('p9', 3, 0)
+      await s.discover('pop')
+      await s.mergeBackup(data())
+      await s.select(a!.id)
+      await s.mergeBackup(data({ projects: { p1: { stars: 3, hintsUsed: 0 } } }))
+      expect(s.activeId).toBe('rem-1')
+      await s.select(a!.id)
+      expect(Object.keys(s.progress!.projects)).toEqual(['p9'])
+      expect(s.progress!.badges).toHaveProperty('pop')
+      expect(s.progress!.backupAt).toBeUndefined()
+    })
+
+    it('a failing write keeps the merge in memory and flags storageOk', async () => {
+      const s = await freshStore(true)
+      await s.create('A', 9, 'chispa')
+      const st = (await s.store()) as unknown as { _db: unknown }
+      st._db = { put: () => Promise.reject(new Error('quota')), close() {} }
+      await s.mergeBackup(data())
+      expect(s.activeId).toBe('rem-1')
+      expect(s.progress!.projects.p1!.stars).toBe(2)
+      expect(s.storageOk).toBe(false)
+    })
+
+    it('a profile switch during an un-awaited import still ends on the imported profile with its data', async () => {
+      const s = await freshStore()
+      const a = await s.create('A', 9, 'chispa')
+      const b = await s.create('B', 9, 'zum')
+      const m = s.mergeBackup(data({ id: a!.id }))
+      const sw = s.select(b!.id)
+      await Promise.all([m, sw])
+      await s.select(a!.id)
+      expect(s.progress!.projects.p1!.stars).toBe(2)
+      await s.select(b!.id)
+      expect(s.progress!.projects.p1).toBeUndefined()
+    })
+
+    it('backupCode is the active code and empty without a profile', async () => {
+      const s = await freshStore()
+      expect(s.backupCode()).toBe('')
+      await s.mergeBackup(data())
+      expect(s.backupCode()).toMatch(/^CHISPA1-/)
+      expect(decodeBackup(s.backupCode())).toMatchObject({ ok: true, data: { id: 'rem-1', name: 'Sofi' } })
+    })
+
+    it('markBackedUp is per profile, and every action keeps the others fields', async () => {
+      const s = await freshStore()
+      const a = await s.create('A', 12, 'chispa')
+      await s.markBackedUp()
+      const at = s.progress!.backupAt
+      expect(at).toBeTypeOf('number')
+      await s.recordProject('p1', 2, 0)
+      await s.discover('pop')
+      await s.chooseWorld1('skip')
+      expect(s.progress).toMatchObject({ backupAt: at, world1Choice: 'skip', badges: { pop: expect.any(Number) } })
+      expect(s.progress!.projects.p1!.stars).toBe(2)
+      await s.create('B', 9, 'zum')
+      expect(s.progress!.backupAt).toBeUndefined()
+      await s.markBackedUp()
+      await s.select(a!.id)
+      expect(s.progress!.backupAt).toBe(at)
+      expect(s.progress!.world1Choice).toBe('skip')
+    })
+
+    it('markBackedUp does nothing without a profile; two calls in a row leave one value', async () => {
+      const s = await freshStore()
+      await s.markBackedUp()
+      expect(s.progress).toBeNull()
+      await s.create('A', 9, 'chispa')
+      await Promise.all([s.markBackedUp(), s.markBackedUp()])
+      expect(s.progress!.backupAt).toBeTypeOf('number')
+    })
+
+    it('markBackedUp survives a failing write in memory', async () => {
+      const s = await freshStore(true)
+      await s.create('A', 9, 'chispa')
+      const st = (await s.store()) as unknown as { _db: unknown }
+      st._db = { put: () => Promise.reject(new Error('quota')), close() {} }
+      await s.markBackedUp()
+      expect(s.progress!.backupAt).toBeTypeOf('number')
+      expect(s.storageOk).toBe(false)
+    })
+
+    it('needsBackupReminder: only iOS, with stars, and no backup yet', async () => {
+      const s = await freshStore()
+      expect(s.needsBackupReminder(true)).toBe(false)
+      await s.create('A', 9, 'chispa')
+      expect(s.needsBackupReminder(true)).toBe(false)
+      await s.recordProject('p1', 0, 0)
+      expect(s.needsBackupReminder(true)).toBe(false)
+      await s.recordProject('p2', 1, 0)
+      expect(s.needsBackupReminder(true)).toBe(true)
+      expect(s.needsBackupReminder(false)).toBe(false)
+      await s.markBackedUp()
+      expect(s.needsBackupReminder(true)).toBe(false)
     })
   })
 })
