@@ -192,6 +192,7 @@
       "title": "Recuperar mi progreso",
       "hint": "Pega aquí el código o el enlace que guardaste.",
       "placeholder": "CHISPA1-...",
+      "homeScreen": "Si usas Chispa desde la pantalla de inicio, pega el código dentro de esa app.",
       "age": "{n} años | {n} año | {n} años",
       "projects": "{n} proyectos | {n} proyecto | {n} proyectos",
       "discoveries": "{n} descubrimientos | {n} descubrimiento | {n} descubrimientos",

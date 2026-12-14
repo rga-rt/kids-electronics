@@ -241,7 +241,7 @@ export function decodeBackup(text: string): BackupResult {
     if (text.length > MAX_INPUT) return { ok: false, reason: 'tooLong' }
     const code = codeFromLink(text)
     if (!code) return { ok: false, reason: 'empty' }
-    if (!code.startsWith('CHISPA1')) return { ok: false, reason: 'version' }
+    if (!code.startsWith('CHISPA1')) return { ok: false, reason: /^CHISPA\d/.test(code) ? 'version' : 'format' }
     const payload = unseal(code.slice(7).replace(/-/g, ''))
     if (typeof payload === 'string') return { ok: false, reason: payload }
     const data = parse(payload)

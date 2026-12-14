@@ -487,6 +487,20 @@ describe('profiles store', () => {
       vi.unstubAllGlobals()
     })
 
+    it('saves the progress even when the persistence request never answers', async () => {
+      const persist = vi.fn(() => new Promise<boolean>(() => {}))
+      vi.stubGlobal('navigator', { storage: { persist } })
+      const s = await freshStore()
+      await s.mergeBackup(data({ projects: { x: { stars: 2, hintsUsed: 0 } } }))
+      expect(persist).toHaveBeenCalledTimes(1)
+      await s.mergeBackup(data({ id: 'rem-2' }))
+      expect(persist).toHaveBeenCalledTimes(1)
+      await s.reload()
+      await s.select('rem-1')
+      expect(Object.keys(s.progress!.projects)).toEqual(['x'])
+      vi.unstubAllGlobals()
+    })
+
     it('same name with another id makes a second profile', async () => {
       const s = await freshStore()
       await s.mergeBackup(data())

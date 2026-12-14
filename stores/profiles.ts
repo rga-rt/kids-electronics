@@ -29,6 +29,7 @@ function writeActive(id: string | null) {
 
 /** Asks the browser to keep our data; best effort, wanted when the first profile appears. */
 async function requestPersistent() {
+  // Callers must not await this: in some browsers persist() waits on a permission prompt.
   try { await navigator.storage?.persist?.() } catch { /* best effort */ }
 }
 
@@ -112,7 +113,8 @@ export const useProfilesStore = defineStore('profiles', {
       await st.saveProfile(p)
       this.profiles.push(p)
       this.storageOk = st.persistent
-      if (first) await requestPersistent()
+      if (first) void requestPersistent()
+      // Never wrap create in inTurn: it calls select, which takes the same turn (deadlock).
       await this.select(p.id)
       return p
     },
@@ -209,11 +211,12 @@ export const useProfilesStore = defineStore('profiles', {
           this.profiles.push(p)
           this.activate(progress)
           try { await st.saveProfile(p) } catch { this.storageOk = false }
-          if (this.profiles.length === 1) await requestPersistent()
         } else {
           this.activate(progress)
         }
         await this.persist(progress)
+        // After the save, and never awaited: the browser may wait on a prompt, and the progress is already safe.
+        if (!existing && this.profiles.length === 1) void requestPersistent()
         return { created: !existing }
       })
     },

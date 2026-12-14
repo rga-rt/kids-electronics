@@ -17,7 +17,7 @@ const CODE = encodeBackup(profile, { profileId: 'rem-1', projects, badges })
 const bad = (reason: string) => ({
   version: 'CHISPA9-AAAAA-BBBBB',
   checksum: CODE.slice(0, -1) + (CODE.endsWith('2') ? '3' : '2'),
-  format: 'CHISPA1-',
+  format: 'CHISPA1-00000-OOOOO',
   tooLong: 'A'.repeat(100_000),
 })[reason]!
 
@@ -108,6 +108,17 @@ describe('the restore screen', () => {
     await go.trigger('click')
     expect(merge).not.toHaveBeenCalled()
     expect(s.profiles).toHaveLength(0)
+    w.unmount()
+  })
+
+  it('shows no alert while the text is still too short to judge', async () => {
+    const w = await open()
+    await paste(w, 'C')
+    expect(w.find('[data-restore="error"]').exists()).toBe(false)
+    await paste(w, 'hola que tal')
+    expect(w.find('[data-restore="error"]').text()).toBe('No pudimos leer este código.')
+    await paste(w, 'CHISPA2-ABCDE-FGHJK')
+    expect(w.find('[data-restore="error"]').text()).toContain('otra versión')
     w.unmount()
   })
 

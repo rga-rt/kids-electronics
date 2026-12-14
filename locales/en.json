@@ -192,6 +192,7 @@
       "title": "Bring back my progress",
       "hint": "Paste the code or the link you saved here.",
       "placeholder": "CHISPA1-...",
+      "homeScreen": "If you use Chispa from your home screen, paste the code inside that app.",
       "age": "{n} years old | {n} year old | {n} years old",
       "projects": "{n} projects | {n} project | {n} projects",
       "discoveries": "{n} discoveries | {n} discovery | {n} discoveries",

@@ -26,7 +26,9 @@ let timer: ReturnType<typeof setTimeout> | undefined
 // The code may be typed, pasted as text or pasted as a whole restore link; both go through the same codec.
 const result = computed(() => decodeBackup(codeFromLink(text.value) || text.value))
 const data = computed(() => (result.value.ok ? result.value.data : null))
-const error = computed(() => (!result.value.ok && result.value.reason !== 'empty' ? result.value.reason : null))
+// Shorter than the `CHISPA1-` start the person is still typing or pasting: nothing is decidable yet, so say nothing.
+const typing = computed(() => (codeFromLink(text.value) || text.value.trim()).length < 8)
+const error = computed(() => (!result.value.ok && result.value.reason !== 'empty' && !typing.value ? result.value.reason : null))
 const known = computed(() => !!data.value && profiles.profiles.some((p) => p.id === data.value!.id))
 const counts = computed(() => ({
   projects: Object.values(data.value?.projects ?? {}).filter((p) => p.stars > 0).length,
@@ -132,6 +134,7 @@ function leave() {
         class="flex min-h-14 w-full items-center justify-center rounded-2xl bg-yellow px-4 text-xl font-extrabold text-night shadow-[0_5px_0_var(--color-yellow-deep)] transition-transform duration-150 active:scale-95 disabled:opacity-40 disabled:shadow-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
         @click="restore"
       >{{ t('backup.restore.button') }}</button>
+      <p data-restore="homeScreen" class="text-base text-mist">{{ t('backup.restore.homeScreen') }}</p>
     </template>
     <template v-else>
       <p data-restore="done" role="status" class="rounded-3xl border-2 border-lime bg-panel p-4 text-center text-2xl font-extrabold text-lime">{{ done }}</p>
