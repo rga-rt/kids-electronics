@@ -9,15 +9,15 @@
         "S": {
           "current": 0
         },
+        "C": {
+          "current": -0.01604,
+          "voltage": 7.082
+        },
         "R": {
-          "current": 0
+          "current": 0.01604
         },
         "D": {
-          "current": 0.0004301
-        },
-        "C": {
-          "current": -0.0004301,
-          "voltage": 1.602
+          "current": 0.01604
         }
       }
     },
@@ -30,15 +30,36 @@
         "S": {
           "current": 0
         },
+        "C": {
+          "current": -0.01151,
+          "voltage": 5.572
+        },
         "R": {
-          "current": 0
+          "current": 0.01151
         },
         "D": {
-          "current": 0.000224
+          "current": 0.01151
+        }
+      }
+    },
+    {
+      "t": 0.2,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "S": {
+          "current": 0
         },
         "C": {
-          "current": -0.000224,
-          "voltage": 1.569
+          "current": -0.006116,
+          "voltage": 3.758
+        },
+        "R": {
+          "current": 0.006116
+        },
+        "D": {
+          "current": 0.006116
         }
       }
     },
@@ -51,15 +72,15 @@
         "S": {
           "current": 0
         },
+        "C": {
+          "current": -0.003282,
+          "voltage": 2.79
+        },
         "R": {
-          "current": 0
+          "current": 0.003282
         },
         "D": {
-          "current": 0.00007881
-        },
-        "C": {
-          "current": -0.00007881,
-          "voltage": 1.515
+          "current": 0.003282
         }
       }
     },
@@ -72,15 +93,36 @@
         "S": {
           "current": 0
         },
+        "C": {
+          "current": -0.001007,
+          "voltage": 1.979
+        },
         "R": {
-          "current": 0
+          "current": 0.001007
         },
         "D": {
-          "current": 0.00004782
+          "current": 0.001007
+        }
+      }
+    },
+    {
+      "t": 0.8,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "S": {
+          "current": 0
         },
         "C": {
-          "current": -0.00004782,
-          "voltage": 1.489
+          "current": -0.0002397,
+          "voltage": 1.651
+        },
+        "R": {
+          "current": 0.0002397
+        },
+        "D": {
+          "current": 0.0002397
         }
       }
     }

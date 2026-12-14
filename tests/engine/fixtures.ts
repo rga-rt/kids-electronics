@@ -96,17 +96,17 @@ export const FIXTURES: { name: string; net: Netlist }[] = [
 
 // Circuits that change over time. `samples` are seconds, exact multiples of the 4 ms engine step so the engine and
 // ngspice are read at the same instant. `initial` is a capacitor's starting volts by part id (ngspice: `ic=` with `uic`);
-// without it the capacitor starts empty.
+// without it the capacitor starts empty. The capacitor's ESR (0.05 Ω × at most 1000 µF = 50 µs) is invisible at 4 ms
+// sampling; tests/engine/capacitor.test.ts pins it instead.
 export const TRAN_FIXTURES: { name: string; net: Netlist; samples: number[]; initial?: Record<string, number> }[] = [
   // RC with tau = 0.1 s.
-  { name: 'rc-charge', net: { parts: [bat(9), res('R', 'p', 'x', 1000), cap('C', 'x', 'n', 100e-6)] }, samples: [0.048, 0.1, 0.2] },
-  // A capacitor charged to 9 V feeds a lamp through 220 Ω (tau about 0.11 s; a lamp alone is 10 Ω, a 10 ms tau that
-  // the 4 ms step cannot follow). The battery stays in the netlist behind an OPEN switch (it names the
-  // ground for the deck), so nothing drives the loop but the capacitor.
+  { name: 'rc-charge', net: { parts: [bat(9), res('R', 'p', 'x', 1000), cap('C', 'x', 'n', 100e-6)] }, samples: [0.048, 0.1, 0.2, 0.3, 0.5] },
+  // A capacitor charged to 9 V feeds a lamp through 220 Ω (tau about 0.11 s). The battery stays in the netlist behind an
+  // OPEN switch (it names the ground for the deck), so nothing drives the loop but the capacitor.
   {
     name: 'rc-discharge-lamp',
     net: { parts: [bat(9), sw('S', 'switch', 'p', 'x', false), cap('C', 'x', 'n', 470e-6), res('R', 'x', 'm', 220), lamp('L', 'm', 'n')] },
-    samples: [0.048, 0.1, 0.2],
+    samples: [0.004, 0.012, 0.048, 0.1, 0.2],
     initial: { C: 9 },
   },
   // Switch closed: 330 Ω charges a 470 µF in parallel with the LED, which lights as the capacitor fills.
@@ -115,13 +115,13 @@ export const TRAN_FIXTURES: { name: string; net: Netlist; samples: number[]; ini
     net: { parts: [bat(9), sw('S', 'switch', 'p', 'm', true), res('R', 'm', 'y', 330), led('D', 'y', 'n', 'red'), cap('C', 'y', 'n', 470e-6)] },
     samples: [0.008, 0.02, 0.1, 0.5],
   },
-  // Switch open, capacitor charged to 2 V: it drains through the LED alone, which fades out.
+  // Switch open, capacitor charged to 9 V: it drains through 330 Ω and the LED, which fades out.
   {
     name: 'rc-led-fade-open',
-    net: { parts: [bat(9), sw('S', 'switch', 'p', 'm', false), res('R', 'm', 'y', 330), led('D', 'y', 'n', 'red'), cap('C', 'y', 'n', 470e-6)] },
-    samples: [0.048, 0.1, 0.3, 0.5],
-    initial: { C: 1.7 },
+    net: { parts: [bat(9), sw('S', 'switch', 'p', 'x', false), cap('C', 'x', 'n', 470e-6), res('R', 'x', 'y', 330), led('D', 'y', 'n', 'red')] },
+    samples: [0.048, 0.1, 0.2, 0.3, 0.5, 0.8],
+    initial: { C: 9 },
   },
-  // The capacitor fills within a few milliseconds (tau about 1 ms), so only the settled state is compared.
+  // The capacitor fills within a few milliseconds (tau about 1 ms), so only the settled state is compared (earlier samples show the backward Euler lag).
   { name: 'cap-across-battery', net: { parts: [bat(9), cap('C', 'p', 'n', 470e-6)] }, samples: [0.048, 0.2] },
 ]
