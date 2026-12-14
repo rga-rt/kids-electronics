@@ -1,0 +1,88 @@
+{
+  "samples": [
+    {
+      "t": 0.048,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "S": {
+          "current": 0
+        },
+        "R": {
+          "current": 0
+        },
+        "D": {
+          "current": 0.0004301
+        },
+        "C": {
+          "current": -0.0004301,
+          "voltage": 1.602
+        }
+      }
+    },
+    {
+      "t": 0.1,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "S": {
+          "current": 0
+        },
+        "R": {
+          "current": 0
+        },
+        "D": {
+          "current": 0.000224
+        },
+        "C": {
+          "current": -0.000224,
+          "voltage": 1.569
+        }
+      }
+    },
+    {
+      "t": 0.3,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "S": {
+          "current": 0
+        },
+        "R": {
+          "current": 0
+        },
+        "D": {
+          "current": 0.00007881
+        },
+        "C": {
+          "current": -0.00007881,
+          "voltage": 1.515
+        }
+      }
+    },
+    {
+      "t": 0.5,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "S": {
+          "current": 0
+        },
+        "R": {
+          "current": 0
+        },
+        "D": {
+          "current": 0.00004782
+        },
+        "C": {
+          "current": -0.00004782,
+          "voltage": 1.489
+        }
+      }
+    }
+  ]
+}

@@ -1,12 +1,12 @@
 // Dev/CI tool (never shipped): regenerate tests/engine/reference/*.json with ngspice.
 // Usage: node scripts/ngspice-ref.mjs   (Node >= 22.18 / 24 strips TS types natively)
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { FIXTURES } from '../tests/engine/fixtures.ts'
-import { BATTERY_R_INT, WIRE_R, LAMP_R, BUZZER_R, MOTOR_R, TOUCH_R, POT_MIN_R, NPN_IS, NPN_BF, NPN_BR, ledIs } from '../engine/models.ts'
+import { FIXTURES, TRAN_FIXTURES } from '../tests/engine/fixtures.ts'
+import { BATTERY_R_INT, WIRE_R, LAMP_R, BUZZER_R, MOTOR_R, TOUCH_R, POT_MIN_R, NPN_IS, NPN_BF, NPN_BR, ledIs, CAP_ESR } from '../engine/models.ts'
 
 const outDir = fileURLToPath(new URL('../tests/engine/reference/', import.meta.url))
 const SIG = 4 // significant digits, keeps regeneration stable across ngspice builds
@@ -24,7 +24,7 @@ const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
  * slider, with the sense source in the a→w branch; a pin wired to nothing is just a node of its own. A transistor
  * is a `q` element with the sense source in its collector, so its current is the collector current into c.
  */
-function deck(name, net) {
+function deck(name, net, initial = {}) {
   const bat = net.parts.find((p) => p.kind === 'battery')
   const gnd = bat.nodes.b
   const nd = (n) => (n === gnd ? '0' : `n_${n}`)
@@ -69,6 +69,15 @@ function deck(name, net) {
         sensed.push(p.id)
         continue
       }
+      case 'capacitor': {
+        // ESR in series, then the capacitor starting at ic (the plates' volts), then the sense source.
+        lines.push(`r_${id} ${a} e_${id} ${CAP_ESR}`)
+        lines.push(`c_${id} e_${id} x_${id} ${p.params.farads} ic=${initial[p.id] ?? 0}`)
+        lines.push(`v_${id} x_${id} ${b} DC 0`)
+        lines.push(`e_${id} vt_${id} 0 ${a} ${b} 1`) // vt_<id> = the terminal voltage V(a) - V(b)
+        sensed.push(p.id)
+        continue
+      }
       case 'switch':
       case 'button':
       case 'touch':
@@ -103,6 +112,27 @@ function deck(name, net) {
   return { text: lines.join('\n') + '\n', sensed }
 }
 
+/**
+ * A transient deck: the same wiring, `.tran` with `uic` (so `ic=` is the start) and a small max step, written to a
+ * table by `wrdata`. Columns come in (time, value) pairs, in the order of `vectors`.
+ */
+function tranDeck(name, net, initial, samples, outFile) {
+  const { text, sensed } = deck(name, net, initial)
+  const last = Math.max(...samples)
+  const caps = net.parts.filter((p) => p.kind === 'capacitor').map((p) => p.id)
+  const vectors = [...sensed.map((id) => `i(v_${id.toLowerCase()})`), ...caps.map((id) => `v(vt_${id.toLowerCase()})`)]
+  const body = text.replace('.op\n', '')
+  const run = [`.tran 0.0005 ${last} 0 0.0005 uic`, '.control', 'run', 'linearize', `wrdata ${outFile} ${vectors.join(' ')}`, '.endc', '']
+  return { text: body.replace('.end\n', run.join('\n') + '.end\n'), sensed, caps, vectors }
+}
+
+/** Read a wrdata table: the value of column `k` (0-based vector) at time `t`, or throw if the row is missing. */
+function tableAt(rows, k, t) {
+  const row = rows.find((r) => Math.abs(r[0] - t) < 1e-9)
+  if (!row) throw new Error(`no row at t=${t}`)
+  return row[2 * k + 1]
+}
+
 /** Parse `.op` source-current lines: `v_x#branch   1.23e-02` (lowercase names). */
 function parseCurrents(out) {
   const cur = {}
@@ -112,6 +142,12 @@ function parseCurrents(out) {
   }
   return cur
 }
+
+const readRows = (file) =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((l) => l.trim())
+    .map((l) => l.trim().split(/\s+/).map(Number))
 
 mkdirSync(outDir, { recursive: true })
 const tmp = mkdtempSync(join(tmpdir(), 'chispa-ngspice-'))
@@ -136,6 +172,27 @@ try {
     }
     writeFileSync(join(outDir, `${name}.json`), JSON.stringify({ parts }, null, 2) + '\n')
     console.log(`wrote ${name}.json`)
+  }
+  for (const { name, net, samples, initial } of TRAN_FIXTURES) {
+    const out = join(tmp, `tran-${name}.txt`)
+    const { text, sensed, caps, vectors } = tranDeck(name, net, initial, samples, out)
+    const file = join(tmp, `tran-${name}.cir`)
+    writeFileSync(file, text)
+    const r = spawnSync('ngspice', ['-b', file], { encoding: 'utf8' })
+    if (r.status !== 0) throw new Error(`${name}: ngspice exit ${r.status}\n${r.stdout}\n${r.stderr}`)
+    const rows = readRows(out)
+    const out2 = samples.map((t) => {
+      const parts = {}
+      for (const p of net.parts) {
+        const i = sensed.indexOf(p.id)
+        const part = { current: i < 0 ? 0 : fmt(tableAt(rows, i, t)) }
+        if (caps.includes(p.id)) part.voltage = fmt(tableAt(rows, vectors.indexOf(`v(vt_${p.id.toLowerCase()})`), t))
+        parts[p.id] = part
+      }
+      return { t, parts }
+    })
+    writeFileSync(join(outDir, `tran-${name}.json`), JSON.stringify({ samples: out2 }, null, 2) + '\n')
+    console.log(`wrote tran-${name}.json`)
   }
 } finally {
   rmSync(tmp, { recursive: true, force: true })

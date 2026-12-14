@@ -1,0 +1,28 @@
+{
+  "samples": [
+    {
+      "t": 0.048,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "C": {
+          "current": 0,
+          "voltage": 9
+        }
+      }
+    },
+    {
+      "t": 0.2,
+      "parts": {
+        "B": {
+          "current": 0
+        },
+        "C": {
+          "current": 0,
+          "voltage": 9
+        }
+      }
+    }
+  ]
+}
