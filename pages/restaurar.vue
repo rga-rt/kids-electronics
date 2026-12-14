@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from '#imports'
 import AvatarArt from '~/components/avatars/AvatarArt.vue'
@@ -19,6 +19,7 @@ const text = ref('')
 const busy = ref(false)
 const done = ref('')
 const failed = ref(false)
+const field = ref<HTMLTextAreaElement | null>(null)
 let unmounted = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -40,14 +41,25 @@ function readHash() {
   try { text.value = decodeURIComponent(h) } catch { text.value = h }
 }
 
+/** A pasted code is long: the field grows to show all of it instead of hiding most of it behind its own scrollbar. */
+function fit() {
+  const el = field.value
+  if (!el) return
+  el.style.height = 'auto'
+  el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+}
+watch([text, ready], () => void nextTick(fit), { flush: 'post' })
+
 onMounted(async () => {
   readHash()
   window.addEventListener('hashchange', readHash)
+  window.addEventListener('resize', fit)
   try { await profiles.load() } finally { ready.value = true }
 })
 onBeforeUnmount(() => {
   unmounted = true
   window.removeEventListener('hashchange', readHash)
+  window.removeEventListener('resize', fit)
   clearTimeout(timer)
 })
 
@@ -90,6 +102,7 @@ function leave() {
       <label for="restore-code" class="text-lg text-mist">{{ t('backup.restore.hint') }}</label>
       <textarea
         id="restore-code"
+        ref="field"
         v-model="text"
         data-restore="field"
         :readonly="busy"
