@@ -54,6 +54,7 @@ export function stepNet(
   state: Record<string, unknown>,
   warm?: Record<string, number>,
 ): { result: SolveResult; state: Record<string, unknown> } {
+  if (!Number.isFinite(h) || h <= 0) return { result: { ok: false, reason: 'no-converge' }, state }
   const now: Record<string, unknown> = {}
   for (const p of net.parts) {
     const r = MODELS[p.kind].reactive

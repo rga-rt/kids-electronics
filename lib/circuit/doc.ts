@@ -13,6 +13,7 @@ export interface CircuitDoc { parts: PlacedPart[]; wires: Wire[] }
 export interface TrayItem { kind: PlaceableKind; params?: PartParams }
 
 /** Momentary parts (button, touch pad) work only while pressed: a press is never saved, undone or redone. */
+// TODO(Task 5): remove the 'capacitor' guard below together with the PlaceableKind exclusion.
 export const isMomentary = (kind: PartKind): boolean => kind !== 'wire' && kind !== 'capacitor' && PART_DEFS[kind].momentary === true
 
 export function partIdOf(t: string): string {

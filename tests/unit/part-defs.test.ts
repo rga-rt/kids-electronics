@@ -13,6 +13,7 @@ const resistor = (rotation: PlacedPart['rotation'] = 0): PlacedPart => ({ id: 'r
 
 describe('PART_DEFS', () => {
   it('defines every placeable kind', () => {
+    // TODO(Task 5): stop skipping 'capacitor' once it has a PART_DEF.
     expect([...kinds].sort()).toEqual(Object.keys(MODELS).filter((k) => k !== 'wire' && k !== 'capacitor').sort())
   })
   it('declares the same pins as the engine model of each kind', () => {
