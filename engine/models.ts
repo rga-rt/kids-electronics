@@ -18,6 +18,11 @@ export const LED_NOMINAL_A = 0.02 // the LED's rated current: full brightness, a
 export const LDR_DARK_R = 200000 // ohms of a light sensor in the dark
 export const LDR_BRIGHT_R = 300 // ohms of a light sensor in full light
 export const TOUCH_R = 100000 // ohms: a finger across a touch pad, while it is held
+export const CAP_FARADS = [10e-6, 100e-6, 470e-6, 1000e-6] as const // the capacitances a kid can pick, in farads
+export const CAP_ESR = 0.05 // ohms: a capacitor's series resistance
+export const CAP_RATED_V = 16 // volts: above this (or CAP_REVERSE_V reversed) a capacitor is overloaded
+export const CAP_REVERSE_V = 1 // volts of reverse voltage a capacitor tolerates
+export const TRANSIENT_STEP_S = 0.004 // seconds of simulated time per step
 export const GMIN = 1e-12 // siemens from every node to its island reference
 // The NPN transistor: Ebers-Moll transport model, the same numbers as the ngspice reference (scripts/ngspice-ref.mjs).
 export const NPN_IS = 1e-14 // amps: junction saturation current
@@ -30,6 +35,12 @@ export function batteryNorton(p: NetPart): { v: number; r: number } | null {
   const v = p.params.voltage
   if (v === undefined || !(v in BATTERY_R_INT)) return null
   return { v, r: BATTERY_R_INT[v] }
+}
+
+/** A part's `farads` param, or null when it is missing or not a positive finite number. */
+export function validFarads(p: NetPart): number | null {
+  const f = p.params.farads
+  return typeof f === 'number' && Number.isFinite(f) && f > 0 ? f : null
 }
 
 /** A 0..1 param (a slider's): clamped, and `fallback` when missing, NaN or not a number. */

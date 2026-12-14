@@ -1,4 +1,4 @@
-import type { Netlist, PartResult, SolveResult } from './types'
+import type { NetPart, Netlist, PartResult, SolveResult } from './types'
 import { luSolve } from './lu'
 import { GMIN } from './models'
 import { MODELS } from './parts'
@@ -37,11 +37,65 @@ export function solve(net: Netlist, opts: { maxIter?: number } = {}): SolveResul
   }
 }
 
-function solveInner(net: Netlist, maxIter: number): SolveResult {
+/** What a time step adds to the Newton loop: the reactive parts' companion stamps, and how they report. */
+interface StepHook {
+  stamp(s: Stamper): void
+  result(p: NetPart, v: (node: string) => number): PartResult
+}
+
+/**
+ * One step of simulated time: every reactive part (the capacitor) stamps its companion model for `h` seconds from its
+ * `state` (keyed by part id; a part without one starts from `init`). `warm` seeds the Newton loop with node voltages
+ * from the previous step. Returns the new state, keyed the same way, for the reactive parts only.
+ */
+export function stepNet(
+  net: Netlist,
+  h: number,
+  state: Record<string, unknown>,
+  warm?: Record<string, number>,
+): { result: SolveResult; state: Record<string, unknown> } {
+  const now: Record<string, unknown> = {}
+  for (const p of net.parts) {
+    const r = MODELS[p.kind].reactive
+    if (r) now[p.id] = Object.prototype.hasOwnProperty.call(state, p.id) ? state[p.id] : r.init(p)
+  }
+  const hook: StepHook = {
+    stamp(s) {
+      for (const p of net.parts) MODELS[p.kind].reactive?.stamp(p, s, h, now[p.id])
+    },
+    result(p, v) {
+      const r = MODELS[p.kind].reactive
+      return r ? r.result(p, v, h, now[p.id]) : MODELS[p.kind].result(p, v)
+    },
+  }
+  let result: SolveResult
+  try {
+    result = solveInner(net, 100, hook, warm)
+  } catch {
+    result = { ok: false, reason: 'no-converge' }
+  }
+  if (!result.ok) return { result, state }
+  const nodes = result.nodes
+  const v = (n: string): number => nodes[n] ?? 0
+  const next: Record<string, unknown> = {}
+  for (const p of net.parts) {
+    const r = MODELS[p.kind].reactive
+    if (r) next[p.id] = r.next(p, v, h, now[p.id])
+  }
+  return { result, state: next }
+}
+
+function solveInner(net: Netlist, maxIter: number, hook?: StepHook, warm?: Record<string, number>): SolveResult {
   const { index, size, islands } = buildTopology(net)
   const row = (node: string): number => index.get(node) ?? -1 // -1 = reference node
 
   const x = new Float64Array(size)
+  if (warm) {
+    for (const [node, r] of index) {
+      const w = warm[node]
+      if (w !== undefined && Number.isFinite(w)) x[r] = w
+    }
+  }
   /** Node voltage in the latest solution. */
   const volt = (node: string): number => {
     const r = row(node)
@@ -91,9 +145,11 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
     model.linear?.(p, linear)
     if (model.nonlinear) nonlinear.push(model.nonlinear(p))
   }
+  hook?.stamp(linear)
+  const resultOf = (p: NetPart): PartResult => (hook ? hook.result(p, volt) : MODELS[p.kind].result(p, volt))
 
   /** Every part's current at the latest solution, in net.parts order. */
-  const partCurrents = (): Float64Array => Float64Array.from(net.parts, (p) => MODELS[p.kind].result(p, volt).current)
+  const partCurrents = (): Float64Array => Float64Array.from(net.parts, (p) => resultOf(p).current)
 
   let iterations = 0
   let converged = false
@@ -136,7 +192,7 @@ function solveInner(net: Netlist, maxIter: number): SolveResult {
 
   const parts: Record<string, PartResult> = {}
   for (const p of net.parts) {
-    const result = MODELS[p.kind].result(p, volt)
+    const result = resultOf(p)
     if (!Number.isFinite(result.current) || !Number.isFinite(result.voltage) || !Number.isFinite(result.power)) {
       return { ok: false, reason: 'no-converge' }
     }

@@ -1,6 +1,7 @@
 import type { PartKind } from '../types'
 import { battery } from './battery'
 import { buzzer } from './buzzer'
+import { capacitor } from './capacitor'
 import { contact, lamp, resistor, touch, wire } from './conductance'
 import { ldr } from './ldr'
 import { led } from './led'
@@ -28,4 +29,5 @@ export const MODELS: Record<PartKind, PartModel> = {
   touch,
   reed: contact,
   magnet,
+  capacitor,
 }
