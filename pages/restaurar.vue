@@ -17,17 +17,22 @@ const profiles = useProfilesStore()
 const ready = ref(false)
 const text = ref('')
 const busy = ref(false)
-const done = ref('')
+const restoredName = ref('')
+const done = computed(() => !!restoredName.value)
 const failed = ref(false)
 const field = ref<HTMLTextAreaElement | null>(null)
+// Shared by the yellow call-to-action buttons.
+const cta = 'flex min-h-14 w-full items-center justify-center '+
+  'rounded-2xl bg-yellow px-4 text-xl font-extrabold text-night shadow-[0_5px_0_var(--color-yellow-deep)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white'
 let unmounted = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
 // The code may be typed, pasted as text or pasted as a whole restore link; both go through the same codec.
-const result = computed(() => decodeBackup(codeFromLink(text.value) || text.value))
+const code = computed(() => codeFromLink(text.value))
+const result = computed(() => decodeBackup(code.value || text.value))
 const data = computed(() => (result.value.ok ? result.value.data : null))
 // Shorter than the `CHISPA1-` start the person is still typing or pasting: nothing is decidable yet, so say nothing.
-const typing = computed(() => (codeFromLink(text.value) || text.value.trim()).length < 8)
+const typing = computed(() => (code.value || text.value.trim()).length < 8)
 const error = computed(() => (!result.value.ok && result.value.reason !== 'empty' && !typing.value ? result.value.reason : null))
 const known = computed(() => !!data.value && profiles.profiles.some((p) => p.id === data.value!.id))
 const counts = computed(() => ({
@@ -80,21 +85,17 @@ async function restore() {
   if (unmounted) return
   // The code must not stay in the address bar: a reload would offer it again.
   if (location.hash) history.replaceState(history.state, '', location.pathname + location.search)
-  done.value = t('backup.restore.done', { name: d.name })
+  restoredName.value = d.name
   // Without saved storage the notice must stay readable: no automatic leaving, the person goes on when ready.
   if (!profiles.storageOk) return
   timer = setTimeout(() => void router.replace('/mapa'), prefersReducedMotion() ? 600 : 1400)
-}
-
-function leave() {
-  void router.push('/')
 }
 </script>
 
 <template>
   <main v-if="ready" class="relative mx-auto flex min-h-dvh w-full max-w-md flex-col gap-3 px-4 pb-8 pt-3">
     <div class="flex items-center justify-between">
-      <BackButton @back="leave" />
+      <BackButton @back="router.push('/')" />
       <LanguageSwitch />
     </div>
     <NotSavedNotice v-if="!profiles.storageOk && done" />
@@ -131,18 +132,18 @@ function leave() {
         type="button"
         data-restore="go"
         :disabled="!data || busy"
-        class="flex min-h-14 w-full items-center justify-center rounded-2xl bg-yellow px-4 text-xl font-extrabold text-night shadow-[0_5px_0_var(--color-yellow-deep)] transition-transform duration-150 active:scale-95 disabled:opacity-40 disabled:shadow-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+        :class="[cta, 'disabled:opacity-40 disabled:shadow-none']"
         @click="restore"
       >{{ t('backup.restore.button') }}</button>
       <p data-restore="homeScreen" class="text-base text-mist">{{ t('backup.restore.homeScreen') }}</p>
     </template>
     <template v-else>
-      <p data-restore="done" role="status" class="rounded-3xl border-2 border-lime bg-panel p-4 text-center text-2xl font-extrabold text-lime">{{ done }}</p>
+      <p data-restore="done" role="status" class="rounded-3xl border-2 border-lime bg-panel p-4 text-center text-2xl font-extrabold text-lime">{{ t('backup.restore.done', { name: restoredName }) }}</p>
       <button
         v-if="!profiles.storageOk"
         type="button"
         data-restore="map"
-        class="flex min-h-14 w-full items-center justify-center rounded-2xl bg-yellow px-4 text-xl font-extrabold text-night shadow-[0_5px_0_var(--color-yellow-deep)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+        :class="cta"
         @click="router.replace('/mapa')"
       >{{ t('backup.restore.toMap') }}</button>
     </template>

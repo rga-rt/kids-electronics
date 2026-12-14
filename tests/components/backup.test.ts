@@ -32,7 +32,7 @@ describe('the QR', () => {
     const text = 'https://example.com/restaurar#CHISPA1-ABCDE-12345'
     const q = qrcode(0, 'L'); q.addData(text, 'Byte'); q.make()
     const n = q.getModuleCount()
-    const w = await mountSuspended(QrCode, { props: { text } })
+    const w = await mountSuspended(QrCode, { props: { matrix: qrMatrix(text)! } })
     const svg = w.find('svg')
     expect(svg.attributes('aria-hidden')).toBe('true')
     expect(svg.attributes('shape-rendering')).toBe('crispEdges')
@@ -43,11 +43,9 @@ describe('the QR', () => {
     expect(cells.every(([x, y]) => x >= 4 && y >= 4 && x < n + 4 && y < n + 4)).toBe(true)
     expect(qrMatrix(text)!.length).toBe(n)
   })
-  it('renders nothing for text too long for a QR', async () => {
+  it('has no matrix for text too long for a QR', () => {
     expect(qrMatrix('a'.repeat(2953))).not.toBeNull()
     expect(qrMatrix('a'.repeat(2954))).toBeNull()
-    const w = await mountSuspended(QrCode, { props: { text: 'a'.repeat(3000) } })
-    expect(w.find('svg').exists()).toBe(false)
   })
 })
 
@@ -86,7 +84,7 @@ describe('the save screen and the reminder', () => {
     await s.create('Sofi', 10, 'lumi')
     const w = await openRespaldo()
     expect(w.find('[data-backup-name]').text()).toBe('Sofi')
-    expect(w.find('[data-backup-code]').text()).toBe(s.backupCode())
+    expect(w.find('[data-backup-code]').text()).toBe(s.backupCode)
     expect(w.text()).toContain('Guarda esto en un lugar seguro. Con él puedes recuperar el progreso de Sofi en otro dispositivo.')
     expect(w.find('[data-topbar-avatar]').exists()).toBe(true)
     expect(w.find('svg[data-qr]').exists()).toBe(true)
@@ -105,7 +103,7 @@ describe('the save screen and the reminder', () => {
     s.progress!.backupAt = undefined
     await btn.trigger('click')
     await until(() => !!s.progress?.backupAt)
-    expect(writeText).toHaveBeenCalledWith(s.backupCode())
+    expect(writeText).toHaveBeenCalledWith(s.backupCode)
     expect(w.find('[data-backup-copied]').text()).toBe('Código copiado')
     w.unmount()
   })
@@ -145,13 +143,13 @@ describe('the save screen and the reminder', () => {
     const s = useProfilesStore()
     await s.create('Sofi', 10, 'lumi')
     let w = await openRespaldo()
-    expect(w.findComponent(QrCode).props('text')).toBe(backupLink(s.backupCode(), location.origin))
+    expect(w.findComponent(QrCode).props('matrix')).toEqual(qrMatrix(backupLink(s.backupCode, location.origin)))
     w.unmount()
     const real = window.location
     vi.stubGlobal('location', { origin: 'null' })
     w = await openRespaldo()
     expect(w.find('svg[data-qr]').exists()).toBe(false)
-    expect(w.find('[data-backup-code]').text()).toBe(s.backupCode())
+    expect(w.find('[data-backup-code]').text()).toBe(s.backupCode)
     w.unmount()
     vi.stubGlobal('location', real)
   })
@@ -163,7 +161,7 @@ describe('the save screen and the reminder', () => {
     const w = await openRespaldo()
     await w.find('[data-backup="copy"]').trigger('click')
     await until(() => w.find('[data-backup-copied]').text() !== '')
-    expect(getSelection()?.toString()).toContain(s.backupCode())
+    expect(getSelection()?.toString()).toContain(s.backupCode)
     w.unmount()
   })
 
@@ -171,7 +169,7 @@ describe('the save screen and the reminder', () => {
     const s = useProfilesStore()
     await s.create('Sofi', 10, 'lumi')
     const spy = vi.spyOn as (...a: unknown[]) => { mockReturnValue(v: unknown): unknown }
-    spy(s, 'backupCode', 'get').mockReturnValue(() => 'X'.repeat(3000))
+    spy(s, 'backupCode', 'get').mockReturnValue('X'.repeat(3000))
     const w = await openRespaldo()
     expect(w.find('[data-backup-code]').text()).toBe('X'.repeat(3000))
     expect(w.find('svg[data-qr]').exists()).toBe(false)

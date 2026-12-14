@@ -528,15 +528,15 @@ describe('profiles store', () => {
       s.activeId = 'x'
       s.progress = { profileId: 'x', projects: { p: { stars: 1, hintsUsed: 0, completedAt: 1 } } }
       expect(s.loaded).toBe(false)
-      expect(s.needsBackupReminder(true)).toBe(false)
+      expect(s.needsBackupReminder).toBe(false)
     })
 
     it('backupCode is the active code and empty without a profile', async () => {
       const s = await freshStore()
-      expect(s.backupCode()).toBe('')
+      expect(s.backupCode).toBe('')
       await s.mergeBackup(data())
-      expect(s.backupCode()).toMatch(/^CHISPA1-/)
-      expect(decodeBackup(s.backupCode())).toMatchObject({ ok: true, data: { id: 'rem-1', name: 'Sofi' } })
+      expect(s.backupCode).toMatch(/^CHISPA1-/)
+      expect(decodeBackup(s.backupCode)).toMatchObject({ ok: true, data: { id: 'rem-1', name: 'Sofi' } })
     })
 
     it('markBackedUp is per profile, and every action keeps the others fields', async () => {
@@ -564,7 +564,10 @@ describe('profiles store', () => {
       expect(s.progress).toBeNull()
       await s.create('A', 9, 'chispa')
       await Promise.all([s.markBackedUp(), s.markBackedUp()])
-      expect(s.progress!.backupAt).toBeTypeOf('number')
+      const at = s.progress!.backupAt
+      expect(at).toBeTypeOf('number')
+      await s.markBackedUp()
+      expect(s.progress!.backupAt).toBe(at)
     })
 
     it('markBackedUp survives a failing write in memory', async () => {
@@ -577,18 +580,17 @@ describe('profiles store', () => {
       expect(s.storageOk).toBe(false)
     })
 
-    it('needsBackupReminder: only iOS, with stars, and no backup yet', async () => {
+    it('needsBackupReminder: with stars, and no backup yet', async () => {
       const s = await freshStore()
-      expect(s.needsBackupReminder(true)).toBe(false)
+      expect(s.needsBackupReminder).toBe(false)
       await s.create('A', 9, 'chispa')
-      expect(s.needsBackupReminder(true)).toBe(false)
+      expect(s.needsBackupReminder).toBe(false)
       await s.recordProject('p1', 0, 0)
-      expect(s.needsBackupReminder(true)).toBe(false)
+      expect(s.needsBackupReminder).toBe(false)
       await s.recordProject('p2', 1, 0)
-      expect(s.needsBackupReminder(true)).toBe(true)
-      expect(s.needsBackupReminder(false)).toBe(false)
+      expect(s.needsBackupReminder).toBe(true)
       await s.markBackedUp()
-      expect(s.needsBackupReminder(true)).toBe(false)
+      expect(s.needsBackupReminder).toBe(false)
     })
   })
 })

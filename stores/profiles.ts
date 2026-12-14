@@ -13,10 +13,11 @@ const ACTIVE_KEY = 'chispa-active'
 let opening: Promise<Storage> | null = null
 let loading: Promise<void> | null = null
 /** `select` and `mergeBackup` run one after another in call order, so the last one called leaves the kid in play and no merge overwrites another. */
-let turn: Promise<unknown> = Promise.resolve()
+let turn: Promise<void> = Promise.resolve()
+const noop = () => {}
 function inTurn<T>(fn: () => Promise<T>): Promise<T> {
-  const run = turn.then(fn, fn)
-  turn = run.catch(() => {})
+  const run = turn.then(fn)
+  turn = run.then(noop, noop)
   return run
 }
 
@@ -68,18 +69,14 @@ export const useProfilesStore = defineStore('profiles', {
       return ![...WORLD_1_IDS].some((id) => (done[id]?.stars ?? 0) > 0)
     },
     /** The active profile's progress code; '' without a profile or its progress. */
-    backupCode(s): () => string {
-      return () => {
-        const p = s.profiles.find((x) => x.id === s.activeId)
-        return p && s.progress ? encodeBackup(p, s.progress) : ''
-      }
+    backupCode(): string {
+      const p = this.active
+      return p && this.progress ? encodeBackup(p, this.progress) : ''
     },
-    /** iPhone/iPad only: the kid has finished something and the code was never saved. */
-    needsBackupReminder(s): (ios: boolean) => boolean {
-      return (ios) => {
-        if (!ios || !s.loaded || !s.activeId || !s.progress || s.progress.backupAt) return false
-        return Object.values(s.progress.projects).some((p) => p.stars > 0)
-      }
+    /** The kid has finished something and the code was never saved (the page adds the iOS check). */
+    needsBackupReminder(s): boolean {
+      if (!s.loaded || !s.activeId || !s.progress || s.progress.backupAt) return false
+      return Object.values(s.progress.projects).some((p) => p.stars > 0)
     },
   },
   actions: {
@@ -122,9 +119,7 @@ export const useProfilesStore = defineStore('profiles', {
       return inTurn(async () => {
         if (!this.profiles.some((p) => p.id === id)) return
         const st = await this.store()
-        this.progress = await st.getProgress(id)
-        this.activeId = id
-        writeActive(id)
+        this.activate(await st.getProgress(id))
       })
     },
     async remove(id: string) {
@@ -178,6 +173,7 @@ export const useProfilesStore = defineStore('profiles', {
     async markBackedUp() {
       if (!this.activeId) return
       const progress = this.progressOf(this.activeId)
+      if (progress.backupAt) return
       progress.backupAt = Date.now()
       await this.persist(progress)
     },
@@ -191,9 +187,10 @@ export const useProfilesStore = defineStore('profiles', {
         const now = Date.now()
         const st = await this.store()
         const existing = this.profiles.find((p) => p.id === data.id)
-        const progress: Progress = !existing
-          ? { profileId: data.id, projects: {} }
-          : existing.id === this.activeId ? this.progressOf(data.id) : await st.getProgress(data.id)
+        let progress: Progress
+        if (!existing) progress = { profileId: data.id, projects: {} }
+        else if (data.id === this.activeId) progress = this.progressOf(data.id)
+        else progress = await st.getProgress(data.id)
         for (const [id, n] of Object.entries(data.projects)) {
           const old = progress.projects[id]
           if (!old ? n.stars > 0 : n.stars > old.stars || (n.stars === old.stars && n.hintsUsed < old.hintsUsed)) {
@@ -206,18 +203,19 @@ export const useProfilesStore = defineStore('profiles', {
         }
         if (Object.keys(badges).length) progress.badges = badges
         if (!progress.world1Choice && data.world1Choice) progress.world1Choice = data.world1Choice
+        let added: Profile | null = null
         if (!existing) {
-          const p: Profile = { id: data.id, name: data.name, age: data.age, avatar: data.avatar, muted: false, createdAt: now }
-          this.profiles.push(p)
-          this.activate(progress)
-          try { await st.saveProfile(p) } catch { this.storageOk = false }
-        } else {
-          this.activate(progress)
+          added = { id: data.id, name: data.name, age: data.age, avatar: data.avatar, muted: false, createdAt: now }
+          this.profiles.push(added)
+        }
+        this.activate(progress)
+        if (added) {
+          try { await st.saveProfile(added) } catch { this.storageOk = false }
         }
         await this.persist(progress)
         // After the save, and never awaited: the browser may wait on a prompt, and the progress is already safe.
-        if (!existing && this.profiles.length === 1) void requestPersistent()
-        return { created: !existing }
+        if (added && this.profiles.length === 1) void requestPersistent()
+        return { created: !!added }
       })
     },
     /** Makes the profile of `progress` the one in play, synchronously. */

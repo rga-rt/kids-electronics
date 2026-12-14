@@ -17,11 +17,11 @@ const block = ref<HTMLElement | null>(null)
 // '': nothing yet, 'copied': it is on the clipboard, 'select': only selected, the person copies it.
 const status = ref<'' | 'copied' | 'select'>('')
 
-const code = computed(() => (profiles.loaded && profiles.active ? profiles.backupCode() : ''))
+const code = computed(() => profiles.backupCode)
 // Only a web origin makes a link worth scanning (a file:// page has origin "null").
-const link = computed(() => (code.value && typeof location !== 'undefined' && /^https?:\/\//.test(location.origin) ? backupLink(code.value, location.origin) : ''))
-// A link too long for the generator shows no QR; the code stays.
-const hasQr = computed(() => !!link.value && qrMatrix(link.value) !== null)
+const link = computed(() => (code.value && /^https?:\/\//.test(location.origin) ? backupLink(code.value, location.origin) : ''))
+// Built once; a link too long for the generator gives null and shows no QR, the code stays.
+const matrix = computed(() => (link.value ? qrMatrix(link.value) : null))
 
 onMounted(async () => {
   if (!profiles.loaded) await profiles.load()
@@ -89,8 +89,8 @@ async function copy() {
           @click="copy"
         >{{ t('backup.copy') }}</button>
         <p data-backup-copied role="status" class="min-h-7 text-lg font-bold text-cyan">{{ status === 'copied' ? t('backup.copied') : status === 'select' ? t('backup.select') : '' }}</p>
-        <div v-if="hasQr" class="flex flex-col items-center gap-1">
-          <QrCode :text="link" />
+        <div v-if="matrix" class="flex flex-col items-center gap-1">
+          <QrCode :matrix="matrix" />
           <p class="text-center text-lg text-mist">{{ t('backup.qr') }}</p>
         </div>
       </div>

@@ -1,5 +1,5 @@
 /** The slice of `navigator` the check reads, so tests can hand in their own. */
-export interface NavLike {
+interface NavLike {
   userAgent?: string
   platform?: string
   maxTouchPoints?: number

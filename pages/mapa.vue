@@ -105,7 +105,7 @@ function centre(box: HTMLElement, el: Element) {
     </TopBar>
     <main ref="root" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2">
       <SkipOffer v-if="profiles.loaded && profiles.offerSkip" @yes="answer('skip', RECOMMENDED)" @no="answer('start', RECOMMENDED)" />
-      <BackupReminder v-if="profiles.loaded && ios && !reminderDismissed && profiles.needsBackupReminder(true)" />
+      <BackupReminder v-if="ios && !reminderDismissed && profiles.needsBackupReminder" />
       <WorldMap
         :worlds="WORLDS"
         :progress="profiles.progress?.projects ?? {}"

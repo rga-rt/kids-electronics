@@ -16,8 +16,8 @@ export interface BackupData {
   world1Choice?: World1Choice
 }
 
-export type BackupFailure = 'empty' | 'version' | 'checksum' | 'format' | 'tooLong'
-export type BackupResult = { ok: true; data: BackupData } | { ok: false; reason: BackupFailure }
+type BackupFailure = 'empty' | 'version' | 'checksum' | 'format' | 'tooLong'
+type BackupResult = { ok: true; data: BackupData } | { ok: false; reason: BackupFailure }
 
 // FORMAT FREEZE: the prefix, alphabet, CRC, check character, byte layout and hash16 below are what every saved
 // code depends on. Never change any of them without moving to CHISPA2 and keeping a CHISPA1 decoder.
