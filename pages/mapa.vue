@@ -74,7 +74,7 @@ function centre(box: HTMLElement, el: Element) {
     <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name" class="flex-wrap">
       <h2 class="truncate text-2xl font-extrabold text-lime">{{ t('map.hello', { name: profiles.active.name }) }}</h2>
       <template #actions>
-        <div class="flex shrink-0 gap-2 max-[599px]:order-last max-[599px]:mb-1 max-[599px]:basis-full">
+        <div class="flex shrink-0 flex-wrap gap-2 max-[767px]:order-last max-[767px]:mb-1 max-[767px]:basis-full">
           <NuxtLink
             to="/taller"
             data-action="sandbox"
@@ -92,6 +92,14 @@ function centre(box: HTMLElement, el: Element) {
             <AlbumIcon class="size-6" />
             {{ t('album.count', { n: profiles.found.size, total: DISCOVERY_COUNT }) }}
           </NuxtLink>
+          <NuxtLink
+            to="/respaldo"
+            data-action="backup"
+            :class="[action, 'bg-lime max-[767px]:basis-full']"
+          >
+            <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z" /><path d="M8 4v5h7V4M8 20v-6h8v6" /></svg>
+            {{ t('backup.button') }}
+          </NuxtLink>
         </div>
       </template>
     </TopBar>
@@ -105,11 +113,6 @@ function centre(box: HTMLElement, el: Element) {
         :skip-world1="profiles.world1Choice === 'skip'"
         @back="answer('start', firstNode)"
       />
-      <NuxtLink
-        to="/respaldo"
-        data-action="backup"
-        class="mx-auto mb-2 mt-4 flex min-h-12 w-full max-w-md items-center justify-center rounded-2xl border-2 border-edge bg-panel px-4 text-lg font-extrabold text-white shadow-[0_4px_0_var(--edge)] focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
-      >{{ t('backup.button') }}</NuxtLink>
     </main>
   </div>
 </template>

@@ -77,3 +77,30 @@ test('390×844: the tall map scrolls under a Taller libre button that stays put,
   await expect(page.locator('[data-node="w2-p5"]')).toBeInViewport({ ratio: 1 })
   await expect(page.locator('[data-node="w1-p1"]')).not.toBeInViewport()
 })
+
+for (const [width, height] of [[390, 844], [360, 740], [1024, 600]] as const) {
+  for (const lang of ['es', 'en'] as const) {
+    // The save link lives in the fixed header: on screen at first paint, labelled, big, clear of the other controls.
+    test(`${width}×${height} ${lang}: "Guardar mi progreso" is in the header at first paint, 44 px tall, clear of the other controls`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await openMap(page)
+      if (lang === 'en') await page.locator('[data-action="language"]').tap()
+      const save = page.locator('[data-action="backup"]')
+      await expect(save).toContainText(lang === 'es' ? 'Guardar mi progreso' : 'Save my progress')
+      const b = (await save.boundingBox())!
+      expect(b.height).toBeGreaterThanOrEqual(44)
+      expect(b.x).toBeGreaterThanOrEqual(0)
+      expect(b.x + b.width).toBeLessThanOrEqual(width)
+      expect(b.y + b.height).toBeLessThanOrEqual(height)
+      const header = (await page.locator('header').boundingBox())!
+      expect(b.y + b.height).toBeLessThanOrEqual(header.y + header.height + 0.5)
+      for (const other of ['sandbox', 'discoveries', 'mute', 'language']) {
+        const o = (await page.locator(`[data-action="${other}"]`).boundingBox())!
+        expect(b.x < o.x + o.width - 0.5 && o.x < b.x + b.width - 0.5 && b.y < o.y + o.height - 0.5 && o.y < b.y + b.height - 0.5, other).toBe(false)
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await save.tap()
+      await page.waitForURL(/\/respaldo$/)
+    })
+  }
+}

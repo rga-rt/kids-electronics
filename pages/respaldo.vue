@@ -14,10 +14,12 @@ const { t } = useI18n()
 const router = useRouter()
 const profiles = useProfilesStore()
 const block = ref<HTMLElement | null>(null)
-const copied = ref(false)
+// '': nothing yet, 'copied': it is on the clipboard, 'select': only selected, the person copies it.
+const status = ref<'' | 'copied' | 'select'>('')
 
 const code = computed(() => (profiles.loaded && profiles.active ? profiles.backupCode() : ''))
-const link = computed(() => (code.value && typeof location !== 'undefined' ? backupLink(code.value, location.origin) : ''))
+// Only a web origin makes a link worth scanning (a file:// page has origin "null").
+const link = computed(() => (code.value && typeof location !== 'undefined' && /^https?:\/\//.test(location.origin) ? backupLink(code.value, location.origin) : ''))
 // A link too long for the generator shows no QR; the code stays.
 const hasQr = computed(() => !!link.value && qrMatrix(link.value) !== null)
 
@@ -28,8 +30,13 @@ onMounted(async () => {
     return
   }
   // Showing the code counts as backing up.
-  await profiles.markBackedUp()
+  await saved()
 })
+
+/** A failed save must not break the screen: the not-saved notice already tells the story. */
+async function saved() {
+  try { await profiles.markBackedUp() } catch { /* storage denied */ }
+}
 
 function select() {
   const el = block.value
@@ -43,15 +50,17 @@ function select() {
 
 async function copy() {
   const text = code.value
+  let done = false
   try {
     await navigator.clipboard.writeText(text)
+    done = true
   } catch {
-    // No clipboard API (or refused): select the text and try the old way; at worst it stays selected.
+    // No clipboard API (or refused): select the text and try the old way; execCommand returns false when it fails.
     select()
-    try { document.execCommand('copy') } catch { /* selected is enough */ }
+    try { done = document.execCommand('copy') } catch { /* selected is enough */ }
   }
-  copied.value = true
-  await profiles.markBackedUp()
+  status.value = done ? 'copied' : 'select'
+  await saved()
 }
 </script>
 
@@ -79,7 +88,7 @@ async function copy() {
           class="flex min-h-12 w-full items-center justify-center rounded-2xl bg-lime px-4 text-lg font-extrabold text-night shadow-[0_4px_0_var(--edge)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
           @click="copy"
         >{{ t('backup.copy') }}</button>
-        <p data-backup-copied role="status" class="min-h-7 text-lg font-bold text-cyan">{{ copied ? t('backup.copied') : '' }}</p>
+        <p data-backup-copied role="status" class="min-h-7 text-lg font-bold text-cyan">{{ status === 'copied' ? t('backup.copied') : status === 'select' ? t('backup.select') : '' }}</p>
         <div v-if="hasQr" class="flex flex-col items-center gap-1">
           <QrCode :text="link" />
           <p class="text-center text-lg text-mist">{{ t('backup.qr') }}</p>

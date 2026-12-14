@@ -22,6 +22,9 @@ describe('isIosSafari', () => {
   ] as const)('%s', (_, nav, want) => {
     expect(isIosSafari(nav, undefined)).toBe(want)
   })
+  it('an explicit standalone answer overrides navigator.standalone', () => {
+    expect(isIosSafari({ userAgent: IPHONE, platform: 'iPhone', maxTouchPoints: 5, standalone: true }, false)).toBe(true)
+  })
   it('is false when the display mode says standalone', () => {
     expect(isIosSafari({ userAgent: IPHONE, platform: 'iPhone', maxTouchPoints: 5 }, true)).toBe(false)
     expect(isIosSafari({ userAgent: IPHONE, platform: 'iPhone', maxTouchPoints: 5 }, false)).toBe(true)

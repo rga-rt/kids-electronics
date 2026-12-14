@@ -13,8 +13,9 @@ export interface NavLike {
 export function isIosSafari(nav?: NavLike, standalone?: boolean): boolean {
   const n: NavLike | undefined = nav ?? (typeof navigator === 'undefined' ? undefined : (navigator as NavLike))
   if (!n) return false
+  // An explicit answer (true or false) wins over what the browser reports.
   const installed = standalone ?? (n.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches))
-  if (installed || n.standalone === true) return false
+  if (installed) return false
   const ua = n.userAgent ?? ''
   if (/iPhone|iPad|iPod/.test(ua)) return true
   return n.platform === 'MacIntel' && (n.maxTouchPoints ?? 0) > 1

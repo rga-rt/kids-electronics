@@ -17,7 +17,7 @@ const path = computed(() => {
 </script>
 
 <template>
-  <svg v-if="matrix" data-qr :viewBox="`0 0 ${size} ${size}`" aria-hidden="true" shape-rendering="crispEdges" class="aspect-square w-full max-w-72 rounded-xl">
+  <svg v-if="matrix" data-qr :viewBox="`0 0 ${size} ${size}`" aria-hidden="true" shape-rendering="crispEdges" class="aspect-square w-full max-w-sm rounded-xl">
     <rect :width="size" :height="size" fill="#fff" />
     <path :d="path" fill="#000" />
   </svg>

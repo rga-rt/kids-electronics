@@ -178,6 +178,7 @@
     "codeLabel": "Código de progreso",
     "copy": "Copiar código",
     "copied": "Código copiado",
+    "select": "Selecciona el código y cópialo.",
     "qr": "O escanea este QR con la cámara del otro dispositivo.",
     "button": "Guardar mi progreso",
     "reminder": {

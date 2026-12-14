@@ -20,6 +20,7 @@ describe('backup strings', () => {
   it('have the same keys in both languages and the binding sentence', () => {
     expect(flat(es.backup).sort()).toEqual(flat(en.backup).sort())
     expect(es.backup.hint).toBe('Guarda esto en un lugar seguro. Con él puedes recuperar el progreso de {name} en otro dispositivo.')
+    expect(es.backup.select).toBe('Selecciona el código y cópialo.')
     expect(es.backup.copy).toBe('Copiar código')
     expect(es.backup.button).toBe('Guardar mi progreso')
     expect(es.backup.reminder.later).toBe('Ahora no')
@@ -107,6 +108,52 @@ describe('the save screen and the reminder', () => {
     expect(writeText).toHaveBeenCalledWith(s.backupCode())
     expect(w.find('[data-backup-copied]').text()).toBe('Código copiado')
     w.unmount()
+  })
+
+  it('says "copied" only when something was copied', async () => {
+    const s = useProfilesStore()
+    await s.create('Sofi', 10, 'lumi')
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true })
+    const exec = vi.fn().mockReturnValue(false)
+    Object.defineProperty(document, 'execCommand', { value: exec, configurable: true })
+    const w = await openRespaldo()
+    await w.find('[data-backup="copy"]').trigger('click')
+    await until(() => w.find('[data-backup-copied]').text() !== '')
+    expect(w.find('[data-backup-copied]').text()).toBe('Selecciona el código y cópialo.')
+    exec.mockReturnValue(true)
+    await w.find('[data-backup="copy"]').trigger('click')
+    await until(() => w.find('[data-backup-copied]').text() === 'Código copiado')
+    Reflect.deleteProperty(document, 'execCommand')
+    w.unmount()
+  })
+
+  it('a failing save does not break the screen or the copy', async () => {
+    const s = useProfilesStore()
+    await s.create('Sofi', 10, 'lumi')
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const mark = vi.spyOn(s, 'markBackedUp').mockRejectedValue(new Error('denied'))
+    const w = await openRespaldo()
+    await until(() => mark.mock.calls.length > 0)
+    await w.find('[data-backup="copy"]').trigger('click')
+    await until(() => w.find('[data-backup-copied]').text() === 'Código copiado')
+    expect(w.find('[data-backup-code]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('hands the QR the restore link, and shows none for a non-web origin', async () => {
+    const s = useProfilesStore()
+    await s.create('Sofi', 10, 'lumi')
+    let w = await openRespaldo()
+    expect(w.findComponent(QrCode).props('text')).toBe(backupLink(s.backupCode(), location.origin))
+    w.unmount()
+    const real = window.location
+    vi.stubGlobal('location', { origin: 'null' })
+    w = await openRespaldo()
+    expect(w.find('svg[data-qr]').exists()).toBe(false)
+    expect(w.find('[data-backup-code]').text()).toBe(s.backupCode())
+    w.unmount()
+    vi.stubGlobal('location', real)
   })
 
   it('falls back to selecting the text without a clipboard', async () => {
