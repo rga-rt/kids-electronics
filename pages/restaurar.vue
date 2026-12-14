@@ -67,6 +67,8 @@ async function restore() {
   // The code must not stay in the address bar: a reload would offer it again.
   if (location.hash) history.replaceState(history.state, '', location.pathname + location.search)
   done.value = t('backup.restore.done', { name: d.name })
+  // Without saved storage the notice must stay readable: no automatic leaving, the person goes on when ready.
+  if (!profiles.storageOk) return
   timer = setTimeout(() => void router.replace('/mapa'), prefersReducedMotion() ? 600 : 1400)
 }
 
@@ -118,6 +120,15 @@ function leave() {
         @click="restore"
       >{{ t('backup.restore.button') }}</button>
     </template>
-    <p v-else data-restore="done" role="status" class="rounded-3xl border-2 border-lime bg-panel p-4 text-center text-2xl font-extrabold text-lime">{{ done }}</p>
+    <template v-else>
+      <p data-restore="done" role="status" class="rounded-3xl border-2 border-lime bg-panel p-4 text-center text-2xl font-extrabold text-lime">{{ done }}</p>
+      <button
+        v-if="!profiles.storageOk"
+        type="button"
+        data-restore="map"
+        class="flex min-h-14 w-full items-center justify-center rounded-2xl bg-yellow px-4 text-xl font-extrabold text-night shadow-[0_5px_0_var(--color-yellow-deep)] transition-transform duration-150 active:scale-95 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+        @click="router.replace('/mapa')"
+      >{{ t('backup.restore.toMap') }}</button>
+    </template>
   </main>
 </template>

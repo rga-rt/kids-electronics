@@ -46,7 +46,12 @@ describe('the restore screen', () => {
   it('works with no profile: previews a pasted code, then restores once and goes to the map', async () => {
     const s = useProfilesStore()
     expect(s.profiles).toHaveLength(0)
-    const merge = vi.spyOn(s, 'mergeBackup')
+    const real = s.mergeBackup.bind(s)
+    const merge = vi.spyOn(s, 'mergeBackup').mockImplementation(async (d) => {
+      const r = await real(d)
+      s.storageOk = true
+      return r
+    })
     const w = await open()
     const go = w.find('[data-restore="go"]')
     expect(go.attributes('disabled')).toBeDefined()
@@ -177,14 +182,38 @@ describe('the restore screen', () => {
     w.unmount()
   })
 
-  it('shows the not-saved notice when storage failed', async () => {
+  it('keeps the not-saved notice and waits for the button when storage failed', async () => {
     const w = await open()
     await paste(w, CODE)
     await w.find('[data-restore="go"]').trigger('click')
     await until(() => w.find('[data-restore="done"]').exists())
     expect(useProfilesStore().storageOk).toBe(false)
     expect(w.find('[data-notice="not-saved"]').exists()).toBe(true)
+    await new Promise((r) => setTimeout(r, 1700))
+    expect(useRouter().currentRoute.value.path).toBe('/restaurar')
+    const btn = w.find('[data-restore="map"]')
+    expect(btn.text()).toBe('Ir al mapa')
+    expect(btn.classes()).toContain('min-h-14')
+    await btn.trigger('click')
+    await until(() => useRouter().currentRoute.value.path === '/mapa')
+    expect(useRouter().currentRoute.value.path).toBe('/mapa')
     w.unmount()
+  })
+
+  it('does not navigate when the page is gone before the import finishes', async () => {
+    const s = useProfilesStore()
+    let finish!: (v: { created: boolean }) => void
+    vi.spyOn(s, 'mergeBackup').mockReturnValue(new Promise((r) => { finish = r }))
+    s.storageOk = true
+    const w = await open()
+    await paste(w, CODE)
+    await w.find('[data-restore="go"]').trigger('click')
+    w.unmount()
+    const spy = vi.spyOn(globalThis, 'setTimeout')
+    finish({ created: true })
+    await new Promise((r) => setTimeout(r, 1700))
+    expect(useRouter().currentRoute.value.path).toBe('/restaurar')
+    expect(spy.mock.calls.some(([, ms]) => ms === 1400 || ms === 600)).toBe(false)
   })
 
   it('has the English texts', async () => {
