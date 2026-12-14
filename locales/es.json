@@ -199,6 +199,7 @@
       "fresh": "Es un jugador nuevo en este dispositivo. Lo vamos a crear.",
       "button": "Recuperar",
       "done": "¡Listo! Recuperamos el progreso de {name}.",
+      "importFailed": "No pudimos guardar el progreso. Inténtalo de nuevo.",
       "error": {
         "version": "Este código es de otra versión de Chispa. Pídele a tu familiar uno nuevo.",
         "checksum": "Hay un error de escritura en el código. Revisa que esté completo y vuelve a intentarlo.",

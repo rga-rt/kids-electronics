@@ -18,6 +18,8 @@ const ready = ref(false)
 const text = ref('')
 const busy = ref(false)
 const done = ref('')
+const failed = ref(false)
+let unmounted = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
 // The code may be typed, pasted as text or pasted as a whole restore link; both go through the same codec.
@@ -33,16 +35,18 @@ const counts = computed(() => ({
 /** The QR link carries the code in the address: fill the field from it, and look again if it changes. */
 function readHash() {
   const h = typeof location === 'undefined' ? '' : location.hash.slice(1)
-  if (h) text.value = decodeURIComponent(h)
+  if (!h) return
+  // A link mangled by a messaging app may hold a broken escape: the raw text still works, the codec cleans it.
+  try { text.value = decodeURIComponent(h) } catch { text.value = h }
 }
 
 onMounted(async () => {
   readHash()
   window.addEventListener('hashchange', readHash)
-  await profiles.load()
-  ready.value = true
+  try { await profiles.load() } finally { ready.value = true }
 })
 onBeforeUnmount(() => {
+  unmounted = true
   window.removeEventListener('hashchange', readHash)
   clearTimeout(timer)
 })
@@ -51,12 +55,15 @@ async function restore() {
   const d = data.value
   if (!d || busy.value) return
   busy.value = true
+  failed.value = false
   try {
     await profiles.mergeBackup(d)
   } catch {
     busy.value = false
+    failed.value = true
     return
   }
+  if (unmounted) return
   // The code must not stay in the address bar: a reload would offer it again.
   if (location.hash) history.replaceState(history.state, '', location.pathname + location.search)
   done.value = t('backup.restore.done', { name: d.name })
@@ -83,6 +90,8 @@ function leave() {
         id="restore-code"
         v-model="text"
         data-restore="field"
+        :readonly="busy"
+        @input="failed = false"
         rows="4"
         autocomplete="off"
         autocapitalize="characters"
@@ -90,6 +99,7 @@ function leave() {
         :placeholder="t('backup.restore.placeholder')"
         class="w-full rounded-2xl border-[3px] border-cyan bg-night-3 p-3 font-mono text-xl font-bold leading-snug text-white outline-none placeholder:text-white/30 focus-visible:border-white"
       />
+      <p v-if="failed" data-restore="failed" role="alert" class="text-lg font-bold text-yellow">{{ t('backup.restore.importFailed') }}</p>
       <p v-if="error" data-restore="error" role="alert" class="text-lg font-bold text-yellow">{{ t(`backup.restore.error.${error}`) }}</p>
 
       <section v-if="data" data-restore="preview" class="flex flex-col items-center gap-2 rounded-3xl border-2 border-edge bg-panel p-4 text-center">

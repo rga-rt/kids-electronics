@@ -132,6 +132,51 @@ describe('the restore screen', () => {
     w.unmount()
   })
 
+  it('a broken escape in the hash does not blank the page, and an encoded valid code still previews', async () => {
+    location.hash = '%E0%A4%A'
+    let w = await open()
+    expect(w.find('[data-restore="field"]').exists()).toBe(true)
+    w.unmount()
+    location.hash = CODE.replace(/-/g, '%2D')
+    w = await open()
+    expect(w.find('[data-restore="name"]').text()).toBe('Sofi')
+    w.unmount()
+  })
+
+  it('passes the previewed data to mergeBackup and keeps the hash after an error', async () => {
+    const s = useProfilesStore()
+    const merge = vi.spyOn(s, 'mergeBackup').mockRejectedValueOnce(new Error('boom'))
+    location.hash = CODE
+    const w = await open()
+    const go = w.find('[data-restore="go"]')
+    await go.trigger('click')
+    await until(() => w.find('[data-restore="failed"]').exists())
+    expect(w.find('[data-restore="failed"]').text()).toBe('No pudimos guardar el progreso. Inténtalo de nuevo.')
+    expect(w.find('[data-restore="failed"]').attributes('role')).toBe('alert')
+    expect(location.hash).toBe('#' + CODE)
+    expect(w.find('[data-restore="done"]').exists()).toBe(false)
+    expect(useRouter().currentRoute.value.path).toBe('/restaurar')
+    expect(go.attributes('disabled')).toBeUndefined()
+    await go.trigger('click')
+    await until(() => w.find('[data-restore="done"]').exists())
+    expect(merge).toHaveBeenCalledTimes(2)
+    expect(merge.mock.calls[1]![0]).toMatchObject({ id: 'rem-1', name: 'Sofi', age: 9 })
+    expect(w.find('[data-restore="failed"]').exists()).toBe(false)
+    expect(location.hash).toBe('')
+    w.unmount()
+  })
+
+  it('clears the failure message when the field is edited', async () => {
+    vi.spyOn(useProfilesStore(), 'mergeBackup').mockRejectedValueOnce(new Error('boom'))
+    const w = await open()
+    await paste(w, CODE)
+    await w.find('[data-restore="go"]').trigger('click')
+    await until(() => w.find('[data-restore="failed"]').exists())
+    await paste(w, CODE + ' ')
+    expect(w.find('[data-restore="failed"]').exists()).toBe(false)
+    w.unmount()
+  })
+
   it('shows the not-saved notice when storage failed', async () => {
     const w = await open()
     await paste(w, CODE)

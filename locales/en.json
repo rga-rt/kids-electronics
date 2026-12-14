@@ -199,6 +199,7 @@
       "fresh": "This is a new player on this device. We will create it.",
       "button": "Restore",
       "done": "All set! We brought back {name}'s progress.",
+      "importFailed": "We could not save the progress. Please try again.",
       "error": {
         "version": "This code is from another version of Chispa. Ask your family member for a new one.",
         "checksum": "There is a typing mistake in the code. Check that it is complete and try again.",
