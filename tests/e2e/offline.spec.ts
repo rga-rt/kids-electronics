@@ -91,6 +91,52 @@ test('every route, all three worlds and the Taller libre included, loads offline
   expect(failed).toEqual([])
 })
 
+test('the backup screens load offline from the service worker with their own content, and a restore link keeps its #code and previews', async ({ page, context }) => {
+  await page.goto('/')
+  await waitForPrecache(page)
+  await context.setOffline(true)
+  const failed: string[] = []
+  page.on('requestfailed', r => failed.push(`FAILED ${r.url()}`))
+  page.on('response', r => { if (r.status() >= 400) failed.push(`${r.status()} ${r.url()}`) })
+
+  // No profile yet: the restore screen is the one a lost device lands on.
+  let res = await page.goto('/restaurar')
+  expect(res?.fromServiceWorker()).toBe(true)
+  await expect(page.locator('main h2')).toHaveText('Recuperar mi progreso')
+  await expect(page.locator('[data-restore="field"]')).toBeVisible()
+  await expect(page.locator('[data-restore="go"]')).toBeDisabled()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+
+  await page.goto('/')
+  await completeOnboarding(page)
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  res = await page.goto('/respaldo')
+  expect(res?.fromServiceWorker()).toBe(true)
+  await expect(page.locator('main h2')).toHaveText('Guardar mi progreso')
+  await expect(page.locator('[data-backup-name]')).toHaveText('Sofi')
+  const code = (await page.locator('[data-backup-code]').innerText()).trim()
+  expect(code).toMatch(/^CHISPA1-/)
+  await expect(page.locator('[data-qr]')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+
+  res = await page.goto('/restaurar')
+  expect(res?.fromServiceWorker()).toBe(true)
+  await expect(page.locator('main h2')).toHaveText('Recuperar mi progreso')
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+
+  // The QR link: the service worker's navigation fallback must not lose the fragment. A real navigation (from another page), not a hash change on this one.
+  await page.goto('/respaldo')
+  await expect(page.locator('[data-backup-code]')).toBeVisible()
+  await page.evaluate(() => document.fonts.ready.then(() => undefined))
+  res = await page.goto(`/restaurar#${code}`)
+  expect(res?.fromServiceWorker()).toBe(true)
+  expect(new URL(page.url()).hash).toBe(`#${code}`)
+  await expect(page.locator('[data-restore="field"]')).toHaveValue(code)
+  await expect(page.locator('[data-restore="name"]')).toHaveText('Sofi')
+  await expect(page.locator('[data-restore="preview"]')).toBeVisible()
+  expect(failed).toEqual([])
+})
+
 // First visit, online, no service worker yet: a static host must serve every deep link itself.
 test.describe('first online visit without a service worker', () => {
   test.use({ serviceWorkers: 'block' })
