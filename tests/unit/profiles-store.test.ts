@@ -439,6 +439,28 @@ describe('profiles store', () => {
       expect(s.progress!.projects.p1).toBeUndefined()
     })
 
+    it('a slow read for the imported profile cannot let a later select win the race', async () => {
+      const s = await freshStore(true)
+      const a = await s.create('A', 9, 'chispa')
+      const b = await s.create('B', 9, 'zum')
+      const st = (await s.store()) as unknown as { getProgress: (id: string) => Promise<unknown> }
+      const real = st.getProgress.bind(st)
+      st.getProgress = async (id) => {
+        if (id === a!.id) await new Promise((r) => setTimeout(r, 60))
+        return real(id)
+      }
+      const merge = s.mergeBackup(data({ id: a!.id }))
+      const pick = s.select(b!.id)
+      await Promise.all([merge, pick])
+      expect(s.activeId).toBe(b!.id)
+      expect(s.progress!.profileId).toBe(b!.id)
+      const pick2 = s.select(b!.id)
+      const merge2 = s.mergeBackup(data({ id: a!.id }))
+      await Promise.all([pick2, merge2])
+      expect(s.activeId).toBe(a!.id)
+      expect(s.progress!.profileId).toBe(a!.id)
+    })
+
     it('two un-awaited imports for one inactive profile keep both additions', async () => {
       const s = await freshStore()
       const a = await s.create('A', 9, 'chispa')

@@ -186,6 +186,25 @@
       "body": "En iPhone y iPad el navegador puede borrar los datos. Guarda tu código para no perder tus estrellas.",
       "save": "Guardar mi código",
       "later": "Ahora no"
+    },
+    "restore": {
+      "link": "Tengo un código",
+      "title": "Recuperar mi progreso",
+      "hint": "Pega aquí el código o el enlace que guardaste.",
+      "placeholder": "CHISPA1-...",
+      "age": "{n} años | {n} año | {n} años",
+      "projects": "{n} proyectos | {n} proyecto | {n} proyectos",
+      "discoveries": "{n} descubrimientos | {n} descubrimiento | {n} descubrimientos",
+      "known": "Este perfil ya está en este dispositivo. Se sumará lo que falte.",
+      "fresh": "Es un jugador nuevo en este dispositivo. Lo vamos a crear.",
+      "button": "Recuperar",
+      "done": "¡Listo! Recuperamos el progreso de {name}.",
+      "error": {
+        "version": "Este código es de otra versión de Chispa. Pídele a tu familiar uno nuevo.",
+        "checksum": "Hay un error de escritura en el código. Revisa que esté completo y vuelve a intentarlo.",
+        "format": "No pudimos leer este código.",
+        "tooLong": "El texto es demasiado largo para ser un código."
+      }
     }
   },
   "discover": {
