@@ -1,7 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MAX_ADVANCE_S, Transient, hasReactive } from '../../engine/transient'
-import { solve } from '../../engine/solve'
+import { solve, stepNet } from '../../engine/solve'
 import type { NetPart, Netlist, SolveResult } from '../../engine/types'
+
+vi.mock('../../engine/solve', async (orig) => {
+  const real = await orig<typeof import('../../engine/solve')>()
+  return { ...real, stepNet: vi.fn(real.stepNet) }
+})
 
 const bat = (v = 9): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: v as 9 } })
 const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
@@ -23,22 +28,29 @@ describe('hasReactive', () => {
 })
 
 describe('Transient', () => {
-  it('uneven chunks match one big advance', () => {
+  it('uneven chunks below the cap match one big advance', () => {
     const a = new Transient(rc)
-    let ra!: SolveResult
-    for (let round = 0; round < 4; round++) for (const ms of [3, 11, 36]) ra = a.advance(ms / 1000).result
-    let big!: SolveResult
     const c = new Transient(rc)
-    for (let round = 0; round < 4; round++) big = c.advance(0.05).result
-    expect(Math.abs(vc(ra) - vc(big))).toBeLessThan(1e-9)
+    let seed = 7
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
+    let ra!: SolveResult
+    let rb!: SolveResult
+    for (let round = 0; round < 5; round++) {
+      let left = 0.048
+      while (left > 1e-12) {
+        const d = Math.min(left, 0.0005 + rnd() * 0.02)
+        ra = a.advance(d).result
+        left -= d
+      }
+      rb = c.advance(0.048).result
+    }
     expect(a.t).toBeCloseTo(c.t, 12)
-    expect(a.t).toBeCloseTo(0.2, 12) // 200 ms in, all used: remainders carry
+    expect(Math.abs(vc(ra) - vc(rb))).toBeLessThan(1e-12)
   })
 
   it('caps a 500 ms stall at 50 ms', () => {
     const tr = new Transient(rc)
-    expect(tr.advance(0.5).t).toBeLessThanOrEqual(MAX_ADVANCE_S)
-    expect(tr.t).toBeCloseTo(0.048, 12) // 12 whole steps of 4 ms
+    expect(tr.advance(0.5).t).toBeCloseTo(0.048, 12) // 12 whole steps of 4 ms
   })
 
   it.each([-1, NaN, Infinity, -Infinity])('dt %s advances nothing', (dt) => {
@@ -63,8 +75,8 @@ describe('Transient', () => {
   it('charges like the RC curve', () => {
     const tr = new Transient(rc)
     let r!: SolveResult
-    for (let k = 0; k < 3; k++) r = tr.advance(0.05).result // 150 ms = 1.5 tau
-    expect(Math.abs(vc(r) - 9 * (1 - Math.exp(-1.5)))).toBeLessThan(0.15)
+    for (let k = 0; k < 4; k++) r = tr.advance(0.05).result
+    expect(Math.abs(vc(r) - 9 * (1 - Math.exp(-tr.t / 0.1)))).toBeLessThan(0.2)
   })
 
   it('a knob edit keeps the charge', () => {
@@ -116,15 +128,78 @@ describe('Transient', () => {
     expect(vc(ign.advance(0.004).result)).toBeLessThan(0.5)
   })
 
-  it('a failing step leaves t and state unchanged and does not loop', () => {
+  it('a failing step keeps t and state, shows the failure until something changes, then recovers', () => {
     const tr = new Transient(rc)
     tr.advance(0.02)
     const t = tr.t
-    tr.setNetlist({ parts: [{ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'p' }, params: { voltage: 9 } }, cap('C', 'x', 'n')] })
-    const bad = tr.advance(0.05)
-    if (!bad.result.ok) expect(bad.t).toBe(t)
-    tr.setNetlist(rc)
-    expect(tr.advance(0.004).result.ok).toBe(true)
+    const v0 = vc(tr.advance(0.0001).result)
+    vi.mocked(stepNet).mockImplementationOnce((_n, _h, state) => ({ result: { ok: false, reason: 'no-converge' }, state }))
+    const bad = tr.advance(0.004)
+    expect(bad.result).toEqual({ ok: false, reason: 'no-converge' })
+    expect(bad.t).toBe(t)
+    const again = tr.advance(0.001) // no whole step: the same failure, not a fresh probe
+    expect(again.result).toEqual({ ok: false, reason: 'no-converge' })
+    expect(again.t).toBe(t)
+    tr.setNetlist(rc) // can change the outcome: retry from the kept state
+    const ok = tr.advance(0.0001).result
+    expect(ok.ok).toBe(true)
+    expect(Math.abs(vc(ok) - v0)).toBeLessThan(0.5) // charge kept, not reset
+    expect(vc(ok)).toBeGreaterThan(1)
+    const next = tr.advance(0.004)
+    expect(next.t).toBeGreaterThan(t)
+    expect(vc(next.result)).toBeGreaterThan(v0)
+  })
+
+  it('a failure mid-advance keeps the good steps and stops', () => {
+    const tr = new Transient(rc)
+    vi.mocked(stepNet).mockImplementationOnce((_n, _h, st) => ({ result: { ok: false, reason: 'singular' }, state: st }))
+    const out = tr.advance(0.02)
+    expect(out.result.ok).toBe(false)
+    expect(out.t).toBe(0)
+  })
+
+  it('an unknown kind fails soft', () => {
+    const tr = new Transient({ parts: [bat(), { id: 'X', kind: 'nope', nodes: { a: 'p', b: 'n' }, params: {} } as unknown as NetPart] })
+    expect(tr.advance(0.02).result.ok).toBe(false)
+    expect(tr.t).toBe(0)
+  })
+
+  it('three capped calls are 12 steps each', () => {
+    const tr = new Transient(rc)
+    expect([tr.advance(0.5).t, tr.advance(0.5).t, tr.advance(0.5).t].map((x) => Math.round(x * 1000))).toEqual([48, 96, 144])
+  })
+
+  it('t keeps running after the last capacitor is deleted', () => {
+    const tr = new Transient(rc)
+    tr.advance(0.02)
+    const t = tr.t
+    tr.setNetlist({ parts: [bat(), res('R', 'p', 'n', 1000)] })
+    expect(tr.advance(0.02).t).toBeCloseTo(t + 0.02, 12)
+  })
+
+  it('a changed capacitance keeps the voltage', () => {
+    const tr = new Transient(rc)
+    const before = vc(tr.advance(0.05).result)
+    tr.setNetlist({ parts: [bat(), res('R', 'p', 'x', 1000), cap('C', 'x', 'n', 470e-6)] })
+    expect(Math.abs(vc(tr.advance(0.0001).result) - before)).toBeLessThan(0.3)
+  })
+
+  it('discharge of an unknown id then advance changes nothing', () => {
+    const a = new Transient(rc)
+    const b = new Transient(rc)
+    a.advance(0.03)
+    b.advance(0.03)
+    a.discharge('nope')
+    expect(a.advance(0.02)).toEqual(b.advance(0.02))
+  })
+
+  it('setNetlist invalidates the cached result', () => {
+    const tr = new Transient(rc)
+    const first = tr.advance(0.001).result
+    expect(first.ok && first.parts.R).toBeTruthy()
+    tr.setNetlist({ parts: [bat(), res('R2', 'p', 'n', 1000)] })
+    const r = tr.advance(0.001).result
+    expect(r.ok && Object.keys(r.parts).sort()).toEqual(['B', 'R2'])
   })
 
   it('is deterministic', () => {

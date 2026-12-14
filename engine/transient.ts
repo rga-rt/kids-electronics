@@ -30,6 +30,7 @@ export function hasReactive(net: Netlist): boolean {
 /** The clock and the per-part state of a circuit that changes over time. */
 export class Transient {
   private net: Netlist
+  // Keyed by part id only: with one reactive kind that is enough (store the kind too when a 555 arrives).
   private state: Record<string, unknown> = {}
   private steps = 0 // whole steps taken: t = steps × h, with no float drift
   private remainder = 0 // seconds, always below one step
@@ -68,16 +69,27 @@ export class Transient {
     this.last = null
   }
 
-  /** Runs `dtSeconds` of simulated time (capped), carrying the part of a step that does not fit yet. */
+  /**
+   * Runs `dtSeconds` of simulated time, carrying the part of a step that does not fit yet. The total (carry + dt) is
+   * clamped to MAX_ADVANCE_S first, so a capped call is always 12 steps with 2 ms carried.
+   * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
+   * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
+   * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.
+   */
   advance(dtSeconds: number): { result: SolveResult; t: number } {
-    const dt = Number.isFinite(dtSeconds) && dtSeconds > 0 ? Math.min(dtSeconds, MAX_ADVANCE_S) : 0
-    const total = this.remainder + dt
+    const dt = Number.isFinite(dtSeconds) && dtSeconds > 0 ? dtSeconds : 0
+    const total = Math.min(this.remainder + dt, MAX_ADVANCE_S)
     const n = Math.floor(total / H + EPS)
     let result: SolveResult | null = null
     let failed = false
     let done = 0
     for (let k = 0; k < n; k++) {
-      const step = stepNet(this.net, H, this.state, this.warm)
+      let step: { result: SolveResult; state: Record<string, unknown> }
+      try {
+        step = stepNet(this.net, H, this.state, this.warm)
+      } catch {
+        step = { result: { ok: false, reason: 'no-converge' }, state: this.state }
+      }
       result = step.result
       if (!step.result.ok) {
         failed = true
@@ -87,18 +99,19 @@ export class Transient {
       this.warm = step.result.nodes
       done++
     }
-    if (done > 0) {
-      this.steps += done
-      this.last = result
-    }
+    this.steps += done
+    if (result !== null) this.last = result // a failure stays shown until something changes
     this.remainder = failed ? 0 : Math.max(0, total - n * H)
     if (result === null) {
-      // No whole step fit: report the current state with a step that is not kept.
       if (this.last === null) {
-        const probe = stepNet(this.net, H, this.state, this.warm)
-        result = probe.result
-        if (probe.result.ok) this.last = probe.result
-      } else result = this.last
+        // No whole step fit yet: report the current state with a step that is not kept.
+        try {
+          this.last = stepNet(this.net, H, this.state, this.warm).result
+        } catch {
+          this.last = { ok: false, reason: 'no-converge' }
+        }
+      }
+      result = this.last
     }
     return { result, t: this.t }
   }
