@@ -94,6 +94,13 @@ async function confirmRemove() {
       </li>
     </ul>
 
+    <button
+      type="button"
+      data-testid="have-code"
+      class="mt-4 flex min-h-12 items-center justify-center rounded-2xl px-5 text-lg font-bold text-cyan underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+      v-tap="() => router.push('/restaurar')"
+    >{{ t('backup.restore.link') }}</button>
+
     <p v-if="!profiles.storageOk" class="mt-6 rounded-2xl bg-panel px-4 py-2 text-center text-yellow">{{ t('storage.notSaved') }}</p>
 
     <ConfirmDialog

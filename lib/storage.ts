@@ -7,7 +7,9 @@ export interface ProjectProgress { stars: 0 | 1 | 2 | 3; completedAt: number; hi
 export type World1Choice = 'skip' | 'start'
 
 /** `badges` maps a discovery id to when it was found (ms). Progress saved before it existed has none. `world1Choice` is what an 11+ kid said about World 1 on the map (unset until they answer). */
-export interface Progress { profileId: string; projects: Record<string, ProjectProgress>; badges?: Record<string, number>; world1Choice?: World1Choice }
+export interface Progress { profileId: string; projects: Record<string, ProjectProgress>; badges?: Record<string, number>; world1Choice?: World1Choice;
+  /** When the progress code was last copied or the Save screen opened (ms). */
+  backupAt?: number }
 export interface SavedCircuit { id: string; profileId: string; name: string; doc: CircuitDoc; schemaVersion: 1; createdAt: number; updatedAt: number }
 export interface Storage {
   listProfiles(): Promise<Profile[]>

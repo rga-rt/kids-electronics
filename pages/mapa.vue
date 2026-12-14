@@ -5,6 +5,7 @@ import { useRouter } from '#imports'
 import { NuxtLink } from '#components'
 import TopBar from '~/components/TopBar.vue'
 import SkipOffer from '~/components/map/SkipOffer.vue'
+import BackupReminder from '~/components/backup/BackupReminder.vue'
 import WorldMap from '~/components/map/WorldMap.vue'
 import WrenchIcon from '~/components/icons/WrenchIcon.vue'
 import AlbumIcon from '~/components/icons/AlbumIcon.vue'
@@ -12,6 +13,8 @@ import { DISCOVERY_COUNT } from '~/content/discoveries'
 import { WORLDS, WORLD_1_IDS } from '~/content/worlds'
 import type { World1Choice } from '~/lib/storage'
 import { takeLeaving, zoomOut } from '~/lib/flight'
+import { isIosSafari } from '~/lib/ios'
+import { reminderDismissed } from '~/lib/reminder'
 import { useProfilesStore } from '~/stores/profiles'
 
 /** The node the map points at. */
@@ -21,11 +24,13 @@ const router = useRouter()
 const profiles = useProfilesStore()
 const root = ref<HTMLElement | null>(null)
 const justCompleted = ref<string | null>(null)
+const ios = ref(false)
 // Taken at setup, before the map renders, so the pulse is decided on the first paint.
 const leaving = takeLeaving()
 if (leaving?.completed) justCompleted.value = leaving.projectId
 
 onMounted(async () => {
+  ios.value = isIosSafari()
   if (!profiles.loaded) await profiles.load()
   if (!profiles.active) {
     await router.replace('/')
@@ -69,7 +74,7 @@ function centre(box: HTMLElement, el: Element) {
     <TopBar :avatar="profiles.active.avatar" :name="profiles.active.name" class="flex-wrap">
       <h2 class="truncate text-2xl font-extrabold text-lime">{{ t('map.hello', { name: profiles.active.name }) }}</h2>
       <template #actions>
-        <div class="flex shrink-0 gap-2 max-[599px]:order-last max-[599px]:mb-1 max-[599px]:basis-full">
+        <div class="flex shrink-0 flex-wrap gap-2 max-[767px]:order-last max-[767px]:mb-1 max-[767px]:basis-full">
           <NuxtLink
             to="/taller"
             data-action="sandbox"
@@ -87,11 +92,20 @@ function centre(box: HTMLElement, el: Element) {
             <AlbumIcon class="size-6" />
             {{ t('album.count', { n: profiles.found.size, total: DISCOVERY_COUNT }) }}
           </NuxtLink>
+          <NuxtLink
+            to="/respaldo"
+            data-action="backup"
+            :class="[action, 'bg-lime max-[767px]:basis-full']"
+          >
+            <svg viewBox="0 0 24 24" class="size-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11l3 3v13H5z" /><path d="M8 4v5h7V4M8 20v-6h8v6" /></svg>
+            {{ t('backup.button') }}
+          </NuxtLink>
         </div>
       </template>
     </TopBar>
     <main ref="root" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-2">
       <SkipOffer v-if="profiles.loaded && profiles.offerSkip" @yes="answer('skip', RECOMMENDED)" @no="answer('start', RECOMMENDED)" />
+      <BackupReminder v-if="ios && !reminderDismissed && profiles.needsBackupReminder" />
       <WorldMap
         :worlds="WORLDS"
         :progress="profiles.progress?.projects ?? {}"

@@ -1,6 +1,6 @@
 // Writes the Spanish text of each world to docs/content-review/world-<n>-es.md, and the discovery badges to
 // docs/content-review/discoveries-es.md (Spanish and English side by side), and the World 1 skip offer to
-// docs/content-review/skip-world-1-es.md, for review.
+// docs/content-review/skip-world-1-es.md, and the progress-code (backup) screens to docs/content-review/backup-es.md, for review.
 // Run with: npx tsx scripts/export-content.ts
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -132,3 +132,65 @@ function exportSkip() {
 }
 
 exportSkip()
+
+// The progress code (backup and restore) texts, in Spanish and English: what Gino reads to check the Spanish.
+function exportBackup() {
+  const out = resolve(root, 'docs/content-review/backup-es.md')
+  type Msg = Record<string, unknown>
+  const section = (title: string, rows: [string, (m: Msg) => unknown][]): string[] => {
+    const lines = [`## ${title}`, '']
+    for (const [label, get] of rows) lines.push(`- **${label}**`, `  - ES: ${String(get(es.backup))}`, `  - EN: ${String(get(en.backup))}`)
+    return [...lines, '']
+  }
+  const r = (m: Msg) => m.restore as Msg
+  const lines: string[] = [
+    '# Guardar y recuperar el progreso (texto para revisión)',
+    '',
+    'El código de progreso lo guarda un adulto (o el niño) para recuperar estrellas y descubrimientos en otro dispositivo. `{name}` es el nombre del niño; `{n}` es una cantidad. Los plurales van separados por " | " (cero | uno | varios).',
+    '',
+    ...section('Botón en el mapa y enlaces', [
+      ['Botón del mapa (junto a Taller libre)', (m) => m.button],
+      ['Enlace en la pantalla de jugadores y en la bienvenida', (m) => r(m).link],
+    ]),
+    ...section('Pantalla "Guardar mi progreso" (/respaldo)', [
+      ['Título', (m) => m.title],
+      ['Explicación', (m) => m.hint],
+      ['Nombre accesible del código', (m) => m.codeLabel],
+      ['Botón copiar', (m) => m.copy],
+      ['Aviso al copiar', (m) => m.copied],
+      ['Si no se pudo copiar solo', (m) => m.select],
+      ['Texto bajo el QR', (m) => m.qr],
+    ]),
+    ...section('Aviso en iPhone y iPad (mapa)', [
+      ['Título', (m) => (m.reminder as Msg).title],
+      ['Texto', (m) => (m.reminder as Msg).body],
+      ['Botón "guardar"', (m) => (m.reminder as Msg).save],
+      ['Botón "ahora no"', (m) => (m.reminder as Msg).later],
+    ]),
+    ...section('Pantalla "Recuperar mi progreso" (/restaurar)', [
+      ['Título', (m) => r(m).title],
+      ['Instrucción sobre el campo', (m) => r(m).hint],
+      ['Ejemplo dentro del campo vacío', (m) => r(m).placeholder],
+      ['Edad (plural)', (m) => r(m).age],
+      ['Proyectos (plural)', (m) => r(m).projects],
+      ['Descubrimientos (plural)', (m) => r(m).discoveries],
+      ['Perfil que ya existe aquí', (m) => r(m).known],
+      ['Jugador nuevo en este dispositivo', (m) => r(m).fresh],
+      ['Botón', (m) => r(m).button],
+      ['Mensaje al terminar', (m) => r(m).done],
+      ['Si no se pudo guardar', (m) => r(m).importFailed],
+      ['Botón "ir al mapa" (sin almacenamiento)', (m) => r(m).toMap],
+    ]),
+    ...section('Errores del código', [
+      ['Otra versión de Chispa', (m) => (r(m).error as Msg).version],
+      ['Error de escritura (suma de control)', (m) => (r(m).error as Msg).checksum],
+      ['No se pudo leer', (m) => (r(m).error as Msg).format],
+      ['Texto demasiado largo', (m) => (r(m).error as Msg).tooLong],
+    ]),
+  ]
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, lines.join('\n'))
+  console.log(`Wrote ${out}`)
+}
+
+exportBackup()

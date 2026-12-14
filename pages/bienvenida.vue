@@ -167,6 +167,12 @@ async function go() {
           v-tap="go"
         >{{ t('onboarding.go', { name }) }}</button>
       </div>
+      <button
+        type="button"
+        data-testid="have-code"
+        class="flex min-h-12 items-center justify-center rounded-2xl px-5 text-lg font-bold text-cyan underline underline-offset-4 focus-visible:outline-3 focus-visible:outline-white"
+        v-tap="() => router.push('/restaurar')"
+      >{{ t('backup.restore.link') }}</button>
     </section>
   </main>
 </template>

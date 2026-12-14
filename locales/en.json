@@ -172,6 +172,44 @@
     "list": "List of discoveries",
     "hint": "Try things in the Free workshop to find them all."
   },
+  "backup": {
+    "title": "Save my progress",
+    "hint": "Keep this somewhere safe. With it you can bring back {name}'s progress on another device.",
+    "codeLabel": "Progress code",
+    "copy": "Copy code",
+    "copied": "Code copied",
+    "select": "Select the code and copy it.",
+    "qr": "Or scan this QR with the camera of the other device.",
+    "button": "Save my progress",
+    "reminder": {
+      "title": "Save your code, just in case",
+      "body": "On iPhone and iPad the browser can erase data. Save your code so you do not lose your stars.",
+      "save": "Save my code",
+      "later": "Not now"
+    },
+    "restore": {
+      "link": "I have a code",
+      "title": "Bring back my progress",
+      "hint": "Paste the code or the link you saved here.",
+      "placeholder": "CHISPA1-...",
+      "homeScreen": "If you use Chispa from your home screen, paste the code inside that app.",
+      "age": "{n} years old | {n} year old | {n} years old",
+      "projects": "{n} projects | {n} project | {n} projects",
+      "discoveries": "{n} discoveries | {n} discovery | {n} discoveries",
+      "known": "This profile is already on this device. Anything missing will be added.",
+      "fresh": "This is a new player on this device. We will create it.",
+      "button": "Restore",
+      "done": "All set! We brought back {name}'s progress.",
+      "importFailed": "We could not save the progress. Please try again.",
+      "toMap": "Go to the map",
+      "error": {
+        "version": "This code is from another version of Chispa. Ask your family member for a new one.",
+        "checksum": "There is a typing mistake in the code. Check that it is complete and try again.",
+        "format": "We could not read this code.",
+        "tooLong": "This text is too long to be a code."
+      }
+    }
+  },
   "discover": {
     "cheer": "You found something new, {name}!"
   },
