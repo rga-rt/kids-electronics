@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { reactive } from 'vue'
 import { createSimulation } from '../../composables/useSimulation'
 import type { ToWorker } from '../../engine/protocol'
@@ -331,5 +331,67 @@ describe('time mode on the main thread after fail()', () => {
     clock.frame(33)
     expect(sim.result.value?.ok).toBe(false)
     expect(sim.confused.value).toBe(true)
+  })
+})
+
+describe('time mode: solvedNet, stale frames, dispose', () => {
+  it('keeps solvedNet on every frame of a run, including after an edit', () => {
+    const sim = createSimulation(() => {})
+    const n1 = rcNet(1000), n2 = rcNet(2000)
+    sim.request(n1)
+    for (let i = 1; i <= 4; i++) {
+      sim.receive({ type: 'frame', seq: 1, result: rA, t: i * 0.03 })
+      expect(sim.solvedNet()).toBe(n1)
+    }
+    sim.request(n2)
+    for (let i = 1; i <= 4; i++) {
+      sim.receive({ type: 'frame', seq: 2, result: rC, t: 1 + i * 0.03 })
+      expect(sim.solvedNet()).toBe(n2)
+    }
+  })
+
+  it('frames of an older run are ignored once the newer run has answered', () => {
+    const sim = createSimulation(() => {})
+    sim.request(rcNet(1000)); sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.03 })
+    sim.request(rcNet(2000)); sim.receive({ type: 'frame', seq: 2, result: rC, t: 0.06 })
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.09 })
+    expect(sim.result.value).toEqual(rC)
+    expect(sim.time.value).toBe(0.06)
+  })
+
+  it('a late frame after a DC answer never overwrites it; time goes back to 0', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.request(rcNet()); sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.5 })
+    sim.request(netB)
+    // the DC solve is posted: older frames no longer apply, even before its answer
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.6 })
+    expect(sim.time.value).toBe(0.5)
+    sim.receive({ type: 'result', seq: 2, result: rC })
+    expect(sim.time.value).toBe(0)
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.7 })
+    expect(sim.result.value).toEqual(rC)
+    expect(sim.solvedNet()).toBe(netB)
+    expect(sim.time.value).toBe(0)
+  })
+
+  it('a solve sent while paused is still posted and answered', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.pause()
+    sim.request(netA)
+    expect(all.at(-1)).toEqual({ type: 'solve', seq: 1, netlist: netA })
+    sim.receive({ type: 'result', seq: 1, result: rA })
+    expect(sim.result.value).toEqual(rA)
+  })
+
+  it('dispose stops the main-thread loop', () => {
+    const clock = manual()
+    const sim = createSimulation(() => {}, undefined, clock)
+    sim.fail()
+    sim.request(rcNet())
+    expect(clock.scheduled).toBe(true)
+    sim.dispose()
+    expect(clock.scheduled).toBe(false)
   })
 })

@@ -30,11 +30,16 @@ export function useDiscoveries(src: DiscoverySources) {
   const queue = ref<DiscoveryId[]>([])
   let alive = true
   let opened = false
+  let keyedNet: Netlist | null = null
+  let keyedKey = ''
 
   function observe() {
     if (!alive || !opened || !src.enabled()) return
     const result = src.result.value, net = src.solvedNet()
-    if (!result || !net || JSON.stringify(net) !== store.netlistKey) return
+    if (!result || !net) return
+    // Frames arrive ~30 times a second with the same netlist object: stringify it once per object.
+    if (net !== keyedNet) { keyedNet = net; keyedKey = JSON.stringify(net) }
+    if (keyedKey !== store.netlistKey) return
     const kid = profiles.activeId
     const ids = tracker.see(
       { doc: store.doc, health: store.health, net, result, launched: src.launched().size > 0, reading: src.reading() },

@@ -14,19 +14,21 @@ type Frame = Extract<FromWorker, { type: 'frame' }>
 
 function rig() {
   let ms = 1000
-  let job: { fn: () => void } | null = null
+  const jobs = new Set<{ fn: () => void }>() // every live timer, so a leaked chain shows up
   const out: FromWorker[] = []
   const loop = createWorkerLoop({
     post: m => out.push(m),
     now: () => ms,
-    schedule: (fn) => { const j = { fn }; job = j; return () => { if (job === j) job = null } },
+    schedule: (fn) => { const j = { fn }; jobs.add(j); return () => { jobs.delete(j) } },
   })
   const frames = () => out.filter((m): m is Frame => m.type === 'frame')
   return {
     loop, out, frames,
-    advance(dt: number) { ms += dt; const j = job; job = null; j?.fn() },
+    /** Moves the clock and fires every live timer once (a duplicate chain posts a duplicate frame). */
+    advance(dt: number) { ms += dt; for (const j of [...jobs]) { jobs.delete(j); j.fn() } },
     skip(dt: number) { ms += dt },
-    get running() { return job !== null },
+    get live() { return jobs.size },
+    get running() { return jobs.size > 0 },
   }
 }
 const vc = (f: Frame) => (f.result.ok ? f.result.parts.C.voltage : NaN)
@@ -119,5 +121,41 @@ describe('createWorkerLoop', () => {
     const r = rig()
     r.loop.handle({ type: 'discharge', id: 'C' })
     expect(r.out).toHaveLength(0)
+  })
+
+  it('many runs while running keep exactly one timer chain and one frame per interval', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    for (let i = 2; i <= 6; i++) r.loop.handle({ type: 'run', seq: i, netlist: rc })
+    expect(r.live).toBe(1)
+    const n = r.frames().length
+    r.advance(FRAME_MS)
+    r.advance(FRAME_MS)
+    expect(r.frames()).toHaveLength(n + 2)
+    expect(r.live).toBe(1)
+  })
+
+  it('hostile netlists never throw out of the loop', () => {
+    for (const bad of [{ parts: null }, { parts: [{ id: 'C', kind: 'capacitor', nodes: null, params: null }] }]) {
+      const r = rig()
+      expect(() => {
+        r.loop.handle({ type: 'run', seq: 4, netlist: bad as unknown as Netlist })
+        r.advance(FRAME_MS)
+      }).not.toThrow()
+      expect(r.frames().every(f => f.seq === 4)).toBe(true)
+    }
+  })
+
+  it('a netlist that makes Transient throw answers one not-ok frame and stops the loop', () => {
+    const r = rig()
+    const boom = { get parts(): never { throw new Error('boom') } } as unknown as Netlist
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    r.loop.handle({ type: 'run', seq: 2, netlist: boom })
+    expect(r.running).toBe(false)
+    expect(r.frames().at(-1)).toEqual({ type: 'frame', seq: 2, result: { ok: false, reason: 'no-converge' }, t: 0 })
+    const r2 = rig()
+    r2.loop.handle({ type: 'run', seq: 1, netlist: boom })
+    // A fresh Transient does not throw on construction: its first frame is the engine's not-ok answer.
+    expect(r2.frames()[0].result.ok).toBe(false)
   })
 })

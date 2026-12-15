@@ -55,15 +55,25 @@ export function createWorkerLoop(io: {
     },
     handle(m: ToWorker) {
       switch (m.type) {
-        case 'run':
+        case 'run': {
           seq = m.seq
-          if (tr) tr.setNetlist(m.netlist)
-          else tr = new Transient(m.netlist)
+          try {
+            if (tr) tr.setNetlist(m.netlist)
+            else tr = new Transient(m.netlist)
+          } catch {
+            tr = null
+            stop()
+            io.post({ type: 'frame', seq, result: { ok: false, reason: 'no-converge' }, t: 0 })
+            break
+          }
           if (paused) { publish(0); break }
-          // Time since the last tick belongs to the old netlist's run: take it now, then answer at once.
-          if (cancel) tick()
+          // One chain only: cancel the live timer, then (when it was running) take the time since the last tick now.
+          const wasRunning = cancel !== null
+          stop()
+          if (wasRunning) tick()
           else { start(); publish(0) }
           break
+        }
         case 'discharge':
           if (!tr) break
           tr.discharge(m.id)

@@ -1,4 +1,4 @@
-import { getCurrentScope, onScopeDispose, ref, toRaw, type Ref } from 'vue'
+import { getCurrentScope, onScopeDispose, ref, shallowRef, toRaw, type Ref } from 'vue'
 import type { FromWorker, ToWorker } from '../engine/protocol'
 import type { Netlist, SolveResult } from '../engine/types'
 import { solve } from '../engine/solve'
@@ -25,6 +25,8 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   discharge(id: string): void
   pause(): void
   resume(): void
+  /** Stops the main-thread time loop (the worker is the caller's to terminate). */
+  dispose(): void
   /** Simulated seconds of the circuit that changes over time (0 for plain circuits). */
   time: Ref<number>
   result: Ref<SolveResult | null>
@@ -32,7 +34,8 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   solvedNet(): Netlist | null
   confused: Ref<boolean>
 } {
-  const result = ref<SolveResult | null>(null) as Ref<SolveResult | null>
+  // Every consumer replaces or reads it (none mutates or deep-watches), so a shallow ref saves the deep proxying per frame.
+  const result = shallowRef<SolveResult | null>(null) as Ref<SolveResult | null>
   const confused = ref(false)
   const time = ref(0)
   const raf = opts.raf ?? ((cb: () => void) => globalThis.requestAnimationFrame(cb))
@@ -41,6 +44,10 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   let nextSeq = 1
   let inFlight: number | null = null
   let inFlightNet: Netlist | null = null
+  let inFlightIsRun = false
+  // The run whose frames are being applied, and the netlist it answers. 0 when the last answer was a plain result.
+  let runSeq = 0
+  let runNet: Netlist | null = null
   let resultNet: Netlist | null = null
   let pending: Netlist | null = null
   let newestApplied = 0
@@ -91,6 +98,8 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   function solveHere(net: Netlist) {
     stopLoop()
     tr = null
+    runSeq = 0
+    time.value = 0
     let r: SolveResult
     try {
       r = local!(net)
@@ -106,7 +115,10 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     const seq = nextSeq++
     inFlight = seq
     inFlightNet = net
-    post({ type: hasReactive(net) ? 'run' : 'solve', seq, netlist: net })
+    inFlightIsRun = hasReactive(net)
+    // Once a plain solve is posted, frames of any older run must not overwrite its answer.
+    if (!inFlightIsRun) runSeq = 0
+    post({ type: inFlightIsRun ? 'run' : 'solve', seq, netlist: net })
   }
 
   return {
@@ -127,11 +139,22 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     receive(m) {
       // A seq we never sent (a future one) is ignored; it must not wedge or poison the state.
       if (m.seq >= nextSeq) return
-      if (m.seq >= newestApplied) {
+      if (m.type === 'frame') {
+        // Only the applied run and the run in flight may speak; older runs and plain-solve seqs are ignored.
+        const live = m.seq === runSeq || (m.seq === inFlight && inFlightIsRun)
+        if (live && m.seq >= newestApplied) {
+          newestApplied = m.seq
+          if (m.seq !== runSeq) { runSeq = m.seq; runNet = inFlightNet }
+          resultNet = runNet
+          result.value = m.result
+          time.value = m.t
+        }
+      } else if (m.seq >= newestApplied) {
         newestApplied = m.seq
         resultNet = m.seq === inFlight ? inFlightNet : null
+        runSeq = 0
+        time.value = 0
         result.value = m.result
-        if (m.type === 'frame') time.value = m.t
       }
       if (m.seq === inFlight) {
         inFlight = null
@@ -148,6 +171,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
       inFlight = null
       pending = null
       newestApplied = nextSeq
+      runSeq = 0
       failed = true
       if (latest && hasReactive(latest)) runHere(latest)
       else if (local && latest) solveHere(latest)
@@ -168,6 +192,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
       if (failed) { if (tr) startLoop() } // the clock restarts now: no catch-up burst
       else post({ type: 'resume' })
     },
+    dispose: stopLoop,
   }
 }
 
@@ -180,10 +205,14 @@ export function useSimulation(): ReturnType<typeof createSimulation> {
   worker.onerror = fail
   worker.onmessageerror = fail
   const onVisibility = () => (document.hidden ? sim.pause() : sim.resume())
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibility)
+    if (document.hidden) sim.pause()
+  }
   if (getCurrentScope()) {
     onScopeDispose(() => {
       worker.terminate()
+      sim.dispose()
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
     })
   }
