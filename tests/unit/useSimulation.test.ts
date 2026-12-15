@@ -4,6 +4,9 @@ import { createSimulation } from '../../composables/useSimulation'
 import type { ToWorker } from '../../engine/protocol'
 import type { Netlist, SolveResult } from '../../engine/types'
 
+// The requests that carry a netlist and a seq (solve and run); the old tests only look at those.
+type Req = Extract<ToWorker, { seq: number }>
+const rec = (sent: Req[]) => (m: ToWorker) => { if ('seq' in m) sent.push(m) }
 const mk = (id: string): Netlist => ({ parts: [{ id, kind: 'wire', nodes: { a: 'x', b: 'y' }, params: {} }] })
 const netA = mk('A'), netB = mk('B'), netC = mk('C')
 const res = (n: number): SolveResult => ({ ok: true, parts: { p: { current: n, voltage: n, power: n } }, iterations: n, nodes: {}, islands: {} })
@@ -11,8 +14,8 @@ const rA = res(1), rC = res(3)
 
 describe('useSimulation bridge', () => {
   it('sends at most one in-flight request and keeps only the newest pending', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     sim.request(netA); sim.request(netB); sim.request(netC)
     expect(sent.map(s => s.netlist)).toEqual([netA])
     sim.receive({ type: 'result', seq: sent[0].seq, result: rA })
@@ -20,8 +23,8 @@ describe('useSimulation bridge', () => {
   })
 
   it('ignores stale results', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     sim.request(netA)
     sim.request(netB)
     sim.receive({ type: 'result', seq: sent[0].seq, result: rA })
@@ -32,8 +35,8 @@ describe('useSimulation bridge', () => {
   })
 
   it('applies a result whose newer request was coalesced, then sends the pending', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     sim.request(netA); sim.request(netB)
     sim.receive({ type: 'result', seq: sent[0].seq, result: rA })
     expect(sim.result.value).toEqual(rA)
@@ -42,8 +45,8 @@ describe('useSimulation bridge', () => {
   })
 
   it('a stale message does not wedge the in-flight state', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     sim.request(netA)
     sim.receive({ type: 'result', seq: 99, result: rC })
     sim.request(netB)
@@ -53,8 +56,8 @@ describe('useSimulation bridge', () => {
   })
 
   it('posts plain data, not Vue proxies', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     const net = reactive(mk('R'))
     sim.request(net)
     expect(() => structuredClone(sent[0])).not.toThrow()
@@ -63,8 +66,8 @@ describe('useSimulation bridge', () => {
   })
 
   it('ignores a result for a seq that was never sent', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     sim.request(netA)
     sim.receive({ type: 'result', seq: 50, result: rC })
     expect(sim.result.value).toBeNull()
@@ -73,8 +76,8 @@ describe('useSimulation bridge', () => {
   })
 
   it('fail() reports a not-ok result and un-wedges the in-flight state', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     sim.request(netA)
     sim.request(netB)
     sim.fail()
@@ -94,9 +97,9 @@ describe('main-thread fallback after a worker failure', () => {
   const bad: SolveResult = { ok: false, reason: 'no-converge' }
 
   it('solves the newest circuit at once, and every later request, without the worker', () => {
-    const sent: ToWorker[] = []
+    const sent: Req[] = []
     const solved: Netlist[] = []
-    const sim = createSimulation(m => sent.push(m), (n) => { solved.push(n); return n.parts[0]!.id === 'A' ? rA : rC })
+    const sim = createSimulation(rec(sent), (n) => { solved.push(n); return n.parts[0]!.id === 'A' ? rA : rC })
     sim.request(netA)
     sim.request(netB)
     sim.fail()
@@ -130,8 +133,8 @@ describe('main-thread fallback after a worker failure', () => {
   })
 
   it('a worker-side not-ok result does not count as confused', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m), () => rA)
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent), () => rA)
     sim.request(netA)
     sim.receive({ type: 'result', seq: sent[0].seq, result: bad })
     expect(sim.confused.value).toBe(false)
@@ -140,8 +143,8 @@ describe('main-thread fallback after a worker failure', () => {
 
 describe('useSimulation: solvedNet', () => {
   it('names the netlist the current result answers', () => {
-    const sent: ToWorker[] = []
-    const sim = createSimulation(m => sent.push(m))
+    const sent: Req[] = []
+    const sim = createSimulation(rec(sent))
     expect(sim.solvedNet()).toBeNull()
     sim.request(netA); sim.request(netB)
     sim.receive({ type: 'result', seq: sent[0].seq, result: rA })
@@ -156,5 +159,177 @@ describe('useSimulation: solvedNet', () => {
     sim.fail()
     expect(sim.solvedNet()).toBe(netA)
     expect(createSimulation(() => {}).solvedNet()).toBeNull()
+  })
+})
+
+// ---- time mode (circuits with a capacitor) ----
+const rcNet = (r = 1000): Netlist => ({
+  parts: [
+    { id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: 9 as never } },
+    { id: 'R', kind: 'resistor', nodes: { a: 'p', b: 'x' }, params: { ohms: r } },
+    { id: 'C', kind: 'capacitor', nodes: { a: 'x', b: 'n' }, params: { farads: 100e-6 } },
+  ],
+})
+const volts = (r: SolveResult | null): number => (r && r.ok ? r.parts.C.voltage : NaN)
+
+function manual() {
+  let ms = 0
+  let cb: (() => void) | null = null
+  return {
+    raf: (f: () => void) => { cb = f; return 1 },
+    caf: () => { cb = null },
+    now: () => ms,
+    frame: (dt: number) => { ms += dt; const f = cb; cb = null; f?.() },
+    get scheduled() { return cb !== null },
+  }
+}
+
+describe('time mode through the worker', () => {
+  it('a DC netlist sends only solve, never run', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.request(netA)
+    expect(all).toEqual([{ type: 'solve', seq: 1, netlist: netA }])
+  })
+
+  it('a netlist with a capacitor sends run; frames update result, time and solvedNet', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    const net = rcNet()
+    sim.request(net)
+    expect(all).toEqual([{ type: 'run', seq: 1, netlist: net }])
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.04 })
+    expect(sim.result.value).toEqual(rA)
+    expect(sim.time.value).toBe(0.04)
+    expect(sim.solvedNet()).toBe(net)
+    sim.receive({ type: 'frame', seq: 1, result: rC, t: 0.08 })
+    expect(sim.result.value).toEqual(rC)
+    expect(sim.time.value).toBe(0.08)
+  })
+
+  it('ignores a frame older than the newest applied, and one for a seq never sent', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.request(rcNet(1000))
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.04 })
+    sim.request(rcNet(2000))
+    sim.receive({ type: 'frame', seq: 2, result: rC, t: 0.08 })
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.12 })
+    expect(sim.result.value).toEqual(rC)
+    expect(sim.time.value).toBe(0.08)
+    sim.receive({ type: 'frame', seq: 77, result: rA, t: 9 })
+    expect(sim.result.value).toEqual(rC)
+  })
+
+  it('coalesces rapid edits: one run in flight, the newest pending replaces older ones', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    const n1 = rcNet(1000), n2 = rcNet(2000), n3 = rcNet(3000), n4 = rcNet(4000)
+    sim.request(n1); sim.request(n2); sim.request(n3); sim.request(n4)
+    expect(all).toHaveLength(1)
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.04 }) // the first frame of seq 1 acknowledges it
+    expect(all).toHaveLength(2)
+    expect(all[1]).toEqual({ type: 'run', seq: 2, netlist: n4 })
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.08 }) // more frames of the old run: no new send
+    expect(all).toHaveLength(2)
+    sim.receive({ type: 'frame', seq: 2, result: rC, t: 0.1 })
+    expect(sim.solvedNet()).toBe(n4)
+    expect(all).toHaveLength(2)
+  })
+
+  it('a DC netlist after a run goes back to solve and answers with a result', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.request(rcNet())
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.04 })
+    sim.request(netB)
+    expect(all[1]).toEqual({ type: 'solve', seq: 2, netlist: netB })
+    sim.receive({ type: 'result', seq: 2, result: rC })
+    expect(sim.result.value).toEqual(rC)
+    expect(sim.solvedNet()).toBe(netB)
+  })
+
+  it('discharge, pause and resume reach the worker', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.discharge('C'); sim.pause(); sim.resume()
+    expect(all).toEqual([{ type: 'discharge', id: 'C' }, { type: 'pause' }, { type: 'resume' }])
+  })
+
+  it('posts plain data for run', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.request(reactive(rcNet()))
+    expect(() => structuredClone(all[0])).not.toThrow()
+  })
+})
+
+describe('time mode on the main thread after fail()', () => {
+  it('steps a fresh Transient from the scheduler; charge resets, confused stays false', () => {
+    const clock = manual()
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m), undefined, clock)
+    const net = rcNet()
+    sim.request(net)
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 1 })
+    sim.fail()
+    // The worker's charge is gone: the local Transient starts empty at t = 0.
+    expect(sim.time.value).toBe(0)
+    expect(sim.solvedNet()).toBe(net)
+    expect(clock.scheduled).toBe(true)
+    let prev = volts(sim.result.value)
+    for (let i = 0; i < 10; i++) {
+      clock.frame(33)
+      const v = volts(sim.result.value)
+      expect(v).toBeGreaterThanOrEqual(prev)
+      prev = v
+    }
+    expect(prev).toBeGreaterThan(0.5)
+    expect(sim.time.value).toBeGreaterThan(0.2)
+    expect(sim.confused.value).toBe(false)
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 5 }) // the dead worker is ignored
+    expect(sim.time.value).toBeLessThan(1)
+  })
+
+  it('pause stops the loop and resume restarts it with no catch-up burst', () => {
+    const clock = manual()
+    const sim = createSimulation(() => {}, undefined, clock)
+    sim.fail()
+    sim.request(rcNet())
+    clock.frame(33)
+    const t0 = sim.time.value
+    sim.pause()
+    expect(clock.scheduled).toBe(false)
+    clock.now() // time passes while hidden
+    clock.frame(10_000)
+    expect(sim.time.value).toBe(t0)
+    sim.resume()
+    expect(clock.scheduled).toBe(true)
+    clock.frame(33)
+    expect(sim.time.value - t0).toBeLessThan(0.05)
+  })
+
+  it('discharge empties the local capacitor at once; a DC netlist stops the loop', () => {
+    const clock = manual()
+    const sim = createSimulation(() => {}, () => rA, clock)
+    sim.fail()
+    sim.request(rcNet())
+    for (let i = 0; i < 20; i++) clock.frame(33)
+    expect(volts(sim.result.value)).toBeGreaterThan(1)
+    sim.discharge('C')
+    expect(volts(sim.result.value)).toBeLessThan(0.5)
+    sim.request(netA)
+    expect(clock.scheduled).toBe(false)
+    expect(sim.result.value).toEqual(rA)
+  })
+
+  it('a fallback that cannot converge sets confused', () => {
+    const clock = manual()
+    const sim = createSimulation(() => {}, undefined, clock)
+    sim.fail()
+    sim.request({ parts: [{ id: 'C', kind: 'nope', nodes: {}, params: {} }, ...rcNet().parts] } as unknown as Netlist)
+    clock.frame(33)
+    expect(sim.result.value?.ok).toBe(false)
+    expect(sim.confused.value).toBe(true)
   })
 })

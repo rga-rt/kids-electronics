@@ -1,0 +1,123 @@
+import { describe, it, expect } from 'vitest'
+import { createWorkerLoop, FRAME_MS } from '../../engine/workerLoop'
+import type { FromWorker } from '../../engine/protocol'
+import type { Netlist } from '../../engine/types'
+
+const rc: Netlist = {
+  parts: [
+    { id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: 9 as never } },
+    { id: 'R', kind: 'resistor', nodes: { a: 'p', b: 'x' }, params: { ohms: 1000 } },
+    { id: 'C', kind: 'capacitor', nodes: { a: 'x', b: 'n' }, params: { farads: 100e-6 } },
+  ],
+}
+type Frame = Extract<FromWorker, { type: 'frame' }>
+
+function rig() {
+  let ms = 1000
+  let job: { fn: () => void } | null = null
+  const out: FromWorker[] = []
+  const loop = createWorkerLoop({
+    post: m => out.push(m),
+    now: () => ms,
+    schedule: (fn) => { const j = { fn }; job = j; return () => { if (job === j) job = null } },
+  })
+  const frames = () => out.filter((m): m is Frame => m.type === 'frame')
+  return {
+    loop, out, frames,
+    advance(dt: number) { ms += dt; const j = job; job = null; j?.fn() },
+    skip(dt: number) { ms += dt },
+    get running() { return job !== null },
+  }
+}
+const vc = (f: Frame) => (f.result.ok ? f.result.parts.C.voltage : NaN)
+
+describe('createWorkerLoop', () => {
+  it('answers a run at once, then posts a frame per tick with the wall-clock time', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 3, netlist: rc })
+    expect(r.frames()).toHaveLength(1)
+    expect(r.frames()[0]).toMatchObject({ seq: 3, t: 0 })
+    r.advance(FRAME_MS)
+    r.advance(FRAME_MS)
+    expect(r.frames()).toHaveLength(3)
+    expect(r.frames()[2].t).toBeGreaterThan(0.05)
+    expect(vc(r.frames()[2])).toBeGreaterThan(vc(r.frames()[1]))
+  })
+
+  it('clamps a negative clock delta to zero', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    r.advance(-500)
+    expect(r.frames()[1].t).toBe(0)
+  })
+
+  it('a stall is capped by the engine, never a burst', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    r.advance(5000)
+    expect(r.frames()[1].t).toBeLessThanOrEqual(0.05 + 1e-9)
+  })
+
+  it('a new run keeps the charge and carries the new seq', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    for (let i = 0; i < 10; i++) r.advance(FRAME_MS)
+    const before = vc(r.frames().at(-1)!)
+    r.skip(1)
+    r.loop.handle({ type: 'run', seq: 2, netlist: rc })
+    const f = r.frames().at(-1)!
+    expect(f.seq).toBe(2)
+    expect(vc(f)).toBeGreaterThanOrEqual(before)
+  })
+
+  it('pause stops frames without losing state; resume restarts the clock with no burst', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    for (let i = 0; i < 10; i++) r.advance(FRAME_MS)
+    const n = r.frames().length
+    const v = vc(r.frames().at(-1)!)
+    r.loop.handle({ type: 'pause' })
+    expect(r.running).toBe(false)
+    r.skip(60_000)
+    r.loop.handle({ type: 'resume' })
+    expect(r.running).toBe(true)
+    expect(r.frames()).toHaveLength(n)
+    r.advance(FRAME_MS)
+    const f = r.frames().at(-1)!
+    expect(vc(f)).toBeGreaterThanOrEqual(v)
+    expect(f.t - r.frames()[n - 1].t).toBeLessThan(0.05)
+  })
+
+  it('a run while paused answers once and does not start the loop', () => {
+    const r = rig()
+    r.loop.handle({ type: 'pause' })
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    expect(r.frames()).toHaveLength(1)
+    expect(r.running).toBe(false)
+  })
+
+  it('discharge empties the capacitor in the next frame', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    for (let i = 0; i < 30; i++) r.advance(FRAME_MS)
+    expect(vc(r.frames().at(-1)!)).toBeGreaterThan(1)
+    r.loop.handle({ type: 'discharge', id: 'C' })
+    expect(vc(r.frames().at(-1)!)).toBeLessThan(0.5)
+  })
+
+  it('stop() (a solve arrived) ends the frames', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    r.loop.stop()
+    expect(r.running).toBe(false)
+    const n = r.out.length
+    r.advance(FRAME_MS)
+    expect(r.out).toHaveLength(n)
+  })
+
+  it('ignores discharge before any run', () => {
+    const r = rig()
+    r.loop.handle({ type: 'discharge', id: 'C' })
+    expect(r.out).toHaveLength(0)
+  })
+})
