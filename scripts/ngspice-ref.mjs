@@ -14,7 +14,10 @@ const FLOOR = 1e-9 // currents below this are numerical noise; stored as 0
 /** The kinds written as a resistor of a fixed value (closed switches and buttons are wires). */
 const FIXED_R = { wire: WIRE_R, switch: WIRE_R, button: WIRE_R, lamp: LAMP_R, buzzer: BUZZER_R, motor: MOTOR_R, touch: TOUCH_R, reed: WIRE_R }
 
-const fmt = (x) => (Math.abs(x) < FLOOR ? 0 : Number(x.toPrecision(SIG)))
+const fmt = (x, floor = FLOOR) => (Math.abs(x) < floor ? 0 : Number(x.toPrecision(SIG)))
+// A transient tail this small (a diode's leak while a fade ends) differs between ngspice builds in the 3rd digit, and
+// tests/engine/reference-tran.test.ts treats anything under NOISE_A as zero anyway, so it is not recorded.
+const TRAN_FLOOR = 1e-7
 
 /**
  * Build a deck. Every part is wired through a 0 V sense source `v_<id>` (+ at the a side,
@@ -185,7 +188,7 @@ try {
       const parts = {}
       for (const p of net.parts) {
         const i = sensed.indexOf(p.id)
-        const part = { current: i < 0 ? 0 : fmt(tableAt(rows, i, t)) }
+        const part = { current: i < 0 ? 0 : fmt(tableAt(rows, i, t), TRAN_FLOOR) }
         if (caps.includes(p.id)) part.voltage = fmt(tableAt(rows, vectors.indexOf(`v(vt_${p.id.toLowerCase()})`), t))
         parts[p.id] = part
       }
