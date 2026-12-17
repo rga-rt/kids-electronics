@@ -13,7 +13,7 @@ import { hasValue, valueLabel } from '~/lib/circuit/values'
 // (32 px across). Each button is drawn in screen-px units (a 16 px radius) and scaled by vr / 16.
 // `bounds` is the visible canvas, and `toCanvas` maps a pointer onto it.
 const props = defineProps<{ part: PlacedPart; r: number; vr: number; side: 'left' | 'right'; popped?: boolean; bounds: Box; toCanvas: (cx: number, cy: number) => Pt }>()
-const emit = defineEmits<(e: 'rotate' | 'delete' | 'repair' | 'cycle') => void>()
+const emit = defineEmits<(e: 'rotate' | 'delete' | 'repair' | 'cycle' | 'discharge') => void>()
 const { t, locale } = useI18n()
 
 const label = computed(() => valueLabel(t, locale.value, props.part.kind, props.part.params))
@@ -29,19 +29,20 @@ const half = computed(() => {
 // Hit areas never overlap the part's terminal hit circles (they reach `half + r` from the centre).
 const cx = computed(() => props.part.x + (props.side === 'right' ? 1 : -1) * (half.value + props.r + pillHitHalf.value + 4))
 const pitch = computed(() => 2 * props.r + 2)
-type Action = 'rotate' | 'value' | 'delete'
-const COLOR: Record<Action, string> = { rotate: 'var(--cyan)', value: 'var(--yellow)', delete: 'var(--magenta)' }
-const EVENT = { rotate: 'rotate', value: 'cycle', delete: 'delete' } as const
+type Action = 'rotate' | 'value' | 'empty' | 'delete'
+const COLOR: Record<Action, string> = { rotate: 'var(--cyan)', value: 'var(--yellow)', empty: 'var(--lime)', delete: 'var(--magenta)' }
+const EVENT = { rotate: 'rotate', value: 'cycle', empty: 'discharge', delete: 'delete' } as const
 const rows = computed(() => {
   const y = props.part.y
   const p = pitch.value
-  const list: { action: Action; cy: number }[] = withValue.value
-    ? [{ action: 'rotate', cy: y - p }, { action: 'value', cy: y }, { action: 'delete', cy: y + p }]
-    : [{ action: 'rotate', cy: y - p / 2 }, { action: 'delete', cy: y + p / 2 }]
-  return list.map((it) => ({ ...it, color: COLOR[it.action] }))
+  // A capacitor also has a button that empties it (not while popped: a popped part is out of the circuit).
+  const actions: Action[] = ['rotate', ...(withValue.value ? ['value' as const] : []), ...(props.part.kind === 'capacitor' && !props.popped ? ['empty' as const] : []), 'delete']
+  const top = y - ((actions.length - 1) * p) / 2
+  return actions.map((action, i) => ({ action, cy: top + i * p, color: COLOR[action] }))
 })
+const VALUE_ARIA: Partial<Record<PlacedPart['kind'], string>> = { battery: 'actions.voltage', capacitor: 'actions.capacitance' }
 const ariaFor = (a: Action) =>
-  a === 'value' ? t(props.part.kind === 'battery' ? 'actions.voltage' : 'actions.resistance', { value: label.value }) : t(`actions.${a}`)
+  a === 'value' ? t(VALUE_ARIA[props.part.kind] ?? 'actions.resistance', { value: label.value }) : t(`actions.${a}`)
 const fire = (a: Action) => emit(EVENT[a])
 // Repair pill (popped parts only): the next row down, anchored on the buttons' inner edge and growing outward.
 const REPAIR_W = 70
@@ -118,6 +119,8 @@ const slider = computed(() => {
             <path d="M5.5 -3.2 A6.4 6.4 0 1 0 6.4 1" stroke-width="1.75" />
             <path d="M5.66 -7.2 L5.5 -3.2 L1.84 -5" stroke-width="1.75" />
           </template>
+          <!-- Empty: a drop falling out of the part. -->
+          <path v-else-if="it.action === 'empty'" d="M0 -7 C4 -2 5.5 1 5.5 3 A5.5 5.5 0 0 1 -5.5 3 C-5.5 1 -4 -2 0 -7 Z" stroke-width="1.75" />
           <path v-else d="M-5 -5 L5 5 M5 -5 L-5 5" stroke-width="1.75" />
         </template>
       </g>

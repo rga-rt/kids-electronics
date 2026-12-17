@@ -175,6 +175,25 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
     },
     try: { es: 'Prueba: aleja el imán poco a poco. ¿Cuándo se apaga el LED?', en: 'Try: move the magnet away slowly. When does the LED go out?' },
   },
+  capacitor: {
+    name: { es: 'Capacitor', en: 'Capacitor' },
+    what: {
+      es: 'Un capacitor guarda un poquito de electricidad, como una pila diminuta que se llena y se vacía.',
+      en: 'A capacitor stores a little electricity, like a tiny battery that fills up and empties.',
+    },
+    does: {
+      es: 'Se llena mientras una pila le empuja corriente. Conéctalo con la pata + hacia el lado positivo. Al revés se estropea.',
+      en: 'It fills up while a battery pushes current into it. Connect it with the + leg toward the positive side. Backwards, it breaks.',
+    },
+    try: {
+      es: 'Prueba: conéctalo a una pila y mira cómo se llena. Luego toca el botón de vaciar. ¿Qué pasa?',
+      en: 'Try: connect it to a battery and watch it fill up. Then tap the empty button. What happens?',
+    },
+    unitsNote: {
+      es: 'Se mide en microfaradios (µF). Aguanta hasta 16 voltios (V): con más voltaje, se estropea.',
+      en: 'It is measured in microfarads (µF). It can take up to 16 volts (V): with more voltage, it breaks.',
+    },
+  },
   ldr: {
     name: { es: 'Sensor de luz', en: 'Light sensor' },
     what: { es: 'Un sensor de luz es una resistencia que cambia con la luz que recibe.', en: 'A light sensor is a resistor that changes with the light it gets.' },

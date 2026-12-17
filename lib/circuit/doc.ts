@@ -3,8 +3,7 @@ import type { PartHealth } from '../../engine/health'
 import { PART_DEFS } from './parts'
 import { caughtReeds } from './magnet'
 
-// TODO(Task 5): drop 'capacitor' from the exclusion when it gets its UI (tray, art, part def, card).
-export type PlaceableKind = Exclude<PartKind, 'wire' | 'capacitor'>
+export type PlaceableKind = Exclude<PartKind, 'wire'>
 /** "<part id>:<pin name>"; the pins each kind has are in PART_DEFS. */
 export type TerminalId = `${string}:${string}`
 export interface PlacedPart { id: string; kind: PlaceableKind; x: number; y: number; rotation: 0 | 90 | 180 | 270; params: PartParams }
@@ -13,8 +12,7 @@ export interface CircuitDoc { parts: PlacedPart[]; wires: Wire[] }
 export interface TrayItem { kind: PlaceableKind; params?: PartParams }
 
 /** Momentary parts (button, touch pad) work only while pressed: a press is never saved, undone or redone. */
-// TODO(Task 5): remove the 'capacitor' guard below together with the PlaceableKind exclusion.
-export const isMomentary = (kind: PartKind): boolean => kind !== 'wire' && kind !== 'capacitor' && PART_DEFS[kind].momentary === true
+export const isMomentary = (kind: PartKind): boolean => kind !== 'wire' && PART_DEFS[kind].momentary === true
 
 export function partIdOf(t: string): string {
   return t.slice(0, t.lastIndexOf(':'))

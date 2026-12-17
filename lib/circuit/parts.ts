@@ -3,6 +3,7 @@
 // components/workbench/partArt.
 import { KNOB_OHMS } from '../../engine/models'
 import { BATTERY_VOLTAGES } from '../../engine/types'
+import { CAP_FARADS } from '../../engine/models'
 import type { PlaceableKind } from './doc'
 import type { PartParams } from '../../engine/types'
 import { SLIDE_READ, type SlideKey } from './slide'
@@ -22,7 +23,7 @@ export interface PartDef {
   /** Pins with a name of their own (i18n `terminal.*`), for pin letters that already mean something else. */
   names?: Record<string, string>
   /** The one param the value button steps through, and its choices, lowest first. */
-  value?: { key: 'voltage' | 'ohms'; options: readonly number[] }
+  value?: { key: 'voltage' | 'ohms' | 'farads'; options: readonly number[] }
   /** The param a slider on the part moves, from 0 to 1 (arrow keys, the selected part's big slider and its own control). */
   slide?: SlideKey
   /** Works only while pressed: its `closed` is never saved, undone or redone. */
@@ -39,6 +40,8 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   // Pins at the top ('+') and bottom ('−') ends.
   battery: { group: 'power', size: { w: 60, h: 100 }, pins: { a: { dx: 0, dy: -50 }, b: { dx: 0, dy: 50 } }, poles: POLAR, value: { key: 'voltage', options: BATTERY_VOLTAGES } },
   resistor: { ...INLINE, group: 'parts', value: { key: 'ohms', options: [330, 1000, 10000] } },
+  // An electrolytic capacitor: a = '+', b = '−'. It fills from a battery and its charge is never saved.
+  capacitor: { ...INLINE, group: 'parts', poles: POLAR, value: { key: 'farads', options: CAP_FARADS } },
   led: { ...INLINE, group: 'output', poles: POLAR }, // a = anode, b = cathode
   lamp: { ...INLINE, group: 'output' },
   switch: { ...INLINE, group: 'control' },

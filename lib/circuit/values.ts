@@ -23,5 +23,6 @@ export function valueLabel(t: Translate, locale: string, kind: PlaceableKind, pa
   const key = PART_DEFS[kind].value?.key
   if (key === 'voltage' && params.voltage) return t('units.volts', { value: fmt(params.voltage) })
   if (key === 'ohms' && params.ohms) return params.ohms >= 1000 ? t('units.kohms', { value: fmt(params.ohms / 1000) }) : t('units.ohms', { value: fmt(params.ohms) })
+  if (key === 'farads' && params.farads) return t('units.microfarads', { value: fmt(params.farads * 1e6) })
   return null
 }

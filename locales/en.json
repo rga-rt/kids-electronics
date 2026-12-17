@@ -16,7 +16,8 @@
     "ldr": "Light sensor",
     "touch": "Touch pad",
     "reed": "Reed switch",
-    "magnet": "Magnet"
+    "magnet": "Magnet",
+    "capacitor": "Capacitor"
   },
   "terminal": {
     "label": "{part} terminal {pole}",
@@ -42,6 +43,8 @@
     "delete": "Delete",
     "voltage": "Change voltage: now {value}",
     "resistance": "Change resistance: now {value}",
+    "capacitance": "Change capacitor size: now {value}",
+    "empty": "Empty the capacitor",
     "deleteWire": "Delete wire"
   },
   "meter": {
@@ -120,7 +123,8 @@
   "units": {
     "volts": "{value} V",
     "ohms": "{value} Ω",
-    "kohms": "{value} kΩ"
+    "kohms": "{value} kΩ",
+    "microfarads": "{value} µF"
   },
   "play": {
     "project": "Project {n}",

@@ -25,4 +25,5 @@ export const FREE_PLAY_TRAY: TrayItem[] = [
   { kind: 'reed', params: {} },
   { kind: 'magnet', params: {} },
   { kind: 'touch', params: {} },
+  { kind: 'capacitor', params: { farads: 100e-6 } },
 ]
