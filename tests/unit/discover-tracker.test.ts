@@ -3,6 +3,9 @@ import type { DiscoveryId } from '../../content/discoveries'
 import { createDiscoveryTracker, rewireKey, type Observation } from '../../lib/discover'
 import { toNetlist, type CircuitDoc } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
+import { Transient } from '../../engine/transient'
+import type { Netlist, NetPart, SolveResult } from '../../engine/types'
+import { bat as cellNet, cap, res, timer555 } from '../engine/fixtures'
 import type { PartHealth } from '../../engine/health'
 import { bat, btn, healthy, lamp, loop, part, poppedHealth } from './fixtures/world1-docs'
 import { buzzer, motor, parallel } from './fixtures/world2-docs'
@@ -207,5 +210,139 @@ describe('tracker: meter', () => {
     t.open(empty)
     t.see(rd('volts', 2), none)
     expect(t.see(rd('amps', 0.01), none)).not.toContain('meter')
+  })
+})
+
+
+describe('the clock discovery', () => {
+  const astable = (kind: 'led' | 'lamp' | 'buzzer' = 'led', extra: NetPart[] = []): Netlist => ({
+    parts: [
+      cellNet(9), res('R1', 'p', 'd', 10000), res('R2', 'd', 't', 100000), cap('C', 't', 'n', 10e-6),
+      timer555('U', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+      res('RL', 'o', 'l', kind === 'lamp' ? 5 : 470), { id: 'L', kind, nodes: { a: 'l', b: 'n' }, params: kind === 'led' ? { color: 'red' } : {} },
+      ...extra,
+    ],
+  })
+  const noDoc: CircuitDoc = { parts: [], wires: [] }
+  // The kid has rewired (a part added) before the frames: `clock` counts only after an edit, like the other discoveries.
+  const editedDoc: CircuitDoc = { parts: [part('x', 'resistor', { ohms: 100 })], wires: [] }
+  const frame = (net: Netlist, result: SolveResult, t?: number, health: Record<string, PartHealth> = {}, doc: CircuitDoc = editedDoc): Observation =>
+    ({ doc, health, net, result, launched: false, reading: null, t })
+  const fresh = () => { const t = createDiscoveryTracker(); t.open(noDoc); return t }
+  /** Runs the real astable for `seconds`; returns what was earned (all frames). */
+  function runReal(t: ReturnType<typeof createDiscoveryTracker>, net: Netlist, seconds: number, found: ReadonlySet<DiscoveryId> = none): DiscoveryId[] {
+    const tr = new Transient(net)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < Math.round(seconds / 0.002); k++) { const r = tr.advance(0.002); out.push(...t.see(frame(net, r.result, r.t), found)) }
+    return out
+  }
+
+  it.each(['led', 'lamp', 'buzzer'] as const)('is earned once by a real astable with a %s on OUT', (kind) => {
+    const earned = runReal(fresh(), astable(kind), 6)
+    expect(earned.filter((id) => id === 'clock')).toEqual(['clock'])
+    expect(earned.filter((id) => id !== 'clock')).toEqual([])
+  })
+
+  it('is earned once even if it keeps blinking, and not when already found', () => {
+    const t = fresh()
+    const net = astable()
+    expect(runReal(t, net, 12)).toEqual(['clock'])
+    expect(runReal(fresh(), net, 6, new Set<DiscoveryId>(['clock']))).toEqual([])
+  })
+
+  it('a loaded blinking circuit the kid never edits does not earn it; after an edit it earns about five seconds later', () => {
+    const t = fresh()
+    const net = astable()
+    const tr = new Transient(net)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 4000; k++) { const r = tr.advance(0.002); out.push(...t.see(frame(net, r.result, r.t, {}, noDoc), none)) } // 8 s untouched
+    expect(out).toEqual([])
+    const edited = astable('led', [res('tag', 'p', 'n', 1e9)]) // the kid adds a part: a new circuit, the count restarts
+    let earnedAt = 0
+    for (let k = 0; k < 4000 && !earnedAt; k++) { const r = tr.advance(0.002); if (t.see(frame(edited, r.result, r.t), none).includes('clock')) earnedAt = r.t - 8 }
+    expect(earnedAt).toBeGreaterThan(3)
+    expect(earnedAt).toBeLessThan(6.5)
+  })
+
+  it('is not earned by a 555 with no capacitor, which flips every step (33 ms frames, flagged as the engine flags them)', () => {
+    const net = astable()
+    const noCap: Netlist = { parts: net.parts.filter((p) => p.id !== 'C') }
+    const t = fresh()
+    const tr = new Transient(noCap)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 600; k++) { const r = tr.advance(0.033); out.push(...t.see({ ...frame(noCap, r.result, r.t), flicker: r.flicker }, none)) }
+    expect(out).toEqual([])
+  })
+
+  it('does not fire before enough time has passed', () => {
+    expect(runReal(fresh(), astable(), 1.5)).toEqual([])
+  })
+
+  it('never fires in a DC circuit, however a result blinks', () => {
+    const net: Netlist = { parts: [cellNet(3), { id: 'L', kind: 'lamp', nodes: { a: 'p', b: 'n' }, params: {} }] }
+    const t = fresh()
+    const on = solve(net)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k <= 1000; k++) {
+      const r = (Math.floor(k / 50) % 2 === 0 ? on : { ...on, parts: { L: { current: 0, voltage: 0 } } }) as SolveResult
+      out.push(...t.see(frame(net, r, k * 0.01), none))
+    }
+    expect(out).toEqual([])
+  })
+
+  it('a netlist change every half second (a switch flipped fast) never earns it', () => {
+    const t = fresh()
+    const tr = new Transient(astable())
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 4000; k++) {
+      const r = tr.advance(0.002)
+      const net = astable('led', [res(`tag${Math.floor(k / 200)}`, 'p', 'n', 1e9)]) // new reference and key every 0.4 s
+      out.push(...t.see(frame(net, r.result, r.t), none))
+    }
+    expect(out).toEqual([])
+  })
+
+  it('a change midway restarts the count', () => {
+    const t = fresh()
+    const a = astable()
+    const tr = new Transient(a)
+    const out: DiscoveryId[] = []
+    let r = tr.advance(0.002)
+    out.push(...t.see(frame(a, r.result, r.t), none))
+    for (let k = 0; k < 2000; k++) { r = tr.advance(0.002); out.push(...t.see(frame(a, r.result, r.t), none)) } // 4 s: not yet three cycles
+    expect(out).toEqual([])
+    const changed = astable('led', [res('tag', 'p', 'n', 1e9)])
+    for (let k = 0; k < 1000; k++) { r = tr.advance(0.002); out.push(...t.see(frame(changed, r.result, r.t), none)) } // 2 s more: would have passed without the reset
+    expect(out).toEqual([])
+  })
+
+  it('ignores ok:false frames and a backwards t', () => {
+    const net = astable()
+    const t = fresh()
+    const bad: SolveResult = { ok: false, reason: 'no-converge' }
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 3000; k++) out.push(...t.see(frame(net, bad, k * 0.002), none))
+    expect(out).toEqual([])
+    const tr = new Transient(net)
+    for (let k = 0; k < 3000; k++) { const r = tr.advance(0.002); out.push(...t.see(frame(net, r.result, 6 - r.t), none)) }
+    expect(out).toEqual([])
+  })
+
+  it('without t nothing is fed', () => {
+    const net = astable()
+    const tr = new Transient(net)
+    const t = fresh()
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 3000; k++) { const r = tr.advance(0.002); out.push(...t.see(frame(net, r.result, undefined), none)) }
+    expect(out).toEqual([])
+  })
+
+  it('does not change what series, parallel and stacked do in time circuits', () => {
+    const t = fresh()
+    const net = astable()
+    const tr = new Transient(net)
+    const all: DiscoveryId[] = []
+    for (let k = 0; k < 3000; k++) { const r = tr.advance(0.002); all.push(...t.see(frame(net, r.result, r.t), none)) }
+    expect(all).not.toContain('series'); expect(all).not.toContain('parallel'); expect(all).not.toContain('stacked')
   })
 })

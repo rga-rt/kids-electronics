@@ -17,7 +17,8 @@
     "touch": "Placa táctil",
     "reed": "Interruptor de láminas",
     "magnet": "Imán",
-    "capacitor": "Capacitor"
+    "capacitor": "Capacitor",
+    "timer555": "Temporizador 555"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",
@@ -28,7 +29,13 @@
     "w": "central",
     "collector": "colector",
     "base": "base",
-    "emitter": "emisor"
+    "emitter": "emisor",
+    "timer555Gnd": "pata 1, GND, el lado menos",
+    "timer555Trig": "pata 2, TRIG, empieza el ciclo cuando baja",
+    "timer555Out": "pata 3, OUT, la salida",
+    "timer555Thr": "pata 6, THR, termina el ciclo cuando sube",
+    "timer555Dis": "pata 7, DIS, vacía el capacitor",
+    "timer555Vcc": "pata 8, VCC, el lado más (9 V)"
   },
   "workbench": {
     "knobSlider": "Posición de la perilla",
@@ -94,6 +101,7 @@
     "title": "Mundo 1: El circuito",
     "world2": "Mundo 2: Control",
     "world3": "Mundo 3: Sensores",
+    "world4": "Mundo 4: Tiempo",
     "sandbox": "Taller libre",
     "node": "{world}. Proyecto {n}: {title}",
     "starsOf": "{n} de 3 estrellas",

@@ -11,12 +11,12 @@ const tabs = (w: W) => w.findAll('[data-tray-group]')
 const kinds = (w: W) => w.findAll('[data-tray-item]').map((b) => b.attributes('data-tray-item'))
 
 describe('Tray groups', () => {
-  it('Taller libre has 23 items', () => {
-    expect(FREE_PLAY_TRAY).toHaveLength(23)
+  it('Taller libre has 24 items', () => {
+    expect(FREE_PLAY_TRAY).toHaveLength(24)
     expect(PART_DEFS.battery.group).toBe('power')
   })
 
-  it('a 23-item tray shows four tabs and reaches every item through them', async () => {
+  it('a 24-item tray shows four tabs and reaches every item through them', async () => {
     const w = await mountSuspended(Tray, { props: { items: FREE_PLAY_TRAY } })
     const ts = tabs(w)
     expect(ts.map((t) => t.attributes('data-tray-group'))).toEqual(['power', 'control', 'output', 'parts'])

@@ -6,9 +6,10 @@ import { useDiscoveries } from '~/composables/useDiscoveries'
 import { useProfilesStore } from '~/stores/profiles'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { solve } from '~/engine/solve'
+import { Transient } from '~/engine/transient'
 import type { Netlist, SolveResult } from '~/engine/types'
 import type { TerminalId } from '~/lib/circuit/doc'
-import { bat, btn, controlParallel, lamp, loop } from '../unit/fixtures/world1-docs'
+import { bat, btn, controlParallel, lamp, loop, part, wire } from '../unit/fixtures/world1-docs'
 import { parallel } from '../unit/fixtures/world2-docs'
 
 // The composable driven by hand: the test says which solve has "arrived", so results can lag the bench the way
@@ -18,6 +19,7 @@ describe('useDiscoveries with a hand-driven simulation', () => {
   let discover: MockInstance<ReturnType<typeof useProfilesStore>['discover']>
   const result = ref<SolveResult | null>(null)
   let solved: Netlist | null = null
+  let clock: number | undefined
   let store: ReturnType<typeof useWorkbenchStore>
   let found: ReturnType<typeof useDiscoveries>
 
@@ -30,9 +32,10 @@ describe('useDiscoveries with a hand-driven simulation', () => {
     discover = vi.spyOn(profiles, 'discover')
     result.value = null
     solved = null
+    clock = undefined
     scope = effectScope()
     found = scope.run(() => useDiscoveries({
-      store, profiles, result, solvedNet: () => solved, launched: () => new Set(), reading: () => null, enabled: () => true,
+      store, profiles, result, solvedNet: () => solved, launched: () => new Set(), reading: () => null, enabled: () => true, time: () => clock as number,
     }))!
   })
   afterEach(() => scope.stop())
@@ -85,5 +88,43 @@ describe('useDiscoveries with a hand-driven simulation', () => {
     await arrives()
     expect(earned()).toEqual([])
     expect(found.current.value).toBeNull()
+  })
+
+  it('the clock is earned by a real 555 astable fed with the simulated time, and not without it', async () => {
+    const t = (id: string, pin: string) => `${id}:${pin}` as TerminalId
+    const doc = {
+      parts: [bat(9), part('r1', 'resistor', { ohms: 10000 }), part('r2', 'resistor', { ohms: 100000 }), part('c', 'capacitor', { farads: 10e-6 }),
+        part('u', 'timer555'), part('rl', 'resistor', { ohms: 470 }), part('led', 'led', { color: 'red' })],
+      wires: [
+        wire(t('bat', 'a'), t('r1', 'a')), wire(t('r1', 'b'), t('r2', 'a')), wire(t('r2', 'b'), t('c', 'a')), wire(t('c', 'b'), t('bat', 'b')),
+        wire(t('u', 'gnd'), t('bat', 'b')), wire(t('u', 'trig'), t('c', 'a')), wire(t('u', 'thr'), t('c', 'a')), wire(t('u', 'dis'), t('r1', 'b')),
+        wire(t('u', 'vcc'), t('bat', 'a')), wire(t('u', 'out'), t('rl', 'a')), wire(t('rl', 'b'), t('led', 'a')), wire(t('led', 'b'), t('bat', 'b')),
+      ],
+    }
+    store.loadDoc(doc)
+    const loaded = toRaw(store.netlist)
+    const net = () => toRaw(store.netlist)
+    const play = async (withTime: boolean, seconds: number) => {
+      const tr = new Transient(net())
+      solved = net()
+      for (let k = 0; k < Math.round(seconds / 0.002); k++) {
+        const r = tr.advance(0.002)
+        clock = withTime ? r.t : undefined
+        result.value = r.result
+        await nextTick()
+      }
+      await flushPromises()
+    }
+    expect(loaded).toBeTruthy()
+    await play(true, 6) // loaded and never edited: it blinks, but no discovery
+    expect(earned()).toEqual([])
+    store.addPart('resistor', 0, 0, { ohms: 100 }) // the kid's edit
+    await play(false, 6)
+    expect(earned()).toEqual([])
+    await play(true, 6)
+    expect(earned()).toEqual(['clock'])
+    expect(found.current.value).toBe('clock')
+    await play(true, 3)
+    expect(earned()).toEqual(['clock'])
   })
 })

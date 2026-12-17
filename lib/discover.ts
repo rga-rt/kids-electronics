@@ -5,7 +5,8 @@ import { derive, isActive, isLightKind } from '../engine/derive'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, SolveResult } from '../engine/types'
 import type { DiscoveryId } from '../content/discoveries'
-import { evaluate } from './checks'
+import { evaluate, outputLevels } from './checks'
+import { createTimeWatch } from './timeChecks'
 import type { CircuitDoc } from './circuit/doc'
 import type { Reading } from './meter'
 
@@ -15,7 +16,14 @@ export interface Observation {
   doc: CircuitDoc; health: Record<string, PartHealth>
   net: Netlist; result: SolveResult | null   // `result` is the solve of `net`
   launched: boolean; reading: Reading | null
+  /** Simulated seconds of `result` (a time circuit's clock). Without it the clock discovery is not fed. */
+  t?: number
+  /** The frame was a flicker (a 555 flipping too fast to see): it is no blink. */
+  flicker?: boolean
 }
+
+/** The outputs whose blinking by itself earns `clock`. */
+const CLOCK_KINDS = ['led', 'lamp', 'buzzer'] as const
 
 type Solved = Extract<SolveResult, { ok: true }>
 
@@ -170,6 +178,28 @@ export function createDiscoveryTracker() {
   let spins = new Map<string, Set<number>>()
   let metered = new Set<string>()
   const memo: PairMemo = { key: '', verdict: new Set() }
+  // `clock`: one blink watch per output kind, restarted whenever the netlist differs (keyed once per object, like the player's).
+  const clockWatches = CLOCK_KINDS.map((kind) => createTimeWatch({ type: 'blinks', kind }))
+  let clockNet: Netlist | null = null
+  let clockKey = ''
+  let clockTimed = false
+
+  /** Feeds the clock watches with this frame; true once an output has blinked by itself. */
+  function feedClock(o: Observation): boolean {
+    if (o.net !== clockNet) {
+      clockNet = o.net
+      clockTimed = hasReactive(o.net)
+      const key = clockTimed ? JSON.stringify(o.net) : ''
+      if (key !== clockKey) { for (const w of clockWatches) w.reset(); clockKey = key }
+    }
+    if (!clockTimed || o.t === undefined) return false
+    const good = o.result?.ok ? o.result : null
+    CLOCK_KINDS.forEach((kind, i) => {
+      const levels = outputLevels(o.net, kind, good)
+      clockWatches[i]!.feed(levels, o.t!, good !== null, o.flicker === true)
+    })
+    return clockWatches.some((w) => w.passed())
+  }
 
   return {
     open(doc: CircuitDoc): void {
@@ -177,6 +207,8 @@ export function createDiscoveryTracker() {
       edited = baselined = false
       stale = new Set(); earned = new Set(); prev = null; spins = new Map(); metered = new Set()
       memo.key = ''; memo.verdict = new Set()
+      for (const w of clockWatches) w.reset()
+      clockNet = null; clockKey = ''
     },
 
     see(o: Observation, found: ReadonlySet<DiscoveryId>): DiscoveryId[] {
@@ -185,6 +217,7 @@ export function createDiscoveryTracker() {
       const earn = (id: DiscoveryId) => { if (wanted(id)) { earned.add(id); out.push(id) } }
       const before = prev
       prev = o
+      const ticked = wanted('clock') && feedClock(o)
 
       const skip = (id: DiscoveryId) => found.has(id) || earned.has(id)
       const now = INSTANT.every(skip) ? new Set<DiscoveryId>() : holding(o, skip, memo)
@@ -200,6 +233,7 @@ export function createDiscoveryTracker() {
       if (!edited) for (const id of now) stale.add(id)
 
       if (!edited) return []
+      if (ticked) earn('clock')
 
       if (o.reading) {
         const { quantity, value } = o.reading

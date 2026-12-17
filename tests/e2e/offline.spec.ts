@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { DISCOVERY_COUNT } from '../../content/discoveries'
 import { completeOnboarding, dropFromTray, partId, terminal, touchDrag } from './helpers'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
@@ -60,12 +61,12 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   await page.goto('/proyecto/w2-p1')
   await expect(page.locator('[data-phase="intro"]')).toContainText('La perilla mágica')
-  // The album: a deep link, served from the precache, with the twelve cards and the kid's name in the top bar.
+  // The album: a deep link, served from the precache, with the thirteen cards and the kid's name in the top bar.
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
   const album = await page.goto('/descubrimientos')
   expect(album?.fromServiceWorker()).toBe(true)
   await expect(page.locator('main h2').first()).toHaveText('Mis descubrimientos')
-  await expect(page.locator('[data-discovery]')).toHaveCount(12)
+  await expect(page.locator('[data-discovery]')).toHaveCount(DISCOVERY_COUNT)
   await expect(page.locator('[data-discovery][data-found="true"]')).toHaveCount(0)
 
   expect(failed).toEqual([])

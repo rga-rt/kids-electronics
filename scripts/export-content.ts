@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { WORLD_1 } from '../content/world-1'
 import { WORLD_2 } from '../content/world-2'
 import { WORLD_3 } from '../content/world-3'
+import { WORLD_4 } from '../content/world-4'
 import type { Project } from '../content/schema'
 import { DISCOVERIES } from '../content/discoveries'
 import { COMPONENT_CARDS } from '../content/components'
@@ -80,6 +81,7 @@ function exportWorld(n: number, title: string, projects: Project[]) {
 exportWorld(1, 'El circuito', WORLD_1)
 exportWorld(2, 'Control', WORLD_2)
 exportWorld(3, 'Sensores', WORLD_3)
+exportWorld(4, 'Tiempo', WORLD_4)
 
 // The discovery badges: what Gino reads to check the Spanish (the English is there to compare the meaning).
 function exportDiscoveries() {
@@ -228,3 +230,35 @@ function exportCapacitor() {
 }
 
 exportCapacitor()
+
+// The 555 timer's texts (card, tray name, the six pins' names for screen readers), in Spanish and English.
+function exportTimer555() {
+  const out = resolve(root, 'docs/content-review/timer555-es.md')
+  const card = COMPONENT_CARDS.timer555
+  const fmt = (lang: 'es' | 'en') => (key: string, named: Record<string, unknown> = {}): string => t(key, named, lang === 'es' ? es : en)
+  const row = (label: string, get: (l: 'es' | 'en') => string): string[] => [`- **${label}**`, `  - ES: ${get('es')}`, `  - EN: ${get('en')}`]
+  const lines: string[] = [
+    '# Temporizador 555 (texto para revisión)',
+    '',
+    'La tarjeta de la pieza y los nombres de sus seis patas. Cada texto de la tarjeta tiene como máximo 25 palabras. El descubrimiento "El reloj" está en discoveries-es.md.',
+    '',
+    '## Tarjeta',
+    '',
+    ...row('Nombre', (l) => card.name[l]),
+    ...row('Qué es', (l) => card.what[l]),
+    ...row('Qué hace', (l) => card.does[l]),
+    ...row('Prueba', (l) => card.try[l]),
+    ...row('Unidades', (l) => card.unitsNote![l]),
+    '',
+    '## Bandeja y patas',
+    '',
+    ...row('Nombre en la bandeja', (l) => fmt(l)('parts.timer555')),
+    ...(['Gnd', 'Trig', 'Out', 'Thr', 'Dis', 'Vcc'] as const).flatMap((p) => row(`Pata ${p.toUpperCase()}`, (l) => fmt(l)(`terminal.timer555${p}`))),
+    '',
+  ]
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, lines.join('\n'))
+  console.log(`Wrote ${out}`)
+}
+
+exportTimer555()

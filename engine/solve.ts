@@ -3,7 +3,7 @@ import { luSolve } from './lu'
 import { GMIN } from './models'
 import { MODELS } from './parts'
 import type { NonlinearElement, Stamper } from './parts/types'
-import { buildTopology } from './topology'
+import { buildTopology, type Topology } from './topology'
 
 // Convergence. Newton stops when no node moved more than V_TOL. A floating node between two
 // blocking LEDs can never meet that absolute test: its ~1e-12 S sits next to 1000 S wires, so
@@ -47,12 +47,15 @@ interface StepHook {
  * One step of simulated time: every reactive part (the capacitor) stamps its companion model for `h` seconds from its
  * `state` (keyed by part id; a part without one starts from `init`). `warm` seeds the Newton loop with node voltages
  * from the previous step. Returns the new state, keyed the same way, for the reactive parts only.
+ * `topology` is `buildTopology(net)` when the caller already has it (a clock stepping the same netlist again and again);
+ * it must be that netlist's own.
  */
 export function stepNet(
   net: Netlist,
   h: number,
   state: Record<string, unknown>,
   warm?: Record<string, number>,
+  topology?: Topology,
 ): { result: SolveResult; state: Record<string, unknown> } {
   if (!Number.isFinite(h) || h <= 0) return { result: { ok: false, reason: 'no-converge' }, state }
   const now: Record<string, unknown> = {}
@@ -71,7 +74,7 @@ export function stepNet(
   }
   let result: SolveResult
   try {
-    result = solveInner(net, 100, hook, warm)
+    result = solveInner(net, 100, hook, warm, topology)
   } catch {
     result = { ok: false, reason: 'no-converge' }
   }
@@ -86,8 +89,8 @@ export function stepNet(
   return { result, state: next }
 }
 
-function solveInner(net: Netlist, maxIter: number, hook?: StepHook, warm?: Record<string, number>): SolveResult {
-  const { index, size, islands } = buildTopology(net)
+function solveInner(net: Netlist, maxIter: number, hook?: StepHook, warm?: Record<string, number>, topology?: Topology): SolveResult {
+  const { index, size, islands } = topology ?? buildTopology(net)
   const row = (node: string): number => index.get(node) ?? -1 // -1 = reference node
 
   const x = new Float64Array(size)
@@ -143,7 +146,7 @@ function solveInner(net: Netlist, maxIter: number, hook?: StepHook, warm?: Recor
   const nonlinear: NonlinearElement[] = [] // re-stamped each iteration
   for (const p of net.parts) {
     const model = MODELS[p.kind]
-    model.linear?.(p, linear)
+    if (!(hook && model.reactive)) model.linear?.(p, linear) // in a time step a reactive part stamps itself through the hook instead
     if (model.nonlinear) nonlinear.push(model.nonlinear(p))
   }
   hook?.stamp(linear)
@@ -157,7 +160,7 @@ function solveInner(net: Netlist, maxIter: number, hook?: StepHook, warm?: Recor
   const A = new Float64Array(size * size)
   const z = new Float64Array(size)
   const iteration = stamper(A, z)
-  const scratch = { a: new Float64Array(size * size), x: new Float64Array(size) }
+  const scratch = { a: new Float64Array(size * size), x: new Float64Array(size), cols: new Int32Array(size) }
 
   while (iterations < maxIter) {
     iterations++

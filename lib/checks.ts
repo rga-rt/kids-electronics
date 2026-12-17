@@ -7,7 +7,7 @@ import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, PartParams, PartResult, SolveResult } from '../engine/types'
 import { toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
-import type { Check } from '../content/schema'
+import type { Check, TimeCheck } from '../content/schema'
 import type { Reading } from './meter'
 
 const DEFAULT_MIN = LIT_MIN
@@ -54,6 +54,10 @@ function eachOutput<T>(net: Netlist, kind: OutputKind, read: (part: NetPart, r: 
 
 /** The 0..1 level of an output (a light's brightness, a buzzer's loudness, a motor's speed). */
 const level = (part: NetPart, r: PartResult | undefined): number => (r ? derive(part, r).lit : 0)
+/** The levels of every output of `kind` in `net`, in netlist order; none when the circuit has no good result. */
+export function outputLevels(net: Netlist, kind: OutputKind, result: SolveResult | null | undefined): number[] {
+  return result?.ok ? net.parts.filter((p) => p.kind === kind).map((p) => level(p, result.parts[p.id])) : []
+}
 /** The volts V(+) − V(−) across a motor. */
 const volts = (_: NetPart, r: PartResult | undefined): number => r?.voltage ?? 0
 const launchReady = (part: NetPart, r: PartResult | undefined): boolean => r !== undefined && derive(part, r).launchReady
@@ -96,13 +100,16 @@ function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
 export const readingMeets = (r: Reading, check: Extract<Check, { type: 'measured' }>): boolean =>
   r.quantity === check.quantity && Math.abs(r.value) >= check.min && Math.abs(r.value) <= check.max
 
+const NO_TIME = (): boolean => false
+
 /**
  * Is the check met by this doc and health? `result`, when given, must be the solve of exactly
  * toNetlist(doc, health) (the simulation's latest answer for the current circuit): it then saves re-solving
  * that same circuit. Results that aren't ok are ignored, and the circuit is solved here instead.
  * `readings` are what the kid has measured with the multimeter for the current goal (only `measured` looks at them).
+ * `time` answers the checks that need simulated time (blinks, holds); without it they are false.
  */
-export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = []): boolean {
+export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = [], time: (c: TimeCheck) => boolean = NO_TIME): boolean {
   switch (check.type) {
     case 'hasPart':
       return doc.parts.filter((p) => p.kind === check.kind).length >= (check.count ?? 1)
@@ -164,7 +171,11 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
     case 'measured':
       return readings.some((r) => readingMeets(r, check))
 
+    case 'blinks':
+    case 'holds':
+      return time(check)
+
     case 'allOf':
-      return check.checks.every((c) => evaluate(c, doc, health, result, readings))
+      return check.checks.every((c) => evaluate(c, doc, health, result, readings, time))
   }
 }

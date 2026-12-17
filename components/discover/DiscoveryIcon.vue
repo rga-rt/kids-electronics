@@ -8,7 +8,7 @@ defineProps<{ id: DiscoveryId }>()
 const COLOR: Record<DiscoveryId, string> = {
   pop: 'var(--yellow)', reversed: 'var(--magenta)', backwards: 'var(--lilac)', liftoff: 'var(--cyan)',
   series: 'var(--yellow)', parallel: 'var(--lime)', stacked: 'var(--lime)', band: 'var(--magenta)',
-  lightSound: 'var(--yellow)', touch: 'var(--mint)', magnet: 'var(--cyan)', meter: 'var(--yellow)',
+  lightSound: 'var(--yellow)', touch: 'var(--mint)', magnet: 'var(--cyan)', meter: 'var(--yellow)', clock: 'var(--mint)',
 }
 </script>
 
@@ -46,6 +46,9 @@ const COLOR: Record<DiscoveryId, string> = {
     <path v-else-if="id === 'touch'" d="M9 11V5a1.5 1.5 0 0 1 3 0v5l5 1.2a2 2 0 0 1 1.5 2L18 18a3 3 0 0 1-3 2.5h-3a3 3 0 0 1-2.4-1.2L6 15.5a1.5 1.5 0 0 1 2.3-1.8L9 14.5z" class="f" />
     <template v-else-if="id === 'magnet'">
       <path d="M5 4h4v8a3 3 0 0 0 6 0V4h4v8a7 7 0 0 1-14 0z" class="f" /><path d="M5 8h4M15 8h4" />
+    </template>
+    <template v-else-if="id === 'clock'">
+      <circle cx="12" cy="13" r="8" class="f" /><path d="M12 8.5V13l3 2M9.5 2.5h5" />
     </template>
     <template v-else>
       <path d="M3 17a9 9 0 0 1 18 0z" class="f" /><path d="M12 17l4-7" /><path d="M3 21h18" />

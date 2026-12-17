@@ -9,4 +9,4 @@ export type ToWorker =
   | { type: 'resume' }
 export type FromWorker =
   | { type: 'result'; seq: number; result: SolveResult }
-  | { type: 'frame'; seq: number; result: SolveResult; t: number }
+  | { type: 'frame'; seq: number; result: SolveResult; t: number; flicker?: true }

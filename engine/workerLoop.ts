@@ -23,7 +23,7 @@ export function createWorkerLoop(io: {
 
   /** Posts one frame; true when the circuit has settled (nothing changes until it is edited or emptied). */
   function publish(dtSeconds: number): boolean {
-    let out: { result: SolveResult; t: number }
+    let out: { result: SolveResult; t: number; flicker?: boolean }
     let settled = false
     try {
       out = tr!.advance(dtSeconds)
@@ -31,7 +31,8 @@ export function createWorkerLoop(io: {
     } catch {
       out = { result: { ok: false, reason: 'no-converge' }, t: tr!.t }
     }
-    io.post({ type: 'frame', seq, result: out.result, t: out.t })
+    // `flicker` is sent only when true: a frame without it is a clean one.
+    io.post({ type: 'frame', seq, result: out.result, t: out.t, ...(out.flicker ? { flicker: true as const } : {}) })
     return settled
   }
   function tick() {

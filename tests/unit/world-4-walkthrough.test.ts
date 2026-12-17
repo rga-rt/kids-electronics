@@ -1,0 +1,296 @@
+// Plays every World 4 project through the real player the way a kid following the text would: each guided step's
+// circuit built up part by part, run on a real `Transient` in 33 ms frames (button presses, the switch opening and
+// the knob moving are separate circuits on the same clock, the capacitors keeping their charge), then the guided
+// build edited as the last hint says. It also proves no step is already met when it starts, so none is skipped
+// before the kid reads it, and that the guided build alone does not meet the challenge.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { effectScope, toRaw } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useWorkbenchStore } from '../../stores/workbench'
+import { createProjectPlayer, HOLD_MS } from '../../composables/useProjectPlayer'
+import { WORLD_4 } from '../../content/world-4'
+import type { TimeCheck } from '../../content/schema'
+import type { CircuitDoc } from '../../lib/circuit/doc'
+import { fakeStore } from './fixtures/fake-player-store'
+import { Bench, FRAME_S, RUNS, astable, blinker, chargeLed, emptyButton, judgeRun, metronome, oneShot, setParams, siren, cap } from './fixtures/world4-docs'
+import { GUIDED_BUILDS_4, HINT_PATHS_4, LAST_HINT_EDITS_4, afterLastHint4, dangers4, edit4 } from './fixtures/world4-hints'
+
+/** The doc with only these parts, and the wires between them. */
+const only = (doc: CircuitDoc, ...ids: string[]): CircuitDoc => ({
+  parts: doc.parts.filter((p) => ids.includes(p.id)),
+  wires: doc.wires.filter((w) => ids.includes(w.from.split(':')[0]!) && ids.includes(w.to.split(':')[0]!)),
+})
+
+type Move = (show: (doc: CircuitDoc, seconds: number, until?: boolean) => Promise<void>) => Promise<void>
+/** A step's moves: every circuit the kid shows while doing what the text says. `until` runs a circuit until the step is met. */
+const PLAYS: Record<string, { steps: Move[]; challenge: Move }> = (() => {
+  const challengeRun = (id: string): Move => async (show) => {
+    const run = RUNS[id]!(afterLastHint4(id))
+    for (const [i, [doc, seconds]] of run.entries()) await show(doc, seconds, i === run.length - 1)
+  }
+  const p2 = blinker()
+  const p3 = siren()
+  const p4 = metronome(0.5)
+  const p5 = oneShot(false, 1, 100e-6)
+  const press = (d: CircuitDoc, closed: boolean) => setParams(d, 'bt', { closed })
+  return {
+    'w4-p1': {
+      steps: [
+        async (show) => show({ parts: [cap(1000e-6)], wires: [] }, 1),
+        async (show) => show(chargeLed(), 6, true),
+        async (show) => {
+          // Fill, press (the button empties it), let go and watch it fill again.
+          await show(emptyButton(false), 3)
+          await show(emptyButton(true), 1)
+          await show(emptyButton(false), 6, true)
+        },
+      ],
+      challenge: challengeRun('w4-p1'),
+    },
+    'w4-p2': {
+      steps: [
+        async (show) => show(only(p2, 'u'), 1),
+        async (show) => show(only(p2, 'bat', 'u', 'rl', 'led'), 1),
+        async (show) => show(only(p2, 'bat', 'u', 'rl', 'led', 'r1', 'r2'), 1),
+        async (show) => show(p2, 15, true),
+      ],
+      challenge: challengeRun('w4-p2'),
+    },
+    'w4-p3': {
+      steps: [
+        async (show) => show(only(p3, 'u', 'bz'), 1),
+        async (show) => show(only(p3, 'bat', 'u', 'bz'), 1),
+        async (show) => show(only(p3, 'bat', 'u', 'bz', 'r1', 'r2'), 1),
+        async (show) => show(p3, 12, true),
+      ],
+      challenge: challengeRun('w4-p3'),
+    },
+    'w4-p4': {
+      steps: [
+        async (show) => show(only(p4, 'u', 'k'), 1),
+        async (show) => show(only(p4, 'bat', 'u', 'k', 'rl', 'led'), 1),
+        async (show) => show(only(p4, 'bat', 'u', 'k', 'rl', 'led', 'r1'), 1),
+        async (show) => show(p4, 15, true),
+        async (show) => {
+          // The kid slides the knob little by little: every position is a new circuit.
+          for (const position of [0.4, 0.3, 0.2, 0.1]) await show(setParams(p4, 'k', { position }), 0.3)
+          await show(setParams(p4, 'k', { position: 0.05 }), 12, true)
+        },
+      ],
+      challenge: challengeRun('w4-p4'),
+    },
+    'w4-p5': {
+      steps: [
+        async (show) => show(only(p5, 'bat', 'u'), 1),
+        async (show) => show(only(p5, 'bat', 'u', 'rl', 'led'), 1),
+        async (show) => show(only(p5, 'bat', 'u', 'rl', 'led', 'rt', 'bt'), 1),
+        async (show) => {
+          await show(press(p5, false), 1)
+          await show(press(p5, true), 0.3)
+          await show(press(p5, false), 8, true)
+        },
+      ],
+      challenge: challengeRun('w4-p5'),
+    },
+  }
+})()
+
+describe('World 4 played through the real player', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  for (const project of WORLD_4) {
+    it(`${project.id}: every step and the challenge, as the text and the last hint say`, async () => {
+      const play = PLAYS[project.id]!
+      expect(play.steps).toHaveLength(project.guided.length)
+      const store = fakeStore()
+      const scope = effectScope()
+      const player = scope.run(() => createProjectPlayer({ project, store, record: vi.fn() }))!
+      player.start()
+      const bench = new Bench(async (result, net, t, flicker) => {
+        player.onResult(result, net, t, flicker)
+        await vi.advanceTimersByTimeAsync(FRAME_S * 1000)
+      }, () => toRaw(store.netlist))
+      let last: CircuitDoc = { parts: [], wires: [] }
+      const metAt: number[] = []
+      const phaseAndStep = () => `${player.phase.value}:${player.step.value}`
+      const play$ = async (move: Move) => {
+        const before = phaseAndStep()
+        await move(async (doc, seconds, until) => {
+          last = doc
+          store.doc = structuredClone(doc)
+          await bench.show(doc, seconds, until ? () => phaseAndStep() !== before : undefined)
+        })
+        // A step is met only after the check has held for HOLD_MS: let it settle.
+        await vi.advanceTimersByTimeAsync(HOLD_MS * 2)
+      }
+      /** The previous circuit, left running: it does not meet the step that has just started. */
+      const idle = async () => {
+        const before = phaseAndStep()
+        await bench.show(last, 3)
+        await vi.advanceTimersByTimeAsync(HOLD_MS * 3)
+        expect(phaseAndStep(), `${project.id}: nothing is met before the kid does anything`).toBe(before)
+      }
+
+      for (const [i, move] of play.steps.entries()) {
+        expect(player.phase.value, `${project.id} step ${i}`).toBe('guided')
+        expect(player.step.value).toBe(i)
+        if (i > 0) await idle()
+        const t0 = bench.t
+        await play$(move)
+        metAt.push(bench.t - t0)
+        if (i + 1 < play.steps.length) expect(player.step.value, `${project.id} step ${i} done`).toBe(i + 1)
+      }
+      expect(player.phase.value).toBe('challenge')
+      await idle()
+      expect(player.phase.value, `${project.id}: the guided build alone does not meet the challenge`).toBe('challenge')
+      await play$(play.challenge)
+      expect(player.phase.value, `${project.id} challenge`).toBe('done')
+      scope.stop()
+    })
+  }
+})
+
+describe('World 4 circuits judged by the time checks alone', () => {
+  const challengeCheck = (id: string) => WORLD_4.find((p) => p.id === id)!.challenge.check as TimeCheck
+
+  for (const project of WORLD_4) {
+    const id = project.id
+    it(`${id}: the last hint's edit meets the challenge, and the guided build does not`, async () => {
+      expect(project.challenge.hints[2].es).toBe(LAST_HINT_EDITS_4[id]!.quote)
+      expect(await judgeRun(challengeCheck(id), RUNS[id]!(afterLastHint4(id)))).toBe(true)
+      expect(await judgeRun(challengeCheck(id), RUNS[id]!(GUIDED_BUILDS_4[id]!()))).toBe(false)
+    })
+
+    it(`${id}: meets the challenge from every bench and every choice the last hint leaves open`, async () => {
+      const paths = HINT_PATHS_4[id]!()
+      expect(paths.length).toBeGreaterThanOrEqual(2)
+      for (const { name, before, edit } of paths) {
+        const doc = edit4(before, edit)
+        expect(await judgeRun(challengeCheck(id), RUNS[id]!(doc)), name).toBe(true)
+      }
+    })
+
+    it(`${id}: nothing it builds pops, in any state of its button or switch`, () => {
+      for (const doc of [GUIDED_BUILDS_4[id]!(), afterLastHint4(id), ...HINT_PATHS_4[id]!().map((p) => edit4(p.before, p.edit))]) expect(dangers4(doc)).toEqual([])
+    })
+  }
+})
+
+describe('w4-p5 with a bigger capacitor instead of four resistors', () => {
+  const challenge = WORLD_4.find((p) => p.id === 'w4-p5')!.challenge.check as TimeCheck
+  const tap = (doc: CircuitDoc, seconds: number) => [
+    [setParams(doc, 'bt', { closed: false }), 1], [setParams(doc, 'bt', { closed: true }), seconds], [setParams(doc, 'bt', { closed: false }), 9],
+  ] as Array<[CircuitDoc, number]>
+  it('one 10 kΩ with 470 µF passes after a 0.1 s tap, a 0.3 s press and a 1 s press', async () => {
+    for (const seconds of [0.1, 0.3, 1]) expect(await judgeRun(challenge, tap(oneShot(false, 1, 470e-6), seconds)), `${seconds} s`).toBe(true)
+  })
+  it('the guided circuit (10 kΩ, 100 µF) still fails, however quick the tap', async () => {
+    for (const seconds of [0.1, 0.3]) expect(await judgeRun(challenge, tap(oneShot(false, 1, 100e-6), seconds)), `${seconds} s`).toBe(false)
+  })
+})
+
+describe('World 4 wrong wirings never count as a blink (the engine says the 555 flickers)', () => {
+  const check = (id: string, step?: number) => (step === undefined ? WORLD_4.find((p) => p.id === id)!.challenge.check : WORLD_4.find((p) => p.id === id)!.guided[step]!.check) as TimeCheck
+  const noCap = (doc: CircuitDoc): CircuitDoc => ({ parts: doc.parts.filter((p) => p.id !== 'c'), wires: doc.wires.filter((x) => !x.from.startsWith('c:') && !x.to.startsWith('c:')) })
+
+  it('w4-p2: no capacitor, or a 1 nF one, passes neither the guided step nor the challenge', async () => {
+    for (const doc of [noCap(blinker()), blinker(1e-9), blinker(1e-6)]) {
+      expect(await judgeRun(check('w4-p2', 3), [[doc, 12]])).toBe(false)
+      expect(await judgeRun(check('w4-p2'), [[doc, 12]])).toBe(false)
+    }
+  })
+  it('w4-p3: 1 kΩ, 330 Ω and 10 µF (about 87 Hz) passes neither the guided step nor the challenge', async () => {
+    const doc = astable({ r1: 1000, r2: 330, farads: 10e-6, load: 'buzzer' })
+    expect(await judgeRun(check('w4-p3', 3), [[doc, 12]])).toBe(false)
+    expect(await judgeRun(check('w4-p3'), [[doc, 12]])).toBe(false)
+  })
+  it('the legitimate rates still pass: p2 at 6.5 Hz, p3 at 3.03 Hz, p4 at 3.14 and 1.05 Hz', async () => {
+    expect(await judgeRun(check('w4-p2'), [[blinker(10e-6), 12]])).toBe(true)
+    expect(await judgeRun(check('w4-p3', 3), [[siren(), 12]])).toBe(true)
+    expect(await judgeRun(check('w4-p4', 4), [[setParams(metronome(), 'k', { position: 0.05 }), 12]])).toBe(true)
+    expect(await judgeRun(check('w4-p4', 3), [[metronome(0.5), 12]])).toBe(true)
+  })
+  // The wave is regular only in the engine: a frame that is longer than a low phase shows it in bursts.
+  it('w4-p4: the knob at its left end (a true 3.9 Hz with a low phase shorter than a frame) passes neither the challenge nor a band', async () => {
+    for (const position of [0, 0.01, 0.02]) {
+      const doc = metronome(position)
+      for (const c of [check('w4-p4'), check('w4-p4', 3), check('w4-p4', 4)]) expect(await judgeRun(c, [[doc, 20]]), `knob ${position}`).toBe(false)
+    }
+  })
+  it('w4-p4: knob 0.2 (a regular 1.9 Hz) still passes the challenge', async () => {
+    expect(await judgeRun(check('w4-p4'), [[metronome(0.2), 20]])).toBe(true)
+  })
+  it('w4-p3 and w4-p4: 10 kΩ, 1 kΩ and 10 µF (a true ~12 Hz that aliases into bursts) passes none of their checks', async () => {
+    const buzz = astable({ r1: 10000, r2: 1000, farads: 10e-6, load: 'buzzer' })
+    const led = astable({ r1: 10000, r2: 1000, farads: 10e-6, load: 'led' })
+    expect(await judgeRun(check('w4-p3', 3), [[buzz, 20]])).toBe(false)
+    expect(await judgeRun(check('w4-p3'), [[buzz, 20]])).toBe(false)
+    expect(await judgeRun(check('w4-p4'), [[led, 20]])).toBe(false)
+  })
+  // KNOWN LIMIT, recorded as it is today: 100 µF at knob 0.05 is a ~30 Hz oscillation that flips only about twice per
+  // frame, which is as many as a real blinker does, so the engine cannot call it a flicker and it aliases into a "blink".
+  it('w4-p4: 100 µF at knob 0.05 (about 30 Hz) is NOT caught: it passes the challenge band today', async () => {
+    const doc = setParams(astable({ r1: 330, r2: 'knob', farads: 100e-6, load: 'led' }), 'k', { position: 0.05 })
+    expect(await judgeRun(check('w4-p4'), [[doc, 12]])).toBe(true) // flip this to false when the ghost is closed
+  })
+})
+
+describe('a capacitor taken from the tray, with the real value button', () => {
+  /** Places the project's tray capacitor on a real workbench store and taps its value button until it reads `want`: the farads it ends at and the taps it took. */
+  function fromTray(id: string, tray: 'tray' | 'challenge', want: number): { farads: number; taps: number } {
+    setActivePinia(createPinia())
+    const store = useWorkbenchStore()
+    const project = WORLD_4.find((p) => p.id === id)!
+    const item = (tray === 'tray' ? project.tray : project.challenge.tray).find((i) => i.kind === 'capacitor')!
+    const part = store.addPart(item.kind, 0, 0, item.params)
+    let taps = 0
+    while (store.partsById.get(part)!.params.farads !== want && taps < 5) { store.cycleValue(part); taps++ }
+    return { farads: store.partsById.get(part)!.params.farads!, taps }
+  }
+  const capOf = (doc: CircuitDoc, farads: number) => setParams(doc, 'c', { farads })
+  const checkOf = (id: string, step?: number) => (step === undefined ? WORLD_4.find((p) => p.id === id)!.challenge.check : WORLD_4.find((p) => p.id === id)!.guided[step]!.check) as TimeCheck
+
+  it('w4-p1, w4-p3 and w4-p4 come out of the tray at the size their steps need, with no tap', async () => {
+    expect(fromTray('w4-p1', 'tray', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    expect(fromTray('w4-p1', 'challenge', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    expect(fromTray('w4-p3', 'tray', 470e-6)).toEqual({ farads: 470e-6, taps: 0 })
+    expect(fromTray('w4-p3', 'challenge', 470e-6)).toEqual({ farads: 470e-6, taps: 0 })
+    expect(fromTray('w4-p4', 'tray', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    expect(fromTray('w4-p4', 'challenge', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    // And those circuits, built with the tray's capacitor, do what the steps say.
+    expect(await judgeRun(checkOf('w4-p3', 3), [[capOf(siren(), fromTray('w4-p3', 'tray', 470e-6).farads), 12]])).toBe(true)
+    expect(await judgeRun(checkOf('w4-p4', 3), [[capOf(metronome(0.5), fromTray('w4-p4', 'tray', 1000e-6).farads), 12]])).toBe(true)
+  })
+  it('w4-p1: the tray capacitor lights the LED long enough for the charging step, and holds it for the challenge', async () => {
+    const farads = fromTray('w4-p1', 'tray', 1000e-6).farads
+    vi.useFakeTimers()
+    const store = fakeStore()
+    const scope = effectScope()
+    const player = scope.run(() => createProjectPlayer({ project: WORLD_4[0]!, store, record: vi.fn() }))!
+    player.start()
+    const bench = new Bench(async (result, net, t, flicker) => { player.onResult(result, net, t, flicker); await vi.advanceTimersByTimeAsync(FRAME_S * 1000) }, () => toRaw(store.netlist))
+    store.doc = structuredClone({ parts: [capOf(chargeLed(), farads).parts.find((p) => p.id === 'c')!], wires: [] })
+    await bench.show(store.doc, 1)
+    store.doc = structuredClone(capOf(chargeLed(), farads))
+    await bench.show(store.doc, 6, () => player.step.value === 2)
+    expect(player.step.value).toBe(2)
+    vi.useRealTimers()
+    scope.stop()
+    expect(await judgeRun(checkOf('w4-p1'), RUNS['w4-p1']!(capOf(afterLastHint4('w4-p1'), farads)))).toBe(true)
+  })
+  it('w4-p2: the challenge size is a few taps from the tray, and the circuit with it passes', async () => {
+    const { farads, taps } = fromTray('w4-p2', 'challenge', 10e-6)
+    expect(farads).toBe(10e-6)
+    expect(taps).toBeGreaterThan(0)
+    expect(await judgeRun(checkOf('w4-p2'), [[capOf(blinker(), farads), 12]])).toBe(true)
+    expect(fromTray('w4-p2', 'tray', 100e-6).taps).toBe(0)
+  })
+  it('w4-p5: the 470 µF of the last hint is a tap from the tray, and the circuit with it passes', async () => {
+    const { farads, taps } = fromTray('w4-p5', 'challenge', 470e-6)
+    expect(farads).toBe(470e-6)
+    expect(taps).toBeGreaterThan(0)
+    const doc = capOf(oneShot(false, 1, 100e-6), farads)
+    expect(await judgeRun(checkOf('w4-p5'), RUNS['w4-p5']!(doc))).toBe(true)
+  })
+})

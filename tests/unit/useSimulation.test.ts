@@ -201,6 +201,21 @@ describe('time mode through the worker', () => {
     expect(sim.time.value).toBe(0.08)
   })
 
+  it('keeps a flicker flag next to time: set by a frame that says so, cleared by one that does not and by a plain result', () => {
+    const sim = createSimulation(() => {})
+    expect(sim.flicker.value).toBe(false)
+    sim.request(rcNet())
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.04, flicker: true })
+    expect(sim.flicker.value).toBe(true)
+    sim.receive({ type: 'frame', seq: 1, result: rC, t: 0.08 })
+    expect(sim.flicker.value).toBe(false)
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.12, flicker: true })
+    sim.request(netA)
+    sim.receive({ type: 'result', seq: 2, result: rA })
+    expect(sim.flicker.value).toBe(false)
+    expect(sim.time.value).toBe(0)
+  })
+
   it('ignores a frame older than the newest applied, and one for a seq never sent', () => {
     const all: ToWorker[] = []
     const sim = createSimulation(m => all.push(m))

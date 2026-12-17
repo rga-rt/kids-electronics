@@ -26,14 +26,14 @@ describe('capacitor', () => {
   it('charges along 9·(1 − e^(−t/RC))', () => {
     let state: Record<string, unknown> = {}
     const at: Record<number, number> = {}
-    for (let k = 1; k <= 125; k++) {
+    for (let k = 1; k <= 250; k++) {
       const step = stepNet(rc, H, state)
       if (!step.result.ok) throw new Error('step failed')
       state = step.state
-      if (k === 25 || k === 125) at[k] = step.result.parts.C.voltage
+      if (k === 50 || k === 250) at[k] = step.result.parts.C.voltage
     }
-    expect(Math.abs(at[25] - 9 * (1 - Math.exp(-1)))).toBeLessThan(0.03 * 9 * (1 - Math.exp(-1)))
-    expect(Math.abs(at[125] - 9 * (1 - Math.exp(-5)))).toBeLessThan(0.01 * 9)
+    expect(Math.abs(at[50] - 9 * (1 - Math.exp(-1)))).toBeLessThan(0.03 * 9 * (1 - Math.exp(-1)))
+    expect(Math.abs(at[250] - 9 * (1 - Math.exp(-5)))).toBeLessThan(0.01 * 9)
   })
 
   it('keys its state by part id and reports a charge between 0 and 1', () => {
@@ -136,7 +136,7 @@ describe('capacitor', () => {
     const net: Netlist = { parts: [cap('C', 'a', 'n'), res('R', 'a', 'n', 1000)] }
     let state: Record<string, unknown> = { C: 9 }
     let v = 9
-    for (let k = 0; k < 25; k++) {
+    for (let k = 0; k < 50; k++) {
       const step = stepNet(net, H, state)
       if (!step.result.ok) throw new Error('failed')
       state = step.state

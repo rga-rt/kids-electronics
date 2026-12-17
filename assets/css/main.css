@@ -12,6 +12,7 @@
   --color-yellow: #ffe14d;
   --color-lilac: #b89cff;
   --color-mint: #5cffc0;
+  --color-amber: #ffa63d;
   /* Derived shades: input well, chip edge, soft text, button shadow shades. */
   --color-night-3: #0f0e36;
   --color-edge: #4a49a8;
@@ -34,6 +35,7 @@
   --yellow: var(--color-yellow);
   --lilac: var(--color-lilac);
   --mint: var(--color-mint);
+  --amber: var(--color-amber);
   --night-3: var(--color-night-3);
   --edge: var(--color-edge);
   --mist: var(--color-mist);

@@ -30,6 +30,8 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   dispose(): void
   /** Simulated seconds of the circuit that changes over time (0 for plain circuits). */
   time: Ref<number>
+  /** The latest frame flipped a 555 too often to be seen as a blink (see FLICKER_FLIPS). False for plain circuits. */
+  flicker: Ref<boolean>
   result: Ref<SolveResult | null>
   /** The netlist (as requested) that `result` answers, or null when that isn't known. */
   solvedNet(): Netlist | null
@@ -39,6 +41,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   const result = shallowRef<SolveResult | null>(null) as Ref<SolveResult | null>
   const confused = ref(false)
   const time = ref(0)
+  const flicker = ref(false)
   const raf = opts.raf ?? ((cb: () => void) => globalThis.requestAnimationFrame(cb))
   const caf = opts.caf ?? ((h: number) => globalThis.cancelAnimationFrame(h))
   const now = opts.now ?? (() => performance.now())
@@ -65,6 +68,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
         if (m.type !== 'frame') return
         result.value = m.result
         time.value = m.t
+        flicker.value = m.flicker === true
         if (!m.result.ok) confused.value = true
       },
       now,
@@ -83,6 +87,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     loop?.stop()
     runSeq = 0
     time.value = 0
+    flicker.value = false
     let r: SolveResult
     try {
       r = local!(net)
@@ -107,6 +112,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   return {
     result,
     time,
+    flicker,
     solvedNet: () => resultNet,
     confused,
     request(net) {
@@ -131,12 +137,14 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
           resultNet = runNet
           result.value = m.result
           time.value = m.t
+          flicker.value = m.flicker === true
         }
       } else if (m.seq >= newestApplied) {
         newestApplied = m.seq
         resultNet = m.seq === inFlight ? inFlightNet : null
         runSeq = 0
         time.value = 0
+        flicker.value = false
         result.value = m.result
       }
       if (m.seq === inFlight) {

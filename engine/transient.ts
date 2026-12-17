@@ -1,6 +1,7 @@
-import { TRANSIENT_STEP_S } from './models'
+import { FLICKER_FLIPS, TRANSIENT_STEP_S } from './models'
 import { MODELS } from './parts'
 import { stepNet } from './solve'
+import { buildTopology, type Topology } from './topology'
 import type { Netlist, SolveResult } from './types'
 
 /** The most simulated time one `advance` call runs. Anything beyond it is dropped, so a stall never bursts. */
@@ -24,7 +25,7 @@ function stateShift(a: Record<string, unknown>, b: Record<string, unknown>): num
 }
 
 const H = TRANSIENT_STEP_S
-const EPS = 1e-9 // in steps: absorbs float noise so 12 ms of 4 ms steps is 3 steps, not 2.9999999
+const EPS = 1e-9 // in steps: absorbs float noise so 6 ms of 2 ms steps is 3 steps, not 2.9999999
 
 const partsOf = (net: Netlist): unknown[] => (Array.isArray(net?.parts) ? net.parts : [])
 
@@ -46,13 +47,15 @@ export function hasReactive(net: Netlist): boolean {
 /** The clock and the per-part state of a circuit that changes over time. */
 export class Transient {
   private net: Netlist
-  // Keyed by part id only: with one reactive kind that is enough (store the kind too when a 555 arrives).
+  // Keyed by part id only: ids are unique across kinds. A capacitor's state is its volts, a 555's is its latch (0 or 1).
   private state: Record<string, unknown> = {}
   private steps = 0 // whole steps taken: t = steps × h, with no float drift
   private remainder = 0 // seconds, always below one step
   private last: SolveResult | null = null // the result for the current state, while nothing has changed
   private warm: Record<string, number> | undefined
   private still = false
+  private latches: string[] | null = null // the ids of `net`'s latch parts, built on first use and dropped with the topology
+  private topology: Topology | null = null // the topology of `net`, built on the first step and dropped when the netlist changes
 
   constructor(net: Netlist, initial?: Record<string, number>) {
     this.net = net
@@ -71,7 +74,7 @@ export class Transient {
 
   /**
    * True when the last `advance` took whole steps, they all succeeded and no stored value moved by 1 µV: nothing will
-   * change until `setNetlist` or `discharge`, so a caller may stop its clock. Never true before a first step.
+   * change until `setNetlist` or `discharge`, so a caller may stop its clock. Never true before a first step, and never true on the very first advance (the state goes from none to its start values).
    */
   get settled(): boolean {
     return this.still
@@ -84,6 +87,8 @@ export class Transient {
     for (const id of Object.keys(this.state)) if (ids.has(id)) kept[id] = this.state[id]
     this.state = kept
     this.net = net
+    this.topology = null
+    this.latches = null
     this.last = null
     this.still = false
   }
@@ -98,12 +103,14 @@ export class Transient {
 
   /**
    * Runs `dtSeconds` of simulated time, carrying the part of a step that does not fit yet. The total (carry + dt) is
-   * clamped to MAX_ADVANCE_S first, so a capped call is always 12 steps with 2 ms carried.
+   * clamped to MAX_ADVANCE_S first, so a capped call is always 25 steps with nothing carried.
    * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
    * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
    * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.
+   * `flicker` is true when the discrete parts (a 555's latch) flipped FLICKER_FLIPS times or more inside this call: too fast
+   * to be seen as a blink. A failed call, or one with no whole step, is never a flicker.
    */
-  advance(dtSeconds: number): { result: SolveResult; t: number } {
+  advance(dtSeconds: number): { result: SolveResult; t: number; flicker: boolean } {
     const dt = Number.isFinite(dtSeconds) && dtSeconds > 0 ? dtSeconds : 0
     const total = Math.min(this.remainder + dt, MAX_ADVANCE_S)
     const n = Math.floor(total / H + EPS)
@@ -111,10 +118,12 @@ export class Transient {
     let failed = false
     let done = 0
     const before = this.state
+    const latches = (this.latches ??= this.latchIds())
+    let flips = 0
     for (let k = 0; k < n; k++) {
       let step: { result: SolveResult; state: Record<string, unknown> }
       try {
-        step = stepNet(this.net, H, this.state, this.warm)
+        step = stepNet(this.net, H, this.state, this.warm, (this.topology ??= buildTopology(this.net)))
       } catch {
         step = { result: { ok: false, reason: 'no-converge' }, state: this.state }
       }
@@ -123,6 +132,7 @@ export class Transient {
         failed = true
         break
       }
+      for (const id of latches) if (id in this.state && step.state[id] !== this.state[id]) flips++
       this.state = step.state
       this.warm = step.result.nodes
       done++
@@ -142,6 +152,11 @@ export class Transient {
       }
       result = this.last
     }
-    return { result, t: this.t }
+    return { result, t: this.t, flicker: !failed && flips >= FLICKER_FLIPS }
+  }
+
+  /** The ids of the parts whose state is a latch. */
+  private latchIds(): string[] {
+    return partsOf(this.net).filter(isReactive).filter((p) => MODELS[p.kind].reactive?.discrete).map((p) => String(p.id))
   }
 }

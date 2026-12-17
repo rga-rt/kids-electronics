@@ -5,7 +5,7 @@ test.use({ hasTouch: true, locale: 'es-MX' })
 
 async function openMap(page: Page) {
   await onboard(page)
-  await expect(page.locator('[data-node]')).toHaveCount(17)
+  await expect(page.locator('[data-node]')).toHaveCount(22)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }
 
@@ -24,8 +24,8 @@ const collisions = (page: Page) =>
 const overflow = (page: Page) => page.locator('main').evaluate((m) => ({ x: m.scrollWidth - m.clientWidth, y: m.scrollHeight - m.clientHeight }))
 
 for (const [width, height] of [[1024, 600], [900, 600]] as const) {
-  // Three worlds are taller than a landscape tablet: the map scrolls (sideways never), and every node scrolls fully into view.
-  test(`${width}×${height}: three worlds scroll vertically without anything colliding, and every node and the Taller libre button are reachable`, async ({ page }) => {
+  // Four worlds are taller than a landscape tablet: the map scrolls (sideways never), and every node scrolls fully into view.
+  test(`${width}×${height}: four worlds scroll vertically without anything colliding, and every node and the Taller libre button are reachable`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await openMap(page)
     const over = await overflow(page)
@@ -37,17 +37,38 @@ for (const [width, height] of [[1024, 600], [900, 600]] as const) {
     expect(before.height).toBeGreaterThanOrEqual(44)
     for (const node of await page.locator('[data-node]').all()) {
       await node.scrollIntoViewIfNeeded()
-      await expect(node).toBeInViewport({ ratio: 1 })
+      // Fully inside the scrolling area, to within a pixel (a node scrolled to the very edge can sit a rounding error outside it).
+      const box = (await node.boundingBox())!
+      const area = (await page.locator('main').boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(area.y - 1)
+      expect(box.y + box.height).toBeLessThanOrEqual(area.y + area.height + 1)
+      await expect(node).toBeInViewport({ ratio: 0.99 })
       // The Taller libre button stays put and uncovered while the map scrolls under it.
       expect(await taller.boundingBox()).toEqual(before)
       const b = (await node.boundingBox())!
       expect(b.y + b.height <= before.y || b.y >= before.y + before.height || b.x + b.width <= before.x || b.x >= before.x + before.width).toBe(true)
     }
-    const w3 = page.locator('[data-node="w3-p6"]')
-    await w3.scrollIntoViewIfNeeded()
-    await w3.tap()
-    await expect(page).toHaveURL(/\/proyecto\/w3-p6$/)
+    await expectWorld4(page)
+    const w4 = page.locator('[data-node="w4-p5"]')
+    await w4.scrollIntoViewIfNeeded()
+    await w4.tap()
+    await expect(page).toHaveURL(/\/proyecto\/w4-p5$/)
   })
+}
+
+/** World 4: the fourth, amber header is there, and the five nodes are big enough to hit. */
+async function expectWorld4(page: Page) {
+  const headers = page.locator('[data-world-header]')
+  await expect(headers).toHaveCount(4)
+  await expect(headers.nth(3)).toHaveClass(/border-amber/)
+  await expect(headers.nth(3)).toHaveClass(/text-amber/)
+  for (let i = 1; i <= 5; i++) {
+    const node = page.locator(`[data-node="w4-p${i}"]`)
+    await node.scrollIntoViewIfNeeded()
+    const b = (await node.boundingBox())!
+    expect(b.width, `w4-p${i} width`).toBeGreaterThanOrEqual(44)
+    expect(b.height, `w4-p${i} height`).toBeGreaterThanOrEqual(44)
+  }
 }
 
 test('390×844: the tall map scrolls under a Taller libre button that stays put, reaches World 3, and comes back to the project just left', async ({ page }) => {
@@ -67,6 +88,7 @@ test('390×844: the tall map scrolls under a Taller libre button that stays put,
   await page.locator('[data-node="w3-p6"]').scrollIntoViewIfNeeded()
   await expect(page.locator('[data-node="w3-p6"]')).toBeInViewport({ ratio: 1 })
   expect(await taller.boundingBox()).toEqual(before)
+  await expectWorld4(page)
   await page.locator('[data-node="w2-p5"]').scrollIntoViewIfNeeded()
 
   // Far down the map: open a World 2 project and come back to it, not to the top.

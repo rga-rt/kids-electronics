@@ -4,6 +4,7 @@ import type { ProjectProgress } from '../lib/storage'
 import { WORLD_1 } from './world-1'
 import { WORLD_2 } from './world-2'
 import { WORLD_3 } from './world-3'
+import { WORLD_4 } from './world-4'
 
 /** A world as the map shows it: its header (i18n key), the colour it glows in and its projects in path order. */
 export interface World {
@@ -19,6 +20,7 @@ export const WORLDS: World[] = [
   { title: 'map.title', tone: { wire: 'var(--cyan)', header: 'border-cyan text-cyan' }, tools: { meter: false, units: false }, projects: WORLD_1 },
   { title: 'map.world2', tone: { wire: 'var(--magenta)', header: 'border-magenta text-magenta' }, tools: { meter: false, units: false }, projects: WORLD_2 },
   { title: 'map.world3', tone: { wire: 'var(--lime)', header: 'border-lime text-lime' }, tools: { meter: true, units: true }, projects: WORLD_3 },
+  { title: 'map.world4', tone: { wire: 'var(--amber)', header: 'border-amber text-amber' }, tools: { meter: true, units: true }, projects: WORLD_4 },
 ]
 
 /** Every project, world by world, in path order. */

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createWorkerLoop, FRAME_MS } from '../../engine/workerLoop'
 import type { FromWorker } from '../../engine/protocol'
 import type { Netlist } from '../../engine/types'
-import { rcNet } from '../engine/fixtures'
+import { bat, cap, rcNet, res, timer555 } from '../engine/fixtures'
 
 const rc = rcNet()
 type Frame = Extract<FromWorker, { type: 'frame' }>
@@ -209,5 +209,26 @@ describe('createWorkerLoop', () => {
       r.loop.handle({ type: 'discharge', id: 'C' })
       expect(r.live).toBe(0)
     })
+  })
+})
+
+describe('flicker on the frames', () => {
+  const clock = (farads: number): Netlist => ({
+    parts: [bat(9), res('R1', 'p', 'd', 1000), res('R2', 'd', 't', 10000), ...(farads ? [cap('C', 't', 'n', farads)] : []),
+      timer555('U', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' })],
+  })
+  it('posts flicker: true for a 555 flipping every step, and nothing for a clean frame', () => {
+    const bad = rig()
+    bad.loop.handle({ type: 'run', seq: 1, netlist: clock(0) })
+    bad.advance(FRAME_MS)
+    expect(bad.frames().at(-1)!.flicker).toBe(true)
+    const ok = rig()
+    ok.loop.handle({ type: 'run', seq: 1, netlist: clock(10e-6) })
+    ok.advance(FRAME_MS)
+    expect(ok.frames().at(-1)!.flicker).toBeUndefined()
+    const rcOnly = rig()
+    rcOnly.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    rcOnly.advance(FRAME_MS)
+    expect(rcOnly.frames().every((f) => f.flicker === undefined)).toBe(true)
   })
 })

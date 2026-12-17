@@ -75,6 +75,44 @@ function perf50CapDoc(): CircuitDoc {
   }
   return { parts, wires }
 }
+// ?fixture=perf50timer: 50 parts with two capacitors and a running 555 for the same gate: a battery, two lamps in series, a resistor,
+// a 555 astable (1 kΩ + 10 kΩ + 100 µF, OUT through 330 Ω to a LED: about 0.7 Hz, never settling), a resistor + 470 µF branch and
+// 19 resistor+LED branches. Same `window.__timeFrameBench`.
+const perf50timer = route.query.fixture === 'perf50timer'
+function perf50TimerDoc(): CircuitDoc {
+  const parts: PlacedPart[] = [
+    { id: 'bat', kind: 'battery', x: 60, y: 300, rotation: 0, params: { voltage: 9 } },
+    { id: 'lamp', kind: 'lamp', x: 400, y: 60, rotation: 0, params: {} },
+    { id: 'lamp2', kind: 'lamp', x: 600, y: 60, rotation: 0, params: {} },
+    { id: 'rx', kind: 'resistor', x: 800, y: 60, rotation: 0, params: { ohms: 1000 } },
+    { id: 'chip', kind: 'timer555', x: 300, y: 160, rotation: 0, params: {} },
+    { id: 'ra', kind: 'resistor', x: 480, y: 120, rotation: 0, params: { ohms: 1000 } },
+    { id: 'rb', kind: 'resistor', x: 480, y: 200, rotation: 0, params: { ohms: 10000 } },
+    { id: 'ct', kind: 'capacitor', x: 560, y: 160, rotation: 0, params: { farads: 100e-6 } },
+    { id: 'ro', kind: 'resistor', x: 700, y: 140, rotation: 0, params: { ohms: 330 } },
+    { id: 'blink', kind: 'led', x: 800, y: 140, rotation: 0, params: { color: 'red' } },
+    { id: 'rr', kind: 'resistor', x: 900, y: 140, rotation: 0, params: { ohms: 1000 } },
+    { id: 'cap1', kind: 'capacitor', x: 980, y: 140, rotation: 0, params: { farads: 470e-6 } },
+  ]
+  const wires: Wire[] = [
+    { id: 'wl1', from: 'bat:a', to: 'lamp:a' }, { id: 'wl2', from: 'lamp:b', to: 'lamp2:a' }, { id: 'wl3', from: 'lamp2:b', to: 'bat:b' },
+    { id: 'wx1', from: 'bat:a', to: 'rx:a' }, { id: 'wx2', from: 'rx:b', to: 'bat:b' },
+    { id: 'wt1', from: 'bat:a', to: 'chip:vcc' }, { id: 'wt2', from: 'bat:b', to: 'chip:gnd' },
+    { id: 'wt3', from: 'bat:a', to: 'ra:a' }, { id: 'wt4', from: 'ra:b', to: 'chip:dis' }, { id: 'wt5', from: 'chip:dis', to: 'rb:a' },
+    { id: 'wt6', from: 'rb:b', to: 'chip:thr' }, { id: 'wt7', from: 'chip:thr', to: 'chip:trig' }, { id: 'wt8', from: 'chip:thr', to: 'ct:a' },
+    { id: 'wt9', from: 'ct:b', to: 'bat:b' },
+    { id: 'wt10', from: 'chip:out', to: 'ro:a' }, { id: 'wt11', from: 'ro:b', to: 'blink:a' }, { id: 'wt12', from: 'blink:b', to: 'bat:b' },
+    { id: 'wc1', from: 'bat:a', to: 'rr:a' }, { id: 'wc2', from: 'rr:b', to: 'cap1:a' }, { id: 'wc3', from: 'cap1:b', to: 'bat:b' },
+  ]
+  for (let i = 0; i < 19; i++) {
+    const x = 160 + (i % 8) * 110
+    const y = 300 + Math.floor(i / 8) * 150
+    parts.push({ id: `r${i}`, kind: 'resistor', x, y, rotation: 0, params: { ohms: 680 } })
+    parts.push({ id: `l${i}`, kind: 'led', x, y: y + 70, rotation: 0, params: { color: 'red' } })
+    wires.push({ id: `wa${i}`, from: 'bat:a', to: `r${i}:a` }, { id: `wb${i}`, from: `r${i}:b`, to: `l${i}:a` }, { id: `wc${i + 10}`, from: `l${i}:b`, to: 'bat:b' })
+  }
+  return { parts, wires }
+}
 // ?fixture=perf50knobs: 50 parts with 4 knobs, 2 motors and 2 buzzers (plus battery, switch and 20 resistor+LED
 // branches) for the knob-turning perf gate. Knobs k0 and k1 drive the motors, k2 a buzzer and k3 an LED;
 // nothing overloads and no motor launches with k0 between 0.3 and 0.7.
@@ -181,7 +219,7 @@ function outputsDoc(): CircuitDoc {
     ],
   }
 }
-store.loadDoc(perf50cap ? perf50CapDoc() : perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
+store.loadDoc(perf50timer ? perf50TimerDoc() : perf50cap ? perf50CapDoc() : perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
     { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },
@@ -210,7 +248,7 @@ store.loadDoc(perf50cap ? perf50CapDoc() : perf50light ? perf50LightDoc() : perf
   ],
 })
 if (typeof route.query.select === 'string') store.selectedId = route.query.select
-if (perf50cap && typeof window !== 'undefined') {
+if ((perf50cap || perf50timer) && typeof window !== 'undefined') {
   ;(window as unknown as { __timeFrameBench: (ms: number, n: number) => number[] }).__timeFrameBench = (ms, n) => {
     const tr = new Transient(JSON.parse(JSON.stringify(store.netlist)))
     tr.advance(0.05)
