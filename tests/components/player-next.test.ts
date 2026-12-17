@@ -39,14 +39,14 @@ describe('project player: the next project follows the path across worlds', () =
   })
   afterEach(() => { for (const m of mounted.splice(0)) m.unmount() })
 
-  it.each([['w1-p5', 'w2-p1'], ['w2-p1', 'w2-p2'], ['w2-p5', 'w2-p6'], ['w2-p6', 'w3-p1'], ['w3-p5', 'w3-p6']])('after %s comes %s', async (id, after) => {
+  it.each([['w1-p5', 'w2-p1'], ['w2-p1', 'w2-p2'], ['w2-p5', 'w2-p6'], ['w2-p6', 'w3-p1'], ['w3-p5', 'w3-p6'], ['w3-p6', 'w4-p1'], ['w4-p4', 'w4-p5']])('after %s comes %s', async (id, after) => {
     const w = await done(id)
     await w.find('[data-done] [data-action="next"]').trigger('click')
     expect(w.emitted('next')?.[0]).toEqual([after])
   })
 
-  it('after w3-p6, the last project, there is no next button', async () => {
-    const w = await done('w3-p6')
+  it('after w4-p5, the last project, there is no next button', async () => {
+    const w = await done('w4-p5')
     expect(w.find('[data-done]').exists()).toBe(true)
     expect(w.find('[data-done] [data-action="next"]').exists()).toBe(false)
   })

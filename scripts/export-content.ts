@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { WORLD_1 } from '../content/world-1'
 import { WORLD_2 } from '../content/world-2'
 import { WORLD_3 } from '../content/world-3'
+import { WORLD_4 } from '../content/world-4'
 import type { Project } from '../content/schema'
 import { DISCOVERIES } from '../content/discoveries'
 import { COMPONENT_CARDS } from '../content/components'
@@ -80,6 +81,7 @@ function exportWorld(n: number, title: string, projects: Project[]) {
 exportWorld(1, 'El circuito', WORLD_1)
 exportWorld(2, 'Control', WORLD_2)
 exportWorld(3, 'Sensores', WORLD_3)
+exportWorld(4, 'Tiempo', WORLD_4)
 
 // The discovery badges: what Gino reads to check the Spanish (the English is there to compare the meaning).
 function exportDiscoveries() {

@@ -20,6 +20,7 @@ describe('tailwind theme', () => {
     ['yellow', '#ffe14d'],
     ['lilac', '#b89cff'],
     ['mint', '#5cffc0'],
+    ['amber', '#ffa63d'],
   ])('defines --color-%s as %s', (name, hex) => {
     expect(css.toLowerCase()).toContain(`--color-${name}: ${hex};`)
   })

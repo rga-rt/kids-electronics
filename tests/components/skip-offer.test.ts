@@ -41,7 +41,7 @@ describe('the skip offer on the map', () => {
     const router = useRouter()
     await router.push('/mapa')
     const w = await mountSuspended(App, { route: '/mapa', attachTo: document.body })
-    await until(() => w.findAll('[data-node]').length === 17)
+    await until(() => w.findAll('[data-node]').length === 22)
     return w
   }
   const recommended = (w: Awaited<ReturnType<typeof open>>) => w.find('[data-recommended="true"]').attributes('data-node')

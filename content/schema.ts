@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { PlaceableKind, TrayItem } from '../lib/circuit/doc'
 import { BATTERY_VOLTAGES, type PartParams } from '../engine/types'
 import { OUTPUT_KINDS, type OutputKind } from '../engine/derive'
-import { KNOB_OHMS } from '../engine/models'
+import { CAP_FARADS, KNOB_OHMS } from '../engine/models'
 
 /**
  * Text in both languages. Spanish is written first, directly in neutral Latin American
@@ -74,7 +74,7 @@ export interface Project {
 const nonEmpty = z.string().refine((s) => s.trim().length > 0, 'must not be empty')
 const LocalizedSchema: z.ZodType<Localized> = z.object({ es: nonEmpty, en: nonEmpty }).strict()
 
-const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button', 'knob', 'buzzer', 'motor', 'transistor', 'ldr', 'touch', 'reed', 'magnet'])
+const PlaceableKindSchema = z.enum(['battery', 'resistor', 'led', 'lamp', 'switch', 'button', 'knob', 'buzzer', 'motor', 'transistor', 'ldr', 'touch', 'reed', 'magnet', 'capacitor', 'timer555'])
 const OutputKindSchema = z.enum(OUTPUT_KINDS)
 const ControlKindSchema = z.enum(['switch', 'button'])
 const count = z.number().int().positive().optional()
@@ -88,6 +88,7 @@ const PartParamsSchema: z.ZodType<PartParams> = z
     closed: z.boolean().optional(),
     position: z.number().min(0).max(1).optional(),
     light: z.number().min(0).max(1).optional(),
+    farads: z.number().positive().optional(),
   })
   .strict()
 
@@ -97,6 +98,10 @@ const TrayItemSchema: z.ZodType<TrayItem> = z
   .strict()
   .refine((it) => it.kind !== 'knob' || (KNOB_OHMS as readonly number[]).includes(it.params?.ohms ?? Number.NaN), {
     message: `a knob needs ohms: ${KNOB_OHMS.join(' or ')}`,
+  })
+  // A capacitor's size is one the part offers (a kid picks among them), never an arbitrary number.
+  .refine((it) => it.kind !== 'capacitor' || it.params?.farads === undefined || (CAP_FARADS as readonly number[]).includes(it.params.farads), {
+    message: `a capacitor's farads: ${CAP_FARADS.join(' or ')}`,
   })
 
 export const CheckSchema: z.ZodType<Check> = z.lazy(() =>

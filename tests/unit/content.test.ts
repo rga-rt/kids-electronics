@@ -4,6 +4,7 @@ import type { Check, Localized, Project } from '../../content/schema'
 import { WORLD_1 } from '../../content/world-1'
 import { WORLD_2 } from '../../content/world-2'
 import { WORLD_3 } from '../../content/world-3'
+import { WORLD_4 } from '../../content/world-4'
 import { ALL_PROJECTS, WORLDS, findProject, nextProject } from '../../content/worlds'
 import { FREE_PLAY_TRAY } from '../../content/parts'
 import { evaluate } from '../../lib/checks'
@@ -11,6 +12,10 @@ import type { CircuitDoc } from '../../lib/circuit/doc'
 import { SOLUTIONS, bat, btn, healthy, led, loop, part, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
 import { SOLUTIONS_3, METERING_3, lampLoop, readMeter, setParams, magnetAt, nightLight, doorAlarm, touchLed, lightEye, buttonLed, buttonMotor, twoBatteries, bat15 } from './fixtures/world3-docs'
+import { GUIDED_BUILDS_4, HINT_PATHS_4, afterLastHint4, edit4 } from './fixtures/world4-hints'
+import { PART_DEFS } from '../../lib/circuit/parts'
+import esLocale from '../../locales/es.json'
+import { CAP_FARADS, KNOB_OHMS } from '../../engine/models'
 import { HINT_PATHS_3, LAST_HINT_EDITS_3, afterLastHint3, dangers3, edit3, weakMotor, GUIDED_BUILDS_3 } from './fixtures/world3-hints'
 import { GUIDED_BUILDS, HINT_PATHS, LAST_HINT_EDITS, OLD_WORDING_DEAD_ENDS, W2_P1_AFTER_HINT_2, afterLastHint, beforeLastHint, dangers, edit } from './fixtures/world2-hints'
 
@@ -754,13 +759,181 @@ describe('World 3 content', () => {
   })
 })
 
+const byId4 = (id: string) => WORLD_4.find((p) => p.id === id)!
+const sentences = (s: string) => s.split(/(?<=[.!?])\s+/).filter(Boolean)
+
+describe('World 4 content', () => {
+  it('has five projects with unique ids, world 4, ordered 1..5', () => {
+    expect(WORLD_4.map((p) => p.id)).toEqual(['w4-p1', 'w4-p2', 'w4-p3', 'w4-p4', 'w4-p5'])
+    expect(WORLD_4.map((p) => p.order)).toEqual([1, 2, 3, 4, 5])
+    for (const p of WORLD_4) expect(p.world).toBe(4)
+    expect(WORLD_4.map((p) => p.title.es)).toEqual(['El capacitor', 'Luz intermitente', 'La sirena', 'El metrónomo', 'El temporizador'])
+    expect(WORLD_4.map((p) => p.title.en)).toEqual(['The capacitor', 'Blinking light', 'The siren', 'The metronome', 'The timer'])
+  })
+
+  it('uses the brief challenges', () => {
+    const ch = (id: string) => byId4(id).challenge.check
+    expect(ch('w4-p1')).toEqual({ type: 'holds', kind: 'led', min: 1.5, max: 4 })
+    expect(ch('w4-p2')).toEqual({ type: 'blinks', kind: 'led', min: 3 })
+    expect(ch('w4-p3')).toEqual({ type: 'blinks', kind: 'buzzer', min: 1.7, max: 2.6 })
+    expect(ch('w4-p4')).toEqual({ type: 'blinks', kind: 'led', min: 1.6, max: 2.6 })
+    expect(ch('w4-p5')).toEqual({ type: 'holds', kind: 'led', min: 3, max: 5 })
+  })
+
+  it('ends each guided build with a time check, in the bands the text says', () => {
+    expect(lastGuided(byId4('w4-p1'))).toEqual({ type: 'controls', control: 'button', kind: 'led' })
+    expect(lastGuided(byId4('w4-p2')).type).toBe('blinks')
+    expect(lastGuided(byId4('w4-p3'))).toEqual({ type: 'blinks', kind: 'buzzer', min: 1, max: 4 })
+    // About 1 Hz, then about 3 Hz, with 25 % either side.
+    expect(byId4('w4-p4').guided.slice(-2).map((s) => s.check)).toEqual([
+      { type: 'blinks', kind: 'led', min: 0.75, max: 1.25 },
+      { type: 'blinks', kind: 'led', min: 2.25, max: 3.75 },
+    ])
+    expect(lastGuided(byId4('w4-p5')).type).toBe('holds')
+  })
+
+  it('offers a 9 V battery and only parts a World 4 project needs, every 555 project included', () => {
+    for (const p of WORLD_4) {
+      for (const tray of [p.tray, p.challenge.tray]) {
+        if (p.id === 'w4-p1') continue
+        expect(tray.some((i) => i.kind === 'timer555'), p.id).toBe(true)
+      }
+      for (const tray of [p.tray, p.challenge.tray]) {
+        expect(tray.filter((i) => i.kind === 'battery').map((i) => i.params?.voltage), p.id).toEqual([9])
+        expect(tray.some((i) => i.kind === 'capacitor'), p.id).toBe(true)
+      }
+    }
+  })
+
+  it('names the 555 pins by number and name in the guided steps and hints, in both languages', () => {
+    for (const p of WORLD_4.filter((x) => x.id !== 'w4-p1')) {
+      const es = [...p.guided.map((s) => s.text.es), ...p.challenge.hints.map((h) => h.es)].join(' ')
+      const en = [...p.guided.map((s) => s.text.en), ...p.challenge.hints.map((h) => h.en)].join(' ')
+      expect(es, p.id).toMatch(/[Pp]ata \d, [A-Z]{3,4}/)
+      expect(en, p.id).toMatch(/[Pp]in \d, [A-Z]{3,4}/)
+    }
+    // Every "pata N, NAME" in the texts is a real pin, by the same number and name the terminals show.
+    const PINS: Record<string, string> = { 1: 'GND', 2: 'TRIG', 3: 'OUT', 6: 'THR', 7: 'DIS', 8: 'VCC' }
+    for (const key of Object.values(PART_DEFS.timer555.names!)) {
+      const label = (esLocale.terminal as Record<string, string>)[key]!
+      const [, n, name] = /^pata (\d), ([A-Z]+)/.exec(label)!
+      expect(PINS[n!], key).toBe(name)
+    }
+    for (const p of WORLD_4) {
+      for (const [lang, word] of [['es', 'pata'], ['en', 'pin']] as const) {
+        const all = [...p.guided.map((s) => s.text[lang]), ...p.challenge.hints.map((h) => h[lang])].join(' ')
+        for (const [, n, name] of all.matchAll(new RegExp(`[${word[0]!.toUpperCase()}${word[0]}]${word.slice(1)} (\\d), ([A-Z]{3,4})`, 'g'))) expect(PINS[n!], `${p.id} ${lang}`).toBe(name)
+      }
+    }
+  })
+
+  it('has tray items that are valid for their part, in every tray', () => {
+    for (const p of WORLD_4) {
+      for (const item of [...p.tray, ...p.challenge.tray]) {
+        const def = PART_DEFS[item.kind]
+        expect(def, `${p.id}: ${item.kind}`).toBeDefined()
+        const params = item.params ?? {}
+        if (def.value) expect(def.value.options as readonly number[], `${p.id}: ${item.kind}`).toContain(params[def.value.key])
+        if (item.kind === 'knob') expect(KNOB_OHMS as readonly number[]).toContain(params.ohms)
+        if (item.kind === 'capacitor') expect(CAP_FARADS as readonly number[]).toContain(params.farads)
+        if (item.kind === 'led') expect(['red', 'yellow', 'green', 'blue']).toContain(params.color)
+        expect(Object.keys(params).every((k) => ['voltage', 'ohms', 'color', 'closed', 'position', 'light', 'farads'].includes(k))).toBe(true)
+      }
+    }
+  })
+
+  it('highlights only parts the step’s tray offers', () => {
+    for (const p of WORLD_4) for (const s of p.guided) if (s.highlight) expect(p.tray.some((i) => i.kind === s.highlight), `${p.id}: ${s.highlight}`).toBe(true)
+  })
+
+  it('accepts the capacitor and the 555 as placeable kinds, and refuses a capacitor size it does not come in', () => {
+    const p = byId4('w4-p2')
+    expect(ProjectSchema.safeParse(p).success).toBe(true)
+    const bad = { ...p, tray: [{ kind: 'capacitor', params: { farads: 0.5 } }] }
+    expect(ProjectSchema.safeParse(bad).success).toBe(false)
+    expect(CheckSchema.safeParse({ type: 'hasPart', kind: 'timer555' }).success).toBe(true)
+    expect(CheckSchema.safeParse({ type: 'hasPart', kind: 'capacitor', count: 2 }).success).toBe(true)
+  })
+
+  for (const p of WORLD_4) {
+    describe(p.id, () => {
+      it('parses with ProjectSchema', () => {
+        expect(ProjectSchema.safeParse(p).success).toBe(true)
+      })
+
+      it('has every localized field non-empty in both languages, English written separately', () => {
+        for (const [field, l] of localizedFields(p)) {
+          expect(l.es.trim().length, `${field}.es`).toBeGreaterThan(0)
+          expect(l.en.trim().length, `${field}.en`).toBeGreaterThan(0)
+          expect(l.en, field).not.toBe(l.es)
+        }
+      })
+
+      it('has 3 to 5 guided steps, 3 hints, the first with the kid’s name, and nothing but {name} as a placeholder', () => {
+        expect(p.guided.length).toBeGreaterThanOrEqual(3)
+        expect(p.guided.length).toBeLessThanOrEqual(5)
+        expect(p.challenge.hints).toHaveLength(3)
+        for (const locale of ['es', 'en'] as const) expect(p.challenge.hints[0][locale]).toContain('{name}')
+        for (const [field, l] of localizedFields(p)) {
+          for (const locale of ['es', 'en'] as const) {
+            for (const ph of l[locale].match(/\{[^}]*\}/g) ?? []) expect(ph, `${field}.${locale}`).toBe('{name}')
+          }
+        }
+        // `{name}` only in hints and praise, never in a step.
+        for (const s of p.guided) expect(s.text.es + s.text.en).not.toContain('{name}')
+      })
+
+      it('keeps every sentence at 25 words or fewer, with no semicolons', () => {
+        for (const [field, l] of localizedFields(p)) {
+          for (const locale of ['es', 'en'] as const) {
+            expect(l[locale], `${field}.${locale}`).not.toContain(';')
+            for (const sentence of sentences(l[locale])) expect(words(sentence), `${field}.${locale}: ${sentence}`).toBeLessThanOrEqual(25)
+          }
+        }
+        // A step or a hint is read in one go: no more than 35 words in all.
+        for (const l of [...p.guided.map((s) => s.text), ...p.challenge.hints]) {
+          for (const locale of ['es', 'en'] as const) expect(words(l[locale]), l[locale]).toBeLessThanOrEqual(35)
+        }
+      })
+
+      it('has hints that grow more specific, each one longer than the intro it builds on', () => {
+        const [h1, h2, h3] = p.challenge.hints
+        // The last hint names the edit: it mentions a number, a pin or a part the first one does not.
+        const tokens = (l: { es: string }) => new Set(l.es.toLowerCase().match(/[\p{L}\d]+/gu))
+        expect([...tokens(h3)].filter((w) => !tokens(h1).has(w)).length).toBeGreaterThan(3)
+        expect(h2.es).not.toBe(h1.es)
+        expect(h3.es).not.toBe(h2.es)
+      })
+
+      it('only needs parts (and values) that its trays offer, with the guided and the challenge circuits', () => {
+        const offered = (tray: Project['tray'], doc: CircuitDoc) => {
+          for (const x of doc.parts) {
+            const match = tray.some((i) => i.kind === x.kind
+              && (x.kind !== 'battery' || i.params?.voltage === x.params.voltage)
+              && (x.kind !== 'resistor' || i.params?.ohms === x.params.ohms)
+              && (x.kind !== 'knob' || i.params?.ohms === x.params.ohms))
+            expect(match, `${p.id}: ${x.kind} ${JSON.stringify(x.params)}`).toBe(true)
+            // A capacitor comes out at 100 µF, and its size is a value button away.
+            if (x.kind === 'capacitor') expect(CAP_FARADS as readonly number[]).toContain(x.params.farads)
+          }
+        }
+        offered(p.tray, GUIDED_BUILDS_4[p.id]!())
+        offered(p.challenge.tray, afterLastHint4(p.id))
+        for (const { before, edit } of HINT_PATHS_4[p.id]!()) offered(p.challenge.tray, edit4(before, edit))
+      })
+    })
+  }
+})
+
 describe('worlds', () => {
   it('lists World 1, 2 then 3, and every project once in path order', () => {
-    expect(WORLDS.map((w) => w.projects)).toEqual([WORLD_1, WORLD_2, WORLD_3])
-    expect(WORLDS.map((w) => w.title)).toEqual(['map.title', 'map.world2', 'map.world3'])
+    expect(WORLDS.map((w) => w.projects)).toEqual([WORLD_1, WORLD_2, WORLD_3, WORLD_4])
+    expect(WORLDS.map((w) => w.title)).toEqual(['map.title', 'map.world2', 'map.world3', 'map.world4'])
     expect(WORLDS[2]!.tone.header).toContain('lime')
-    expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2, ...WORLD_3].map((p) => p.id))
-    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(17)
+    expect(WORLDS[3]!.tone).toEqual({ wire: 'var(--amber)', header: 'border-amber text-amber' })
+    expect(WORLDS[3]!.tools).toEqual({ meter: true, units: true })
+    expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2, ...WORLD_3, ...WORLD_4].map((p) => p.id))
+    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(22)
   })
 
   it('finds projects by id', () => {
@@ -775,7 +948,9 @@ describe('worlds', () => {
     expect(nextProject('w2-p5')?.id).toBe('w2-p6')
     expect(nextProject('w2-p6')?.id).toBe('w3-p1')
     expect(nextProject('w3-p5')?.id).toBe('w3-p6')
-    expect(nextProject('w3-p6')).toBeUndefined()
+    expect(nextProject('w3-p6')?.id).toBe('w4-p1')
+    expect(nextProject('w4-p4')?.id).toBe('w4-p5')
+    expect(nextProject('w4-p5')).toBeUndefined()
     expect(nextProject('nope')).toBeUndefined()
   })
 })
