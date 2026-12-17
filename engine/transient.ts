@@ -71,7 +71,7 @@ export class Transient {
 
   /**
    * True when the last `advance` took whole steps, they all succeeded and no stored value moved by 1 µV: nothing will
-   * change until `setNetlist` or `discharge`, so a caller may stop its clock. Never true before a first step.
+   * change until `setNetlist` or `discharge`, so a caller may stop its clock. Never true before a first step, and never true on the very first advance (the state goes from none to its start values).
    */
   get settled(): boolean {
     return this.still

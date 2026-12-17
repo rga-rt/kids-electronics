@@ -194,6 +194,25 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'It is measured in microfarads (µF). It can take up to 16 volts (V): with more voltage, it breaks.',
     },
   },
+  timer555: {
+    name: { es: 'Temporizador 555', en: '555 timer' },
+    what: {
+      es: 'El 555 es un relojito que hace parpadear una luz o sonar un pitido solo, según una resistencia y un capacitor.',
+      en: 'A 555 is a tiny clock that makes a light blink or a sound beep by itself, set by a resistor and a capacitor.',
+    },
+    does: {
+      es: 'Patas: 1 GND, 2 TRIG, 3 OUT, 6 THR, 7 DIS, 8 VCC. La luz o el pitido van en OUT.',
+      en: 'Pins: 1 GND, 2 TRIG, 3 OUT, 6 THR, 7 DIS, 8 VCC. Connect the light or the buzzer to OUT.',
+    },
+    try: {
+      es: 'Prueba: conecta una pila de 9 V y un LED con su resistencia en OUT. ¿Qué le falta para parpadear?',
+      en: 'Try: connect a 9 V battery and an LED with its resistor to OUT. What does it need to blink?',
+    },
+    unitsNote: {
+      es: 'Necesita 9 V: con menos de unos 4,5 V se duerme. Aguanta hasta 16 V. Con la pila al revés se estropea.',
+      en: 'It needs 9 V: below about 4.5 V it sleeps. It can take up to 16 V. With the battery backwards, it breaks.',
+    },
+  },
   ldr: {
     name: { es: 'Sensor de luz', en: 'Light sensor' },
     what: { es: 'Un sensor de luz es una resistencia que cambia con la luz que recibe.', en: 'A light sensor is a resistor that changes with the light it gets.' },

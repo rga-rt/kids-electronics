@@ -65,6 +65,14 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   reed: { ...INLINE, group: 'control' },
   // The magnet has no pins: it closes any reed within reach (lib/circuit/magnet).
   magnet: { group: 'control', size: { w: 56, h: 56 }, pins: {} },
+  // The 555 chip: pins 2, 6, 1 down the left and 8, 7, 3 down the right (44 px apart). Pins are listed in the engine's
+  // order, so terminals render and tab 1, 2, 3, 6, 7, 8.
+  timer555: {
+    group: 'parts',
+    size: { w: 120, h: 110 },
+    pins: { gnd: { dx: -60, dy: 44 }, trig: { dx: -60, dy: -44 }, out: { dx: 60, dy: 44 }, thr: { dx: -60, dy: 0 }, dis: { dx: 60, dy: 0 }, vcc: { dx: 60, dy: -44 } },
+    names: { gnd: 'timer555Gnd', trig: 'timer555Trig', out: 'timer555Out', thr: 'timer555Thr', dis: 'timer555Dis', vcc: 'timer555Vcc' },
+  },
   // Square: the sensor on top with a pin each side, a track for the light under it.
   ldr: { group: 'parts', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
 }

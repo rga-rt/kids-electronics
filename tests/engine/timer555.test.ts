@@ -123,11 +123,14 @@ describe('555 bad wiring', () => {
     const net: Netlist = { parts: [bat(9), { id: 'U', kind: 'timer555', nodes: { gnd: 'n', vcc: 'p' }, params: {} }] }
     const tr = new Transient(net)
     const r = tr.advance(0.05).result
-    expect(r.ok === false || r.ok === true).toBe(true)
+    expect(r.ok).toBe(false)
   })
 
   it('a stored state that is not 0 or 1 counts as 0', () => {
+    // Unwired inputs: the set condition is false and the reset one is too, so the chip keeps what it had. A raw 7
+    // would be truthy and read as high; it must come out as a low latch, in the step's result and in the next one.
     const tr = new Transient({ parts: [bat(9), timer555('U', { gnd: 'n', out: 'o', dis: 'd', vcc: 'p' })] }, { U: 7 })
+    expect(outOf(tr.advance(H).result)).toBe(0)
     expect(outOf(tr.advance(H).result)).toBe(0)
   })
 
@@ -140,6 +143,7 @@ describe('555 bad wiring', () => {
 })
 
 describe('555 latch rules', () => {
+  // `out` reports the latch used in that step, so each rule shows one step after the condition appears (hence two advances).
   const chip = (volts: 3 | 9, trig: string, thr: string): Netlist => ({ parts: [bat(volts), timer555('U', { gnd: 'n', trig, out: 'o', thr, dis: 'd', vcc: 'p' })] })
   const after = (net: Netlist): number => {
     const tr = new Transient(net)

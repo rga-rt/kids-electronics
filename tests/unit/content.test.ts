@@ -782,7 +782,7 @@ describe('worlds', () => {
 
 describe('free play tray', () => {
   it('offers every part, both knobs included', () => {
-    expect(FREE_PLAY_TRAY).toHaveLength(23)
+    expect(FREE_PLAY_TRAY).toHaveLength(24)
     expect(knobOhms(FREE_PLAY_TRAY)).toEqual([50, 1000])
     for (const k of ['buzzer', 'motor'] as const) expect(FREE_PLAY_TRAY.filter((i) => i.kind === k)).toHaveLength(1)
     for (const p of ALL_PROJECTS) {

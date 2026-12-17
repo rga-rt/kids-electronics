@@ -189,7 +189,7 @@ const derived = computed(() => {
 function visual(p: PlacedPart) {
   const v = derived.value.get(p.id) ?? UNLIT
   const state = store.health[p.id]?.popped ? 'popped' : v.hot ? 'hot' : v.overloaded ? 'overloaded' : 'ok'
-  return { lit: v.lit, charge: v.charge, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
+  return { lit: v.lit, charge: v.charge, out: v.out, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
 }
 
 // Buzzers sound by their level; one that is popped or removed drops out of the levels and goes quiet.

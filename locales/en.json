@@ -17,7 +17,8 @@
     "touch": "Touch pad",
     "reed": "Reed switch",
     "magnet": "Magnet",
-    "capacitor": "Capacitor"
+    "capacitor": "Capacitor",
+    "timer555": "555 timer"
   },
   "terminal": {
     "label": "{part} terminal {pole}",
@@ -28,7 +29,13 @@
     "w": "middle",
     "collector": "collector",
     "base": "base",
-    "emitter": "emitter"
+    "emitter": "emitter",
+    "timer555Gnd": "pin 1, GND, the minus side",
+    "timer555Trig": "pin 2, TRIG, starts the cycle when it drops",
+    "timer555Out": "pin 3, OUT, the output",
+    "timer555Thr": "pin 6, THR, ends the cycle when it rises",
+    "timer555Dis": "pin 7, DIS, empties the capacitor",
+    "timer555Vcc": "pin 8, VCC, the plus side (9 V)"
   },
   "workbench": {
     "knobSlider": "Knob position",

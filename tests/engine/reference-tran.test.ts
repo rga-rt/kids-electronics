@@ -8,7 +8,7 @@ const refPath = (name: string) => fileURLToPath(new URL(`./reference/tran-${name
 
 // A current must match within `tol` of the reference, or within 1% of that part's peak reference current across the
 // fixture's samples, whichever is larger. The peak-relative floor loosens the plan's old "1e-6 under 1 mA" rule on
-// purpose: backward Euler at 4 ms lags the true curve, and on a decayed tail (a few µA after a 100 mA peak) that lag is
+// purpose: backward Euler at 2 ms lags the true curve, and on a decayed tail (a few µA after a 100 mA peak) that lag is
 // a large relative error of a current nobody can see. Capacitor voltage stays a plain 5% relative check.
 const PEAK_FLOOR = 0.01
 const NOISE_A = 1e-7 // a part whose reference never carries current may still show the settled tail of a backward Euler step (1e-8) or leak through r_int
