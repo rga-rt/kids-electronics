@@ -23,6 +23,13 @@ const ldr = (id: string, a: string, b: string, light: number): NetPart => ({ id,
 const touch = (id: string, a: string, b: string, closed: boolean): NetPart => ({ id, kind: 'touch', nodes: { a, b }, params: { closed } })
 /** A capacitor; `farads` may also be a whole params object (for the hostile-input tests). */
 export const cap = (id: string, a: string, b: string, farads: number | PartParams = 100e-6): NetPart => ({ id, kind: 'capacitor', nodes: { a, b }, params: typeof farads === 'number' ? { farads } : farads })
+/** A 555 timer; `pins` maps its pin names to nodes, and a pin left out gets a node of its own (unwired, as in a real netlist). */
+export const timer555 = (id: string, pins: Partial<Record<'gnd' | 'trig' | 'out' | 'thr' | 'dis' | 'vcc', string>>): NetPart => ({
+  id,
+  kind: 'timer555',
+  nodes: Object.fromEntries(['gnd', 'trig', 'out', 'thr', 'dis', 'vcc'].map((pin) => [pin, pins[pin as keyof typeof pins] ?? `${id}.${pin}`])),
+  params: {},
+})
 /** Battery -> `ohms` resistor -> capacitor -> battery: the plain RC charger of the time-engine tests. */
 export const rcNet = (ohms = 1000): Netlist => ({ parts: [bat(), res('R', 'p', 'x', ohms), cap('C', 'x', 'n')] })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
@@ -97,9 +104,9 @@ export const FIXTURES: { name: string; net: Netlist }[] = [
   { name: 'npn-cutoff', net: { parts: [bat(9), res('RB', 'b', 'n', 10000), motor('M', 'p', 'c'), npn('T', 'c', 'b', 'n')] } },
 ]
 
-// Circuits that change over time. `samples` are seconds, exact multiples of the 4 ms engine step so the engine and
+// Circuits that change over time. `samples` are seconds, exact multiples of the 2 ms engine step so the engine and
 // ngspice are read at the same instant. `initial` is a capacitor's starting volts by part id (ngspice: `ic=` with `uic`);
-// without it the capacitor starts empty. The capacitor's ESR (0.05 Ω × at most 1000 µF = 50 µs) is invisible at 4 ms
+// without it the capacitor starts empty. The capacitor's ESR (0.05 Ω × at most 1000 µF = 50 µs) is invisible at 2 ms
 // sampling; tests/engine/capacitor.test.ts pins it instead.
 export const TRAN_FIXTURES: { name: string; net: Netlist; samples: number[]; initial?: Record<string, number> }[] = [
   // RC with tau = 0.1 s.

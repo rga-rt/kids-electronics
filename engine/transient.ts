@@ -24,7 +24,7 @@ function stateShift(a: Record<string, unknown>, b: Record<string, unknown>): num
 }
 
 const H = TRANSIENT_STEP_S
-const EPS = 1e-9 // in steps: absorbs float noise so 12 ms of 4 ms steps is 3 steps, not 2.9999999
+const EPS = 1e-9 // in steps: absorbs float noise so 6 ms of 2 ms steps is 3 steps, not 2.9999999
 
 const partsOf = (net: Netlist): unknown[] => (Array.isArray(net?.parts) ? net.parts : [])
 
@@ -46,7 +46,7 @@ export function hasReactive(net: Netlist): boolean {
 /** The clock and the per-part state of a circuit that changes over time. */
 export class Transient {
   private net: Netlist
-  // Keyed by part id only: with one reactive kind that is enough (store the kind too when a 555 arrives).
+  // Keyed by part id only: ids are unique across kinds. A capacitor's state is its volts, a 555's is its latch (0 or 1).
   private state: Record<string, unknown> = {}
   private steps = 0 // whole steps taken: t = steps × h, with no float drift
   private remainder = 0 // seconds, always below one step
@@ -98,7 +98,7 @@ export class Transient {
 
   /**
    * Runs `dtSeconds` of simulated time, carrying the part of a step that does not fit yet. The total (carry + dt) is
-   * clamped to MAX_ADVANCE_S first, so a capped call is always 12 steps with 2 ms carried.
+   * clamped to MAX_ADVANCE_S first, so a capped call is always 25 steps with nothing carried.
    * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
    * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
    * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.

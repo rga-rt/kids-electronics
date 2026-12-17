@@ -8,6 +8,7 @@ import { led } from './led'
 import { magnet } from './magnet'
 import { motor } from './motor'
 import { potentiometer } from './potentiometer'
+import { timer555 } from './timer555'
 import { transistor } from './transistor'
 import type { PartModel } from './types'
 
@@ -30,4 +31,5 @@ export const MODELS: Record<PartKind, PartModel> = {
   reed: contact,
   magnet,
   capacitor,
+  timer555,
 }

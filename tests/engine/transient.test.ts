@@ -48,7 +48,7 @@ describe('Transient', () => {
 
   it('caps a 500 ms stall at 50 ms', () => {
     const tr = new Transient(rc)
-    expect(tr.advance(0.5).t).toBeCloseTo(0.048, 12) // 12 whole steps of 4 ms
+    expect(tr.advance(0.5).t).toBeCloseTo(0.05, 12) // 25 whole steps of 2 ms
   })
 
   it.each([-1, NaN, Infinity, -Infinity])('dt %s advances nothing', (dt) => {
@@ -60,14 +60,14 @@ describe('Transient', () => {
 
   it('returns a valid result before any step fits, and reuses it', () => {
     const tr = new Transient(rc)
-    const first = tr.advance(0.001)
+    const first = tr.advance(0.0005)
     expect(first.result.ok).toBe(true)
     expect(first.t).toBe(0)
-    expect(tr.advance(0.001).t).toBe(0) // carries 2 ms, still no step
-    const third = tr.advance(0.001) // 3 ms
-    const fourth = tr.advance(0.001) // 4 ms: one step
+    expect(tr.advance(0.0005).t).toBe(0) // carries 1 ms, still no step
+    const third = tr.advance(0.0005) // 1.5 ms
+    const fourth = tr.advance(0.0005) // 2 ms: one step
     expect(third.t).toBe(0)
-    expect(fourth.t).toBeCloseTo(0.004, 12)
+    expect(fourth.t).toBeCloseTo(0.002, 12)
   })
 
   it('charges like the RC curve', () => {
@@ -162,9 +162,9 @@ describe('Transient', () => {
     expect(tr.t).toBe(0)
   })
 
-  it('three capped calls are 12 steps each', () => {
+  it('three capped calls are 25 steps each', () => {
     const tr = new Transient(rc)
-    expect([tr.advance(0.5).t, tr.advance(0.5).t, tr.advance(0.5).t].map((x) => Math.round(x * 1000))).toEqual([48, 96, 144])
+    expect([tr.advance(0.5).t, tr.advance(0.5).t, tr.advance(0.5).t].map((x) => Math.round(x * 1000))).toEqual([50, 100, 150])
   })
 
   it('t keeps running after the last capacitor is deleted', () => {

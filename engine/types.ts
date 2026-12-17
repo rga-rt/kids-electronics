@@ -1,4 +1,4 @@
-export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'ldr' | 'touch' | 'reed' | 'magnet' | 'wire' | 'capacitor'
+export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'ldr' | 'touch' | 'reed' | 'magnet' | 'wire' | 'capacitor' | 'timer555'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 /** The batteries a kid can use (spec §6: fixed, kid-friendly values). */
 export const BATTERY_VOLTAGES = [1.5, 3, 9] as const
@@ -11,11 +11,12 @@ export interface NetPart { id: string; kind: PartKind; nodes: Record<string, str
 // nodes: pin name -> node id. Battery: a = '+', b = '−'. LED: a = anode, b = cathode. Knob: w = slider. Motor: a = '+'.
 // Transistor (NPN): c = collector, b = base, e = emitter.
 export interface Netlist { parts: NetPart[] }
-export interface PartResult { current: number; voltage: number; power: number; sections?: [number, number]; base?: number; charge?: number }
+export interface PartResult { current: number; voltage: number; power: number; sections?: [number, number]; base?: number; charge?: number; out?: number }
 // current: amps flowing through the part from a to b (negative for a battery that is delivering).
 // voltage: V(a) − V(b). power: |voltage × current| for loads; for batteries, the power lost in r_int.
 // A knob's current is the one from a to w; its sections are the watts in a–w and w–b, and power their sum.
 // A capacitor's charge is its voltage as a share of its rating, from 0 (empty) to 1 (full).
+// A 555's out is its latch: 1 while OUT is high, 0 while low.
 // A transistor's current is the collector current into c, base the current into b, voltage V(c) − V(e) and
 // power Vce·Ic + Vbe·Ib.
 // nodes: every node's voltage, relative to its island's reference node. islands: node -> that reference node, so

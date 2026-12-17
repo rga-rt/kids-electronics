@@ -143,7 +143,7 @@ function solveInner(net: Netlist, maxIter: number, hook?: StepHook, warm?: Recor
   const nonlinear: NonlinearElement[] = [] // re-stamped each iteration
   for (const p of net.parts) {
     const model = MODELS[p.kind]
-    model.linear?.(p, linear)
+    if (!(hook && model.reactive)) model.linear?.(p, linear) // in a time step a reactive part stamps itself through the hook instead
     if (model.nonlinear) nonlinear.push(model.nonlinear(p))
   }
   hook?.stamp(linear)
