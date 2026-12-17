@@ -5,14 +5,20 @@ import type { TimeCheck } from '../content/schema'
 /** An output is "on" above this level and "off" below LEVEL_OFF; in between it keeps its last state (hysteresis). */
 export const LEVEL_ON = 0.15
 export const LEVEL_OFF = 0.05
+/** The intervals between the last rising edges (up to REGULAR_GAPS of them) must each lie within this fraction of their mean: a real
+ *  blinker is regular, while a wave that only aliases into a slow one (its low phase shorter than a frame) comes in bursts, and is no blink. */
+export const REGULAR_TOLERANCE = 0.35
+export const REGULAR_GAPS = 6
 /** A blink needs this many full on/off/on cycles. */
 export const BLINK_CYCLES = 3
 /** A monostable's set lands one step after the press: an output that turns on this soon after the reset was on at it. */
 export const HOLD_GRACE_S = 0.05
 
 export interface TimeWatch {
-  /** `levels`: the 0..1 level of every unpopped output of the check's kind, in netlist order. */
-  /** `flicker`: the frame's latch flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either. */
+  /**
+   * `levels`: the 0..1 level of every unpopped output of the check's kind, in netlist order. `flicker`: the frame's latch
+   * flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either.
+   */
   feed(levels: number[], t: number, ok: boolean, flicker?: boolean): void
   /** Forget everything: the circuit changed and the measurement starts over. */
   reset(): void
@@ -29,7 +35,7 @@ interface Judge {
 
 function blinkJudge(check: Extract<TimeCheck, { type: 'blinks' }>): Judge {
   let on: boolean | null = null
-  /** The times of the last BLINK_CYCLES + 1 rising edges that followed an observed "off". */
+  /** The times of the last REGULAR_GAPS + 1 rising edges that followed an observed "off". */
   const rises: number[] = []
   return {
     // The collected edges are void and the next clean frame is a fresh baseline (a start in "on" is no edge).
@@ -42,12 +48,16 @@ function blinkJudge(check: Extract<TimeCheck, { type: 'blinks' }>): Judge {
       // The edge that ends the first (shorter) cycle of an astable only starts the count: a start in "on" is no edge.
       if (next && on === false) {
         rises.push(t)
-        if (rises.length > BLINK_CYCLES + 1) rises.shift()
+        if (rises.length > REGULAR_GAPS + 1) rises.shift()
       }
       on = next
       if (rises.length <= BLINK_CYCLES) return false
-      const span3 = rises[BLINK_CYCLES]! - rises[0]!
+      const last = rises.slice(-(BLINK_CYCLES + 1))
+      const span3 = last[BLINK_CYCLES]! - last[0]!
       if (span3 <= 0) return false
+      const gaps = rises.slice(1).map((r, i) => r - rises[i]!)
+      const mean = gaps.reduce((a, b) => a + b, 0) / gaps.length
+      if (gaps.some((g) => Math.abs(g - mean) > REGULAR_TOLERANCE * mean)) return false
       const hz = BLINK_CYCLES / span3
       return hz >= (check.min ?? 0) && hz <= (check.max ?? Infinity)
     },

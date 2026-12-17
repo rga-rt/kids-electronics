@@ -132,6 +132,31 @@ describe('flicker frames', () => {
   })
 })
 
+describe('blinks must be regular', () => {
+  /** Pulses of 0.1 s starting at each of `starts`. */
+  const pulses = (starts: number[]) => (t: number) => (starts.some((s) => t >= s && t < s + 0.1) ? 1 : 0)
+  it('does not pass pulses whose gaps differ by more than 35 % of their mean, however the rate would average out', () => {
+    // Gaps 0.3, 1.1 and 0.4 s average 0.6 s (1.67 Hz): inside 1.6..2.6 if it were taken at face value.
+    const w = createTimeWatch(blinks(1.5, 2.6))
+    run(w, pulses([0, 0.3, 1.4, 1.8, 3, 3.2, 3.9]), 6)
+    expect(w.passed()).toBe(false)
+  })
+  it('does pass gaps within 35 %, and waits while the last gaps are irregular', () => {
+    const w = createTimeWatch(blinks())
+    run(w, pulses([0, 0.3, 1.4, 1.8]), 2) // irregular so far
+    expect(w.passed()).toBe(false)
+    run(w, pulses([0, 0.3, 1.4, 1.8, 2.3, 2.8, 3.3, 3.8, 4.3]), 5, 2.01) // then a steady 0.5 s: three regular gaps
+    expect(w.passed()).toBe(true)
+  })
+  it('a rate with frame-sized jitter (gaps of 4 and 5 frames, 6.5 Hz) still passes', () => {
+    const w = createTimeWatch(blinks(5, 8))
+    const starts: number[] = []
+    for (let k = 0, t = 0; k < 12; k++, t += k % 3 === 0 ? 0.165 : 0.132) starts.push(t)
+    run(w, pulses(starts), 2)
+    expect(w.passed()).toBe(true)
+  })
+})
+
 describe('holds', () => {
   const on = (until: number, from = 0) => (t: number) => (t >= from && t < until ? 1 : 0)
   it.each([[3.2, true], [2.0, false], [5.5, false]])('on at the reset, off after %s s: %s', (off, want) => {

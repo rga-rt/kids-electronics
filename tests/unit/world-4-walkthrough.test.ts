@@ -211,6 +211,23 @@ describe('World 4 wrong wirings never count as a blink (the engine says the 555 
     expect(await judgeRun(check('w4-p4', 4), [[setParams(metronome(), 'k', { position: 0.05 }), 12]])).toBe(true)
     expect(await judgeRun(check('w4-p4', 3), [[metronome(0.5), 12]])).toBe(true)
   })
+  // The wave is regular only in the engine: a frame that is longer than a low phase shows it in bursts.
+  it('w4-p4: the knob at its left end (a true 3.9 Hz with a low phase shorter than a frame) passes neither the challenge nor a band', async () => {
+    for (const position of [0, 0.01, 0.02]) {
+      const doc = metronome(position)
+      for (const c of [check('w4-p4'), check('w4-p4', 3), check('w4-p4', 4)]) expect(await judgeRun(c, [[doc, 20]]), `knob ${position}`).toBe(false)
+    }
+  })
+  it('w4-p4: knob 0.2 (a regular 1.9 Hz) still passes the challenge', async () => {
+    expect(await judgeRun(check('w4-p4'), [[metronome(0.2), 20]])).toBe(true)
+  })
+  it('w4-p3 and w4-p4: 10 kΩ, 1 kΩ and 10 µF (a true ~12 Hz that aliases into bursts) passes none of their checks', async () => {
+    const buzz = astable({ r1: 10000, r2: 1000, farads: 10e-6, load: 'buzzer' })
+    const led = astable({ r1: 10000, r2: 1000, farads: 10e-6, load: 'led' })
+    expect(await judgeRun(check('w4-p3', 3), [[buzz, 20]])).toBe(false)
+    expect(await judgeRun(check('w4-p3'), [[buzz, 20]])).toBe(false)
+    expect(await judgeRun(check('w4-p4'), [[led, 20]])).toBe(false)
+  })
   // KNOWN LIMIT, recorded as it is today: 100 µF at knob 0.05 is a ~30 Hz oscillation that flips only about twice per
   // frame, which is as many as a real blinker does, so the engine cannot call it a flicker and it aliases into a "blink".
   it('w4-p4: 100 µF at knob 0.05 (about 30 Hz) is NOT caught: it passes the challenge band today', async () => {
