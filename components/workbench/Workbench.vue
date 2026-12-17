@@ -38,7 +38,7 @@ const props = withDefaults(
   defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean; discover?: boolean }>(),
   { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0, meter: false, discover: false },
 )
-const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null]; reading: [reading: Reading | null] }>()
+const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null, t?: number]; reading: [reading: Reading | null] }>()
 
 const store = useWorkbenchStore()
 const sim = useSimulation()
@@ -159,7 +159,7 @@ function removeSelectedWire() {
 // Keyed on content: re-solve only when the circuit really changed.
 watch(() => store.netlistKey, () => sim.request(store.netlist), { immediate: true })
 // The player checks goals against the same result the bench shows (and the netlist it answers).
-watch(sim.result, (r) => emit('result', r, sim.solvedNet()))
+watch(sim.result, (r) => emit('result', r, sim.solvedNet(), sim.time.value))
 // First light: the current races once around the loop and lit parts flash (~1 s; reduced: flash fade only).
 const racing = ref(false)
 watch(() => props.celebrate, () => {

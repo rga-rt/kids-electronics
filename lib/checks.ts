@@ -7,7 +7,7 @@ import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, PartParams, PartResult, SolveResult } from '../engine/types'
 import { toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
-import type { Check } from '../content/schema'
+import type { Check, TimeCheck } from '../content/schema'
 import type { Reading } from './meter'
 
 const DEFAULT_MIN = LIT_MIN
@@ -101,8 +101,9 @@ export const readingMeets = (r: Reading, check: Extract<Check, { type: 'measured
  * toNetlist(doc, health) (the simulation's latest answer for the current circuit): it then saves re-solving
  * that same circuit. Results that aren't ok are ignored, and the circuit is solved here instead.
  * `readings` are what the kid has measured with the multimeter for the current goal (only `measured` looks at them).
+ * `time` answers the checks that need simulated time (blinks, holds); without it they are false.
  */
-export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = []): boolean {
+export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = [], time: (c: TimeCheck) => boolean = () => false): boolean {
   switch (check.type) {
     case 'hasPart':
       return doc.parts.filter((p) => p.kind === check.kind).length >= (check.count ?? 1)
@@ -164,7 +165,11 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
     case 'measured':
       return readings.some((r) => readingMeets(r, check))
 
+    case 'blinks':
+    case 'holds':
+      return time(check)
+
     case 'allOf':
-      return check.checks.every((c) => evaluate(c, doc, health, result, readings))
+      return check.checks.every((c) => evaluate(c, doc, health, result, readings, time))
   }
 }

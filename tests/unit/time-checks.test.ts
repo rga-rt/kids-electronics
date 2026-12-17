@@ -1,0 +1,150 @@
+import { describe, it, expect } from 'vitest'
+import { createTimeWatch } from '../../lib/timeChecks'
+import { ProjectSchema, CheckSchema } from '../../content/schema'
+import type { TimeCheck } from '../../content/schema'
+
+const STEP = 0.01
+/** Feeds one output `level(t)` every 10 ms from `from` up to `to` seconds. */
+function run(w: ReturnType<typeof createTimeWatch>, level: (t: number) => number, to: number, from = 0) {
+  for (let k = Math.round(from / STEP); k <= Math.round(to / STEP); k++) w.feed([level(k * STEP)], k * STEP, true)
+}
+/** A square wave of `hz`, on for the first half of each period (or off first with `offFirst`). */
+const square = (hz: number, offFirst = false) => (t: number) => ((Math.floor(t * hz * 2 + 1e-9) % 2 === 0) !== offFirst ? 1 : 0)
+const blinks = (min?: number, max?: number): TimeCheck => ({ type: 'blinks', kind: 'led', min, max })
+const holds = (min: number, max: number): TimeCheck => ({ type: 'holds', kind: 'led', min, max })
+
+describe('blinks', () => {
+  it.each([false, true])('passes a 2 Hz square wave over 3 s with 1.6..2.6 (offFirst %s)', (offFirst) => {
+    const w = createTimeWatch(blinks(1.6, 2.6))
+    run(w, square(2, offFirst), 3)
+    expect(w.passed()).toBe(true)
+  })
+  it('passes with no bounds', () => {
+    const w = createTimeWatch(blinks())
+    run(w, square(2), 3)
+    expect(w.passed()).toBe(true)
+  })
+  it('fails at 1 Hz with 1.6..2.6', () => {
+    const w = createTimeWatch(blinks(1.6, 2.6))
+    run(w, square(1), 8)
+    expect(w.passed()).toBe(false)
+  })
+  it('needs 3 full cycles', () => {
+    const w = createTimeWatch(blinks())
+    run(w, square(2), 1.4) // starts on: rising edges at 0.5 and 1.0 only
+    expect(w.passed()).toBe(false)
+    run(w, square(2), 2.6, 1.41)
+    expect(w.passed()).toBe(true)
+  })
+  it('ignores a wobble between 0.06 and 0.14 (hysteresis)', () => {
+    const w = createTimeWatch(blinks())
+    run(w, (t) => (Math.floor(t * 20) % 2 ? 0.14 : 0.06), 5)
+    expect(w.passed()).toBe(false)
+    // on, then a wobble that never falls below 0.05: it never turned off, so it never blinked
+    const v = createTimeWatch(blinks())
+    run(v, (t) => (t < 0.2 ? 0.5 : Math.floor(t * 20) % 2 ? 0.2 : 0.06), 5)
+    expect(v.passed()).toBe(false)
+    // off, then a wobble that never rises above 0.15
+    const u = createTimeWatch(blinks())
+    run(u, (t) => (t < 0.2 ? 0 : Math.floor(t * 20) % 2 ? 0.14 : 0.06), 5)
+    expect(u.passed()).toBe(false)
+  })
+  it('does not count the first, shorter cycle in the rate', () => {
+    // On from 0, off at 0.1, then a 1 Hz wave (period 1 s): an astable's short first cycle must not lift the rate to ~2+ Hz.
+    const wave = (t: number) => (t < 0.1 ? 1 : t < 0.2 ? 0 : Math.floor((t - 0.2) * 2) % 2 === 0 ? 1 : 0)
+    const w = createTimeWatch(blinks(0.9, 1.1))
+    run(w, wave, 6)
+    expect(w.passed()).toBe(true)
+    const fast = createTimeWatch(blinks(1.2))
+    run(fast, wave, 2.4) // the short first cycle would lift the rate over 1.2 Hz here
+    expect(fast.passed()).toBe(false)
+  })
+  it('ignores ok:false frames and a t going backwards', () => {
+    const w = createTimeWatch(blinks())
+    for (let k = 0; k <= 400; k++) w.feed([square(2)(k * STEP)], k * STEP, false)
+    expect(w.passed()).toBe(false)
+    run(w, square(2), 1.2)
+    for (let k = 0; k <= 300; k++) w.feed([square(2)(k * STEP + 0.5)], 0.3 + k * STEP * 0.0, true) // t stuck backwards
+    expect(w.passed()).toBe(false)
+  })
+  it('reset forgets everything', () => {
+    const w = createTimeWatch(blinks())
+    run(w, square(2), 3)
+    expect(w.passed()).toBe(true)
+    w.reset()
+    expect(w.passed()).toBe(false)
+    run(w, square(2), 1.2)
+    expect(w.passed()).toBe(false)
+  })
+  it('passes when any one of several outputs blinks', () => {
+    const w = createTimeWatch(blinks())
+    for (let k = 0; k <= 300; k++) w.feed([1, square(2)(k * STEP)], k * STEP, true)
+    expect(w.passed()).toBe(true)
+  })
+})
+
+describe('holds', () => {
+  const on = (until: number, from = 0) => (t: number) => (t >= from && t < until ? 1 : 0)
+  it.each([[3.2, true], [2.0, false], [5.5, false]])('on at the reset, off after %s s: %s', (off, want) => {
+    const w = createTimeWatch(holds(3, 5))
+    run(w, on(off), 7)
+    expect(w.passed()).toBe(want)
+  })
+  it('fails when never on', () => {
+    const w = createTimeWatch(holds(3, 5))
+    run(w, () => 0, 8)
+    expect(w.passed()).toBe(false)
+  })
+  it('still on after 10 s has not passed, and does not pass later', () => {
+    const w = createTimeWatch(holds(3, 5))
+    run(w, () => 1, 10)
+    expect(w.passed()).toBe(false)
+    run(w, () => 0, 12, 10.01)
+    expect(w.passed()).toBe(false)
+  })
+  it('counts an output that turns on within 50 ms of the reset', () => {
+    const w = createTimeWatch(holds(3, 5))
+    run(w, (t) => (t >= 0.02 && t < 3.2 ? 1 : 0), 5)
+    expect(w.passed()).toBe(true)
+  })
+  it('does not count an output that turns on later than 50 ms', () => {
+    const w = createTimeWatch(holds(1, 5))
+    run(w, (t) => (t >= 0.5 && t < 3 ? 1 : 0), 5)
+    expect(w.passed()).toBe(false)
+  })
+  it('ignores a second on-episode', () => {
+    const w = createTimeWatch(holds(3, 5))
+    run(w, (t) => (t < 2 || (t >= 3 && t < 7) ? 1 : 0), 9)
+    expect(w.passed()).toBe(false)
+  })
+  it('stays passed until reset', () => {
+    const w = createTimeWatch(holds(3, 5))
+    run(w, on(3.2), 4)
+    expect(w.passed()).toBe(true)
+    run(w, () => 1, 9, 4.01)
+    expect(w.passed()).toBe(true)
+    w.reset()
+    expect(w.passed()).toBe(false)
+  })
+  it('ignores ok:false', () => {
+    const w = createTimeWatch(holds(3, 5))
+    for (let k = 0; k <= 700; k++) w.feed([k * STEP < 3.2 ? 1 : 0], k * STEP, false)
+    expect(w.passed()).toBe(false)
+  })
+})
+
+describe('schema', () => {
+  it('accepts both checks', () => {
+    expect(CheckSchema.safeParse({ type: 'blinks', kind: 'led', min: 1, max: 3 }).success).toBe(true)
+    expect(CheckSchema.safeParse({ type: 'blinks', kind: 'led' }).success).toBe(true)
+    expect(CheckSchema.safeParse({ type: 'holds', kind: 'led', min: 4, max: 6 }).success).toBe(true)
+  })
+  it('rejects holds with min > max, and bad numbers', () => {
+    expect(CheckSchema.safeParse({ type: 'holds', kind: 'led', min: 6, max: 4 }).success).toBe(false)
+    expect(CheckSchema.safeParse({ type: 'holds', kind: 'led', min: 0, max: 4 }).success).toBe(false)
+    expect(CheckSchema.safeParse({ type: 'blinks', kind: 'led', min: 3, max: 1 }).success).toBe(false)
+  })
+  it('is reachable from ProjectSchema', () => {
+    expect(ProjectSchema).toBeDefined()
+  })
+})

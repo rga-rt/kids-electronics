@@ -5,8 +5,9 @@ import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vu
 import { evaluate as defaultEvaluate, findChecks, readingMeets, walkChecks } from '../lib/checks'
 import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
-import { isActive, type OutputKind } from '../engine/derive'
-import type { Check, Project } from '../content/schema'
+import { isActive, derive, type OutputKind } from '../engine/derive'
+import { createTimeWatch, type TimeWatch } from '../lib/timeChecks'
+import type { Check, Project, TimeCheck } from '../content/schema'
 import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
 import type { PartHealth } from '../engine/health'
 import type { Reading } from '../lib/meter'
@@ -52,7 +53,7 @@ export interface PlayerOptions {
   project: Project
   store: PlayerStore
   record: (stars: Stars, hintsUsed: number) => void
-  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings?: readonly Reading[]) => boolean
+  evaluate?: (check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings?: readonly Reading[], time?: (c: TimeCheck) => boolean) => boolean
   onEvent?: (e: PlayerEvent) => void
 }
 
@@ -130,6 +131,16 @@ export function createProjectPlayer(opts: PlayerOptions) {
   const weak = onceTimer(NUDGE_MS)
   /** What the kid has measured with the multimeter for the current goal. */
   let readings: Reading[] = []
+  // Checks that need time: one watch per time check of the current goal, reset on every netlist change.
+  const watches = new Map<TimeCheck, TimeWatch>()
+  let watchedKey = ''
+  const watchOf = (c: TimeCheck): TimeWatch => {
+    let w = watches.get(c)
+    if (!w) watches.set(c, (w = createTimeWatch(c)))
+    return w
+  }
+  const timeChecks = (): TimeCheck[] => walkChecks(goal.value).filter((c): c is TimeCheck => c.type === 'blinks' || c.type === 'holds')
+  const timePassed = (c: TimeCheck) => watchOf(c).passed()
 
   const goal = computed<Check | null>(() => {
     if (phase.value === 'guided') return project.guided[step.value]?.check ?? null
@@ -167,6 +178,9 @@ export function createProjectPlayer(opts: PlayerOptions) {
     readings = []
     nudge.reset()
     weak.reset()
+    for (const w of watches.values()) w.reset()
+    watches.clear()
+    watchedKey = ''
   }
 
   /** The first of the goal's tests the kid hasn't done yet, as a nudge. */
@@ -188,7 +202,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     if (!g) return clearHold()
     // The latest result spares a re-solve only when it answers the very netlist the store holds now.
     const fresh = lastNet !== null && lastNet === toRaw(store.netlist) ? lastResult : undefined
-    const ok = check$(g, store.doc, store.health, fresh, readings)
+    const ok = check$(g, store.doc, store.health, fresh, readings, timePassed)
     const tests = testsIn(g)
     if (tests.length) {
       const look = { doc: store.doc, health: store.health, net: lastNet ?? store.netlist, result: lastResult, known: fresh, evaluate: check$ }
@@ -264,10 +278,33 @@ export function createProjectPlayer(opts: PlayerOptions) {
     }
   }
 
+  /** Reset the time watches when the circuit changed, then feed them this result's output levels (computed once per kind). */
+  function feedWatches(result: SolveResult | null, net: Netlist | null, t: number | undefined) {
+    const checks = timeChecks()
+    if (!checks.length) return
+    const answered = net ?? store.netlist
+    const key = JSON.stringify(answered)
+    if (key !== watchedKey) {
+      for (const w of watches.values()) w.reset()
+      watchedKey = key
+    }
+    if (t === undefined) return
+    const good = result?.ok ? result : null
+    const ok = good !== null
+    const levels = new Map<OutputKind, number[]>()
+    for (const c of checks) {
+      if (!levels.has(c.kind)) {
+        levels.set(c.kind, good ? answered.parts.filter((p) => p.kind === c.kind).map((p) => (good.parts[p.id] ? derive(p, good.parts[p.id]!).lit : 0)) : [])
+      }
+      watchOf(c).feed(levels.get(c.kind)!, t, ok)
+    }
+  }
+
   /** Feed every new simulation result (and, when known, the netlist it answers): fires firstLight and re-checks the goal. */
-  function onResult(result: SolveResult | null, net: Netlist | null = null) {
+  function onResult(result: SolveResult | null, net: Netlist | null = null, t?: number) {
     lastResult = result
     lastNet = net
+    feedWatches(result, net, t)
     if (!sawLight && result?.ok && phase.value !== 'intro') {
       if (store.netlist.parts.some((p) => isActive(p, result))) {
         sawLight = true

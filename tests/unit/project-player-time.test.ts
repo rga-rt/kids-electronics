@@ -1,0 +1,148 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { effectScope } from 'vue'
+import { createProjectPlayer, HOLD_MS, type PlayerStore } from '../../composables/useProjectPlayer'
+import { evaluate as defaultEvaluate } from '../../lib/checks'
+import { WORLD_1 } from '../../content/world-1'
+import { Transient } from '../../engine/transient'
+import type { Check, Project } from '../../content/schema'
+import type { NetPart, Netlist, SolveResult } from '../../engine/types'
+import { fakeStore } from './fixtures/fake-player-store'
+import { bat, cap, res, timer555 } from '../engine/fixtures'
+
+const p1 = WORLD_1.find((p) => p.id === 'w1-p1')!
+const withCheck = (check: Check): Project => ({ ...p1, guided: [{ ...p1.guided[0]!, check }, ...p1.guided.slice(1)] })
+const led = (id: string, a: string, b: string): NetPart => ({ id, kind: 'led', nodes: { a, b }, params: { color: 'red' } })
+const button = (closed: boolean): NetPart => ({ id: 'S', kind: 'button', nodes: { a: 'trig', b: 'n' }, params: { closed } })
+
+/** A netlist with one LED whose level is scripted through `closed`-like params: a battery, 330 Ω and the LED. */
+const ledNet = (tag: number): Netlist => ({
+  parts: [bat(3), res('R', 'p', 'x', 330), led('L', 'x', 'n'), res(`tag${tag}`, 'p', 'n', 1e9)],
+})
+const ok = (net: Netlist, lit: boolean): SolveResult => ({
+  ok: true, iterations: 1, nodes: {}, islands: {},
+  parts: Object.fromEntries(net.parts.map((p) => [p.id, { current: p.kind === 'led' && lit ? 0.02 : 0, voltage: 0 }])),
+}) as unknown as SolveResult
+
+function setup(check: Check, evaluate = defaultEvaluate) {
+  const store = fakeStore()
+  const seen: boolean[] = []
+  const scope = effectScope()
+  const player = scope.run(() => createProjectPlayer({
+    project: withCheck(check), store: store as PlayerStore, record: vi.fn(), evaluate: (c, d, h, r, rd, time) => {
+      const v = evaluate(c, d, h, r, rd, time)
+      seen.push(v)
+      return v
+    },
+  }))!
+  player.start()
+  return { store, player, seen }
+}
+
+describe('time checks in the player', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  /** Feeds a 2 Hz blink of the LED for `seconds` (every 10 ms), for one netlist. */
+  const blink = (player: ReturnType<typeof setup>['player'], net: Netlist, seconds: number, from = 0) => {
+    for (let k = Math.round(from * 100); k <= Math.round(seconds * 100); k++) {
+      const t = k / 100
+      player.onResult(ok(net, Math.floor(t * 4) % 2 === 0), net, t)
+    }
+  }
+
+  it('feeds the watches with t, and passes a blinking LED', () => {
+    const { player, seen } = setup({ type: 'blinks', kind: 'led', min: 1.6, max: 2.6 })
+    blink(player, ledNet(0), 3)
+    expect(seen.at(-1)).toBe(true)
+  })
+
+  it('without t nothing is fed', () => {
+    const { player, seen } = setup({ type: 'blinks', kind: 'led' })
+    const net = ledNet(0)
+    for (let k = 0; k < 300; k++) player.onResult(ok(net, Math.floor(k / 25) % 2 === 0), net)
+    expect(seen.at(-1)).toBe(false)
+  })
+
+  it('a netlist change resets the count', () => {
+    const { player, seen } = setup({ type: 'blinks', kind: 'led' })
+    blink(player, ledNet(0), 1.8) // 3 rising edges: not yet
+    blink(player, ledNet(1), 2.2, 1.81) // a knob-nudge-like change: starts over
+    expect(seen.at(-1)).toBe(false)
+    blink(player, ledNet(1), 4, 2.21)
+    expect(seen.at(-1)).toBe(true)
+  })
+
+  it('allOf[lit, blinks] is met only when both hold', async () => {
+    const lit: Check = { type: 'lit', kind: 'led' }
+    const { player, store, seen } = setup({ type: 'allOf', checks: [{ type: 'hasPart', kind: 'battery' }, { type: 'blinks', kind: 'led' }] })
+    blink(player, ledNet(0), 3)
+    expect(seen.at(-1)).toBe(false) // no battery on the bench
+    store.loadDoc({ parts: [{ id: 'b', kind: 'battery', x: 0, y: 0, rotation: 0, params: { voltage: 3 } }], wires: [] })
+    void lit
+    // the doc changed but the netlist key of the fed results did not: the blinking is kept
+    player.onResult(ok(ledNet(0), true), ledNet(0), 3.01)
+    expect(seen.at(-1)).toBe(true)
+    await vi.advanceTimersByTimeAsync(HOLD_MS + 10)
+    expect(player.step.value).toBe(1)
+  })
+
+  it('a button held longer than the timeout is measured from the release', () => {
+    const { player, seen } = setup({ type: 'holds', kind: 'led', min: 2, max: 3 })
+    const pressed = ledNet(0)
+    const released = ledNet(1)
+    // LED on from t=0..1 while held, then (netlist change at release) on until 2.5 s after the release
+    for (let k = 0; k <= 100; k++) player.onResult(ok(pressed, true), pressed, k / 100)
+    for (let k = 0; k <= 400; k++) player.onResult(ok(released, k / 100 < 2.5), released, 1 + k / 100)
+    expect(seen.at(-1)).toBe(true)
+  })
+})
+
+describe('time checks against the real engine', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('the 555 astable with an LED on OUT passes blinks after a few simulated seconds', () => {
+    const net: Netlist = {
+      parts: [
+        bat(9), res('R1', 'p', 'd', 10000), res('R2', 'd', 't', 100000), cap('C', 't', 'n', 10e-6),
+        timer555('U', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+        res('RL', 'o', 'l', 470), led('L', 'l', 'n'),
+      ],
+    }
+    const { player, seen } = setup({ type: 'blinks', kind: 'led', min: 0.5, max: 0.9 })
+    const tr = new Transient(net)
+    let t = 0
+    for (let k = 0; k < 3000 && !seen.at(-1); k++) {
+      const r = tr.advance(0.002)
+      t = r.t
+      player.onResult(r.result, net, t)
+    }
+    expect(seen.at(-1)).toBe(true)
+    expect(t).toBeLessThan(8)
+    console.log(`astable blinks passed at ${t.toFixed(2)} s`)
+  })
+
+  it('the released 555 monostable passes holds 4..6', () => {
+    const mono = (pressed: boolean): Netlist => ({
+      parts: [
+        bat(9), res('RT', 'p', 'trig', 10000), button(pressed), res('R', 'p', 'x', 10000), cap('C', 'x', 'n', 470e-6),
+        timer555('U', { gnd: 'n', trig: 'trig', out: 'o', thr: 'x', dis: 'x', vcc: 'p' }),
+        res('RL', 'o', 'l', 470), led('L', 'l', 'n'),
+      ],
+    })
+    const { player, seen } = setup({ type: 'holds', kind: 'led', min: 4, max: 6 })
+    const tr = new Transient(mono(false))
+    const feed = (net: Netlist, seconds: number) => {
+      for (let k = 0; k < Math.round(seconds / 0.002); k++) {
+        const r = tr.advance(0.002)
+        player.onResult(r.result, net, r.t)
+      }
+    }
+    feed(mono(false), 0.2)
+    tr.setNetlist(mono(true))
+    feed(mono(true), 0.1)
+    tr.setNetlist(mono(false))
+    feed(mono(false), 10)
+    expect(seen.at(-1)).toBe(true)
+  })
+})

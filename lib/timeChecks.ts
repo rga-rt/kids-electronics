@@ -1,0 +1,92 @@
+// Goal checks that need time (blinks, holds): small state machines fed the simulated levels of the outputs.
+// Pure and engine-free: the player computes the levels and feeds them in; scripted levels test it.
+import type { TimeCheck } from '../content/schema'
+
+/** An output is "on" above this level and "off" below LEVEL_OFF; in between it keeps its last state (hysteresis). */
+export const LEVEL_ON = 0.15
+export const LEVEL_OFF = 0.05
+/** A blink needs this many full on/off/on cycles. */
+export const BLINK_CYCLES = 3
+/** A monostable's set lands one step after the press: an output that turns on this soon after the reset was on at it. */
+export const HOLD_GRACE_S = 0.05
+
+export interface TimeWatch {
+  /** `levels`: the 0..1 level of every unpopped output of the check's kind, in netlist order. */
+  feed(levels: number[], t: number, ok: boolean): void
+  /** Forget everything: the circuit changed and the measurement starts over. */
+  reset(): void
+  /** Has any one output satisfied the check since the last reset? Latched until then. */
+  passed(): boolean
+}
+
+/** One output's judge: `step` returns true once it satisfies the check (and is never asked again then). */
+interface Judge { step(level: number, t: number): boolean }
+
+function blinkJudge(check: Extract<TimeCheck, { type: 'blinks' }>): Judge {
+  let on: boolean | null = null
+  /** The times of the last BLINK_CYCLES + 1 rising edges that followed an observed "off". */
+  const rises: number[] = []
+  return {
+    step(level, t) {
+      const next = level > LEVEL_ON ? true : level < LEVEL_OFF ? false : on
+      // The edge that ends the first (shorter) cycle of an astable only starts the count: a start in "on" is no edge.
+      if (next && on === false) {
+        rises.push(t)
+        if (rises.length > BLINK_CYCLES + 1) rises.shift()
+      }
+      on = next
+      if (rises.length <= BLINK_CYCLES) return false
+      const span3 = rises[BLINK_CYCLES]! - rises[0]!
+      if (span3 <= 0) return false
+      const hz = BLINK_CYCLES / span3
+      return hz >= (check.min ?? 0) && hz <= (check.max ?? Infinity)
+    },
+  }
+}
+
+function holdJudge(check: Extract<TimeCheck, { type: 'holds' }>): Judge & { failed: boolean } {
+  let origin: number | null = null
+  let state: 'pending' | 'on' | 'over' = 'pending'
+  const j = {
+    failed: false,
+    step(level: number, t: number) {
+      origin ??= t
+      if (state === 'over') return false
+      if (state === 'pending') {
+        if (level > LEVEL_ON && t - origin <= HOLD_GRACE_S) state = 'on'
+        else if (t - origin > HOLD_GRACE_S) { state = 'over'; j.failed = true }
+        return false
+      }
+      if (level >= LEVEL_OFF) return false
+      state = 'over'
+      const held = t - origin
+      if (held >= check.min && held <= check.max) return true
+      j.failed = true
+      return false
+    },
+  }
+  return j
+}
+
+export function createTimeWatch(check: TimeCheck): TimeWatch {
+  let judges: Judge[] = []
+  let lastT = -Infinity
+  let done = false
+  const make = (): Judge => (check.type === 'blinks' ? blinkJudge(check) : holdJudge(check))
+  return {
+    feed(levels, t, ok) {
+      if (!ok || t < lastT || done) return
+      lastT = t
+      while (judges.length < levels.length) judges.push(make())
+      if (judges.length > levels.length) judges = judges.slice(0, levels.length)
+      // Every output is judged on every frame (no short-circuit): each keeps its own clock.
+      done = levels.map((l, i) => judges[i]!.step(l, t)).some(Boolean)
+    },
+    reset() {
+      judges = []
+      lastT = -Infinity
+      done = false
+    },
+    passed: () => done,
+  }
+}
