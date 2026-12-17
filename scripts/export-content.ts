@@ -230,3 +230,35 @@ function exportCapacitor() {
 }
 
 exportCapacitor()
+
+// The 555 timer's texts (card, tray name, the six pins' names for screen readers), in Spanish and English.
+function exportTimer555() {
+  const out = resolve(root, 'docs/content-review/timer555-es.md')
+  const card = COMPONENT_CARDS.timer555
+  const fmt = (lang: 'es' | 'en') => (key: string, named: Record<string, unknown> = {}): string => t(key, named, lang === 'es' ? es : en)
+  const row = (label: string, get: (l: 'es' | 'en') => string): string[] => [`- **${label}**`, `  - ES: ${get('es')}`, `  - EN: ${get('en')}`]
+  const lines: string[] = [
+    '# Temporizador 555 (texto para revisión)',
+    '',
+    'La tarjeta de la pieza y los nombres de sus seis patas. Cada texto de la tarjeta tiene como máximo 25 palabras. El descubrimiento "El reloj" está en discoveries-es.md.',
+    '',
+    '## Tarjeta',
+    '',
+    ...row('Nombre', (l) => card.name[l]),
+    ...row('Qué es', (l) => card.what[l]),
+    ...row('Qué hace', (l) => card.does[l]),
+    ...row('Prueba', (l) => card.try[l]),
+    ...row('Unidades', (l) => card.unitsNote![l]),
+    '',
+    '## Bandeja y patas',
+    '',
+    ...row('Nombre en la bandeja', (l) => fmt(l)('parts.timer555')),
+    ...(['Gnd', 'Trig', 'Out', 'Thr', 'Dis', 'Vcc'] as const).flatMap((p) => row(`Pata ${p.toUpperCase()}`, (l) => fmt(l)(`terminal.timer555${p}`))),
+    '',
+  ]
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, lines.join('\n'))
+  console.log(`Wrote ${out}`)
+}
+
+exportTimer555()

@@ -249,11 +249,12 @@ test.describe('discoveries on in the Taller libre', () => {
 })
 
 // The time engine: the page's own thread (which the CPU throttle slows) runs the same Transient the worker runs, on a
-// 50-part circuit with two capacitors; one frame of 4 steps (16 ms of simulated time at h = 4 ms) must cost under 16 ms
-// (median). The 33 ms frame the worker streams (8 steps) is logged beside it.
-test(`one 4-step frame of a 50-part circuit with two capacitors costs under 16 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+// 50-part circuit with two capacitors. The worker streams a frame every ~33 ms (FRAME_MS), which at h = 2 ms is about 16
+// steps; the page's 16 ms fallback frame is 8 steps. Both must cost under 16 ms (median).
+const STEP_MS = 2
+async function measureFrames(page: Page, fixture: string) {
   const cdp = await page.context().newCDPSession(page)
-  await page.goto('/dev/workbench?fixture=perf50cap')
+  await page.goto(`/dev/workbench?fixture=${fixture}`)
   await expect(page.locator('[data-part-id]')).toHaveCount(50)
   await expect(page.locator('[data-part-id][data-kind="capacitor"]')).toHaveCount(2)
   await expect.poll(async () => Number(await page.locator('[data-part-id][data-kind="capacitor"]').first().getAttribute('data-charge'))).toBeGreaterThan(0.05)
@@ -267,8 +268,32 @@ test(`one 4-step frame of a 50-part circuit with two capacitors costs under 16 m
     return { median: sorted[50]!, min: sorted[0]!, max: sorted[100]! }
   }
   await run(16) // warm up
-  const four = await run(16)
-  const eight = await run(33)
-  console.log(`PERF 4-step frame (16 ms) median ${four.median.toFixed(2)} ms (min ${four.min.toFixed(2)}, max ${four.max.toFixed(2)}); 33 ms frame median ${eight.median.toFixed(2)} ms (min ${eight.min.toFixed(2)}, max ${eight.max.toFixed(2)}) at ${THROTTLE}x CPU`)
-  expect(four.median).toBeLessThan(16)
+  const fallback = await run(16)
+  const worker = await run(33)
+  const fmt = (r: { median: number; min: number; max: number }) => `median ${r.median.toFixed(2)} ms (min ${r.min.toFixed(2)}, max ${r.max.toFixed(2)})`
+  console.log(`PERF ${fixture}: 8-step fallback frame (16 ms at h = ${STEP_MS} ms) ${fmt(fallback)}; 33 ms worker frame (~16 steps) ${fmt(worker)} at ${THROTTLE}x CPU`)
+  return { fallback, worker }
+}
+
+test(`a 33 ms frame (about 16 steps) and the 8-step fallback frame of a 50-part circuit with two capacitors each cost under 16 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+  const { fallback, worker } = await measureFrames(page, 'perf50cap')
+  expect(fallback.median).toBeLessThan(16)
+  expect(worker.median).toBeLessThan(16)
+})
+
+test(`the same with a running 555 astable in the circuit (its latch flips inside the frames), at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+  const { fallback, worker } = await measureFrames(page, 'perf50timer')
+  // The chip is really running: its output has been seen high and low by the time the numbers were taken.
+  const outs = await page.evaluate(async () => {
+    const seen = new Set<string>()
+    const end = performance.now() + 3000
+    while (performance.now() < end && seen.size < 2) {
+      seen.add(document.querySelector('[data-part-id="chip"]')!.getAttribute('data-out')!)
+      await new Promise((r) => setTimeout(r, 50))
+    }
+    return [...seen].sort()
+  })
+  expect(outs).toEqual(['high', 'low'])
+  expect(fallback.median).toBeLessThan(16)
+  expect(worker.median).toBeLessThan(16)
 })
