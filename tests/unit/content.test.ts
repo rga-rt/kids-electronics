@@ -962,7 +962,9 @@ describe('free play tray', () => {
     for (const k of ['buzzer', 'motor'] as const) expect(FREE_PLAY_TRAY.filter((i) => i.kind === k)).toHaveLength(1)
     for (const p of ALL_PROJECTS) {
       for (const it of [...p.tray, ...p.challenge.tray]) {
-        expect(FREE_PLAY_TRAY.some((f) => f.kind === it.kind && JSON.stringify(f.params ?? {}) === JSON.stringify(it.params ?? {})), `${p.id}: ${JSON.stringify(it)}`).toBe(true)
+        // A capacitor's size is a tap of its value button away, so free play offers the kind (at 100 µF) for every size.
+        const same = (f: typeof it) => f.kind === it.kind && (it.kind === 'capacitor' || JSON.stringify(f.params ?? {}) === JSON.stringify(it.params ?? {}))
+        expect(FREE_PLAY_TRAY.some(same), `${p.id}: ${JSON.stringify(it)}`).toBe(true)
       }
     }
   })

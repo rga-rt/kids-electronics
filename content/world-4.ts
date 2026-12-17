@@ -24,8 +24,11 @@ const resistor10k: TrayItem = { kind: 'resistor', params: { ohms: 10000 } }
 const buzzer: TrayItem = { kind: 'buzzer', params: {} }
 const knob: TrayItem = { kind: 'knob', params: { ohms: 1000 } }
 const chip: TrayItem = { kind: 'timer555', params: {} }
-// Every capacitor comes at 100 µF (as in free play): the steps say when to tap its size button for another.
+// A capacitor leaves the tray at the size its project needs (w4-p1 and w4-p4 1000 µF, w4-p3 470 µF), so no step waits on a tap of the
+// size button. w4-p2 and w4-p5 start at 100 µF and the challenge hints tell to tap for another size, which their checks wait for.
 const cap100: TrayItem = { kind: 'capacitor', params: { farads: 100e-6 } }
+const cap470: TrayItem = { kind: 'capacitor', params: { farads: 470e-6 } }
+const cap1000: TrayItem = { kind: 'capacitor', params: { farads: 1000e-6 } }
 
 export const WORLD_4: Project[] = [
   {
@@ -37,12 +40,12 @@ export const WORLD_4: Project[] = [
       es: 'Un capacitor guarda electricidad, como una pila chiquita. Con un LED verás cómo se llena y cómo se vacía.',
       en: 'A capacitor stores electricity, like a tiny battery. With an LED you’ll see it fill up and empty.',
     },
-    tray: [battery9, resistor330, led, cap100, button],
+    tray: [battery9, resistor330, led, cap1000, button],
     guided: [
       {
         text: {
-          es: 'Trae el capacitor y toca su tamaño hasta que diga 1000 µF. Su pata + va hacia el lado positivo.',
-          en: 'Bring the capacitor and tap its size until it says 1000 µF. Its + leg goes toward the positive side.',
+          es: 'Trae el capacitor. Su pata + va hacia el lado positivo de la pila.',
+          en: 'Bring the capacitor. Its + leg goes toward the battery’s positive side.',
         },
         check: { type: 'hasPart', kind: 'capacitor' },
         highlight: 'capacitor',
@@ -68,7 +71,7 @@ export const WORLD_4: Project[] = [
         es: 'Que el LED siga prendido solito un rato después de abrir el interruptor.',
         en: 'Make the LED stay lit by itself for a while after you open the switch.',
       },
-      tray: [battery9, toggle, resistor330, resistor1k, led, cap100],
+      tray: [battery9, toggle, resistor330, resistor1k, led, cap1000],
       check: { type: 'holds', kind: 'led', min: 1.5, max: 4 },
       hints: [
         {
@@ -166,7 +169,7 @@ export const WORLD_4: Project[] = [
       es: 'El 555 también puede manejar un zumbador. Si lo prende y lo apaga rápido, ¡suena como una sirena!',
       en: 'The 555 can also run a buzzer. If it switches it on and off quickly, it sounds like a siren!',
     },
-    tray: [battery9, chip, resistor330, resistor1k, cap100, buzzer],
+    tray: [battery9, chip, resistor330, resistor1k, cap470, buzzer],
     guided: [
       {
         text: {
@@ -194,8 +197,8 @@ export const WORLD_4: Project[] = [
       },
       {
         text: {
-          es: 'Capacitor de 470 µF (toca su tamaño): pata + a la pata 6 y pata − al −. ¡Espera tres pitidos!',
-          en: '470 µF capacitor (tap its size): + leg to pin 6 and − leg to the −. Wait for three beeps!',
+          es: 'Capacitor de 470 µF: pata + a la pata 6 y pata − al −. ¡Espera tres pitidos!',
+          en: '470 µF capacitor: + leg to pin 6 and − leg to the −. Wait for three beeps!',
         },
         check: { type: 'blinks', kind: 'buzzer', min: 1, max: 4 },
         highlight: 'capacitor',
@@ -203,7 +206,7 @@ export const WORLD_4: Project[] = [
     ],
     challenge: {
       goal: { es: 'Un zumbador que haga dos pitidos por segundo.', en: 'A buzzer that beeps twice a second.' },
-      tray: [battery9, chip, resistor330, resistor1k, cap100, buzzer],
+      tray: [battery9, chip, resistor330, resistor1k, cap470, buzzer],
       check: { type: 'blinks', kind: 'buzzer', min: 1.7, max: 2.6 },
       hints: [
         {
@@ -234,7 +237,7 @@ export const WORLD_4: Project[] = [
       es: 'Un metrónomo marca el ritmo de la música. Con una perilla podrás cambiar su velocidad cuando quieras.',
       en: 'A metronome keeps the beat of the music. With a knob you can change its speed whenever you like.',
     },
-    tray: [battery9, chip, resistor330, cap100, led, knob],
+    tray: [battery9, chip, resistor330, cap1000, led, knob],
     guided: [
       {
         text: {
@@ -261,8 +264,8 @@ export const WORLD_4: Project[] = [
       },
       {
         text: {
-          es: 'Capacitor de 1000 µF (toca su tamaño): pata + a la 6 y pata − al −. Con la perilla al medio, espera tres parpadeos.',
-          en: '1000 µF capacitor (tap its size): + leg to pin 6 and − leg to the −. With the knob in the middle, wait for three blinks.',
+          es: 'Capacitor de 1000 µF: pata + a la 6 y pata − al −. Con la perilla al medio, espera tres parpadeos.',
+          en: '1000 µF capacitor: + leg to pin 6 and − leg to the −. With the knob in the middle, wait for three blinks.',
         },
         check: { type: 'blinks', kind: 'led', min: 0.75, max: 1.25 },
         highlight: 'capacitor',
@@ -277,7 +280,7 @@ export const WORLD_4: Project[] = [
     ],
     challenge: {
       goal: { es: 'Un metrónomo que marque dos tiempos por segundo.', en: 'A metronome that beats twice a second.' },
-      tray: [battery9, chip, resistor330, cap100, led, knob],
+      tray: [battery9, chip, resistor330, cap1000, led, knob],
       check: { type: 'blinks', kind: 'led', min: 1.6, max: 2.6 },
       hints: [
         {

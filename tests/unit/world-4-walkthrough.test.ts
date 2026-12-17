@@ -5,6 +5,8 @@
 // before the kid reads it, and that the guided build alone does not meet the challenge.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { effectScope, toRaw } from 'vue'
+import { createPinia, setActivePinia } from 'pinia'
+import { useWorkbenchStore } from '../../stores/workbench'
 import { createProjectPlayer, HOLD_MS } from '../../composables/useProjectPlayer'
 import { WORLD_4 } from '../../content/world-4'
 import type { TimeCheck } from '../../content/schema'
@@ -214,5 +216,64 @@ describe('World 4 wrong wirings never count as a blink (the engine says the 555 
   it('w4-p4: 100 µF at knob 0.05 (about 30 Hz) is NOT caught: it passes the challenge band today', async () => {
     const doc = setParams(astable({ r1: 330, r2: 'knob', farads: 100e-6, load: 'led' }), 'k', { position: 0.05 })
     expect(await judgeRun(check('w4-p4'), [[doc, 12]])).toBe(true) // flip this to false when the ghost is closed
+  })
+})
+
+describe('a capacitor taken from the tray, with the real value button', () => {
+  /** Places the project's tray capacitor on a real workbench store and taps its value button until it reads `want`: the farads it ends at and the taps it took. */
+  function fromTray(id: string, tray: 'tray' | 'challenge', want: number): { farads: number; taps: number } {
+    setActivePinia(createPinia())
+    const store = useWorkbenchStore()
+    const project = WORLD_4.find((p) => p.id === id)!
+    const item = (tray === 'tray' ? project.tray : project.challenge.tray).find((i) => i.kind === 'capacitor')!
+    const part = store.addPart(item.kind, 0, 0, item.params)
+    let taps = 0
+    while (store.partsById.get(part)!.params.farads !== want && taps < 5) { store.cycleValue(part); taps++ }
+    return { farads: store.partsById.get(part)!.params.farads!, taps }
+  }
+  const capOf = (doc: CircuitDoc, farads: number) => setParams(doc, 'c', { farads })
+  const checkOf = (id: string, step?: number) => (step === undefined ? WORLD_4.find((p) => p.id === id)!.challenge.check : WORLD_4.find((p) => p.id === id)!.guided[step]!.check) as TimeCheck
+
+  it('w4-p1, w4-p3 and w4-p4 come out of the tray at the size their steps need, with no tap', async () => {
+    expect(fromTray('w4-p1', 'tray', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    expect(fromTray('w4-p1', 'challenge', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    expect(fromTray('w4-p3', 'tray', 470e-6)).toEqual({ farads: 470e-6, taps: 0 })
+    expect(fromTray('w4-p3', 'challenge', 470e-6)).toEqual({ farads: 470e-6, taps: 0 })
+    expect(fromTray('w4-p4', 'tray', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    expect(fromTray('w4-p4', 'challenge', 1000e-6)).toEqual({ farads: 1000e-6, taps: 0 })
+    // And those circuits, built with the tray's capacitor, do what the steps say.
+    expect(await judgeRun(checkOf('w4-p3', 3), [[capOf(siren(), fromTray('w4-p3', 'tray', 470e-6).farads), 12]])).toBe(true)
+    expect(await judgeRun(checkOf('w4-p4', 3), [[capOf(metronome(0.5), fromTray('w4-p4', 'tray', 1000e-6).farads), 12]])).toBe(true)
+  })
+  it('w4-p1: the tray capacitor lights the LED long enough for the charging step, and holds it for the challenge', async () => {
+    const farads = fromTray('w4-p1', 'tray', 1000e-6).farads
+    vi.useFakeTimers()
+    const store = fakeStore()
+    const scope = effectScope()
+    const player = scope.run(() => createProjectPlayer({ project: WORLD_4[0]!, store, record: vi.fn() }))!
+    player.start()
+    const bench = new Bench(async (result, net, t, flicker) => { player.onResult(result, net, t, flicker); await vi.advanceTimersByTimeAsync(FRAME_S * 1000) }, () => toRaw(store.netlist))
+    store.doc = structuredClone({ parts: [capOf(chargeLed(), farads).parts.find((p) => p.id === 'c')!], wires: [] })
+    await bench.show(store.doc, 1)
+    store.doc = structuredClone(capOf(chargeLed(), farads))
+    await bench.show(store.doc, 6, () => player.step.value === 2)
+    expect(player.step.value).toBe(2)
+    vi.useRealTimers()
+    scope.stop()
+    expect(await judgeRun(checkOf('w4-p1'), RUNS['w4-p1']!(capOf(afterLastHint4('w4-p1'), farads)))).toBe(true)
+  })
+  it('w4-p2: the challenge size is a few taps from the tray, and the circuit with it passes', async () => {
+    const { farads, taps } = fromTray('w4-p2', 'challenge', 10e-6)
+    expect(farads).toBe(10e-6)
+    expect(taps).toBeGreaterThan(0)
+    expect(await judgeRun(checkOf('w4-p2'), [[capOf(blinker(), farads), 12]])).toBe(true)
+    expect(fromTray('w4-p2', 'tray', 100e-6).taps).toBe(0)
+  })
+  it('w4-p5: the 470 µF of the last hint is a tap from the tray, and the circuit with it passes', async () => {
+    const { farads, taps } = fromTray('w4-p5', 'challenge', 470e-6)
+    expect(farads).toBe(470e-6)
+    expect(taps).toBeGreaterThan(0)
+    const doc = capOf(oneShot(false, 1, 100e-6), farads)
+    expect(await judgeRun(checkOf('w4-p5'), RUNS['w4-p5']!(doc))).toBe(true)
   })
 })
