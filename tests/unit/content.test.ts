@@ -777,7 +777,7 @@ describe('World 4 content', () => {
     expect(ch('w4-p2')).toEqual({ type: 'blinks', kind: 'led', min: 3 })
     expect(ch('w4-p3')).toEqual({ type: 'blinks', kind: 'buzzer', min: 1.7, max: 2.6 })
     expect(ch('w4-p4')).toEqual({ type: 'blinks', kind: 'led', min: 1.6, max: 2.6 })
-    expect(ch('w4-p5')).toEqual({ type: 'holds', kind: 'led', min: 3, max: 5 })
+    expect(ch('w4-p5')).toEqual({ type: 'holds', kind: 'led', min: 3, max: 6 })
   })
 
   it('ends each guided build with a time check, in the bands the text says', () => {

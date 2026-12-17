@@ -10,7 +10,7 @@
 //   w4-p4  330 Ω, a 1 kΩ knob and 1000 µF: the knob in the middle blinks at 1 Hz, near its left end at 3 Hz and a
 //          little further along at 2 Hz (1.6 to 2.6). A knob end is avoided: it is very touchy there.
 //   w4-p5  10 kΩ and 100 µF hold the light about 0.8 s after a quick press. Four 10 kΩ in a row hold it about 4 s
-//          (3 to 5). The longer the press, the shorter the hold, because the capacitor fills while the button is down.
+//          (3 to 6, so one 10 kΩ with 470 µF, 4.9 to 5.2 s, passes too). The longer the press, the shorter the hold, because the capacitor fills while the button is down.
 import type { Project } from './schema'
 import type { TrayItem } from '../lib/circuit/doc'
 
@@ -345,11 +345,11 @@ export const WORLD_4: Project[] = [
     ],
     challenge: {
       goal: {
-        es: 'Que la luz siga prendida de 3 a 5 segundos después de soltar el botón.',
-        en: 'Keep the light on for 3 to 5 seconds after you let go of the button.',
+        es: 'Que la luz siga prendida entre 3 y 6 segundos después de soltar el botón.',
+        en: 'Keep the light on for 3 to 6 seconds after you let go of the button.',
       },
       tray: [battery9, chip, resistor330, resistor10k, cap100, button, led],
-      check: { type: 'holds', kind: 'led', min: 3, max: 5 },
+      check: { type: 'holds', kind: 'led', min: 3, max: 6 },
       hints: [
         {
           es: '{name}, la resistencia y el capacitor deciden cuánto dura la luz. Con una resistencia más grande, dura más.',
@@ -360,8 +360,8 @@ export const WORLD_4: Project[] = [
           en: 'Resistors in a row add up their ohms. Try more 10 kΩ resistors, then press and let go quickly.',
         },
         {
-          es: 'Entre el + y las patas 6 y 7, pon cuatro resistencias de 10 kΩ en fila. Aprieta y suelta rápido.',
-          en: 'Between the + and pins 6 and 7, put four 10 kΩ resistors in a row. Press and let go quickly.',
+          es: 'Entre el + y las patas 6 y 7, pon cuatro resistencias de 10 kΩ en fila. También sirve un capacitor de 470 µF.',
+          en: 'Between the + and pins 6 and 7, put four 10 kΩ resistors in a row. A 470 µF capacitor works too.',
         },
       ],
     },

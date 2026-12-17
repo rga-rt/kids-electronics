@@ -174,3 +174,16 @@ describe('World 4 circuits judged by the time checks alone', () => {
     })
   }
 })
+
+describe('w4-p5 with a bigger capacitor instead of four resistors', () => {
+  const challenge = WORLD_4.find((p) => p.id === 'w4-p5')!.challenge.check as TimeCheck
+  const tap = (doc: CircuitDoc, seconds: number) => [
+    [setParams(doc, 'bt', { closed: false }), 1], [setParams(doc, 'bt', { closed: true }), seconds], [setParams(doc, 'bt', { closed: false }), 9],
+  ] as Array<[CircuitDoc, number]>
+  it('one 10 kΩ with 470 µF passes after a 0.1 s tap, a 0.3 s press and a 1 s press', async () => {
+    for (const seconds of [0.1, 0.3, 1]) expect(await judgeRun(challenge, tap(oneShot(false, 1, 470e-6), seconds)), `${seconds} s`).toBe(true)
+  })
+  it('the guided circuit (10 kΩ, 100 µF) still fails, however quick the tap', async () => {
+    for (const seconds of [0.1, 0.3]) expect(await judgeRun(challenge, tap(oneShot(false, 1, 100e-6), seconds)), `${seconds} s`).toBe(false)
+  })
+})

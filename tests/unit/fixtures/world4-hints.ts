@@ -80,7 +80,7 @@ export const LAST_HINT_EDITS_4: Record<string, { quote: string; edit: Edit4 }> =
     edit: { set: [{ id: 'k', params: { position: 0.2 } }] },
   },
   'w4-p5': {
-    quote: 'Entre el + y las patas 6 y 7, pon cuatro resistencias de 10 kΩ en fila. Aprieta y suelta rápido.',
+    quote: 'Entre el + y las patas 6 y 7, pon cuatro resistencias de 10 kΩ en fila. También sirve un capacitor de 470 µF.',
     edit: rowEdit(4),
   },
 }
