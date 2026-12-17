@@ -3,13 +3,10 @@ import { solve, stepNet } from '../../engine/solve'
 import { CAP_ESR, TRANSIENT_STEP_S } from '../../engine/models'
 import type { NetPart, Netlist, PartParams } from '../../engine/types'
 import { MODELS } from '../../engine/parts'
-import { FIXTURES } from './fixtures'
+import { FIXTURES, bat, cap, res } from './fixtures'
 
 const H = TRANSIENT_STEP_S
-const bat = (): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: 9 } })
-const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
 const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', nodes: { a, b }, params: {} })
-const cap = (id: string, a: string, b: string, params: PartParams = { farads: 100e-6 }): NetPart => ({ id, kind: 'capacitor', nodes: { a, b }, params })
 
 /** Steps a netlist `n` times from empty. */
 function run(net: Netlist, n: number) {

@@ -2,7 +2,8 @@ import { getCurrentScope, onScopeDispose, ref, shallowRef, toRaw, type Ref } fro
 import type { FromWorker, ToWorker } from '../engine/protocol'
 import type { Netlist, SolveResult } from '../engine/types'
 import { solve } from '../engine/solve'
-import { Transient, hasReactive } from '../engine/transient'
+import { hasReactive } from '../engine/transient'
+import { createWorkerLoop } from '../engine/workerLoop'
 
 
 /**
@@ -54,54 +55,32 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   let latest: Netlist | null = null
   let failed = false
   let paused = false
-  // Main-thread time loop (after fail()). Charge resets on failure: the worker's Transient is gone, so this one starts fresh.
-  let tr: Transient | null = null
-  let handle: number | null = null
-  let lastMs = 0
-
-  function stopLoop() {
-    if (handle !== null) caf(handle)
-    handle = null
-  }
-  /** Publishes one frame; true when the circuit has settled. */
-  function publishLocal(dt: number): boolean {
-    let settled = false
-    let out: { result: SolveResult; t: number }
-    try {
-      out = tr!.advance(dt)
-      settled = tr!.settled
-    } catch {
-      out = { result: { ok: false, reason: 'no-converge' }, t: tr!.t }
-    }
-    result.value = out.result
-    time.value = out.t
-    if (!out.result.ok) confused.value = true
-    return settled
-  }
-  function localTick() {
-    handle = null
-    const t = now()
-    const dt = Math.max(0, (t - lastMs) / 1000)
-    lastMs = t
-    // A settled circuit goes idle until it is edited, emptied or the tab comes back.
-    if (!publishLocal(dt)) handle = raf(localTick)
-  }
-  function startLoop() {
-    stopLoop()
-    lastMs = now()
-    handle = raf(localTick)
+  // Main-thread time loop (after fail()): the worker's own loop, ticking per animation frame. Charge resets on
+  // failure: the worker's Transient is gone, so this one starts fresh.
+  let loop: ReturnType<typeof createWorkerLoop> | null = null
+  function localLoop() {
+    if (loop) return loop
+    loop = createWorkerLoop({
+      post: (m) => {
+        if (m.type !== 'frame') return
+        result.value = m.result
+        time.value = m.t
+        if (!m.result.ok) confused.value = true
+      },
+      now,
+      schedule: (fn) => { const h = raf(fn); return () => caf(h) },
+    })
+    if (paused) loop.handle({ type: 'pause' }) // hidden before the first local run
+    return loop
   }
   function runHere(net: Netlist) {
-    if (tr) tr.setNetlist(net)
-    else tr = new Transient(net)
+    const l = localLoop()
     resultNet = net
-    publishLocal(0)
-    if (!paused && handle === null) startLoop()
+    l.handle({ type: 'run', seq: 0, netlist: net })
   }
 
   function solveHere(net: Netlist) {
-    stopLoop()
-    tr = null
+    loop?.stop()
     runSeq = 0
     time.value = 0
     let r: SolveResult
@@ -182,21 +161,20 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
       else { resultNet = null; result.value = { ok: false, reason: 'no-converge' } }
     },
     discharge(id) {
-      if (failed) {
-        if (tr) { tr.discharge(id); publishLocal(0); if (!paused && handle === null) startLoop() }
-      } else post({ type: 'discharge', id })
+      if (failed) loop?.handle({ type: 'discharge', id })
+      else post({ type: 'discharge', id })
     },
     pause() {
       paused = true
-      if (failed) stopLoop()
+      if (failed) loop?.handle({ type: 'pause' })
       else post({ type: 'pause' })
     },
     resume() {
       paused = false
-      if (failed) { if (tr) startLoop() } // the clock restarts now: no catch-up burst
+      if (failed) loop?.handle({ type: 'resume' }) // the clock restarts now: no catch-up burst
       else post({ type: 'resume' })
     },
-    dispose: stopLoop,
+    dispose: () => loop?.stop(),
   }
 }
 

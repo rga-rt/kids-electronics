@@ -35,7 +35,7 @@ describe('capacitor on the workbench', () => {
     expect(d.group).toBe('parts')
     expect(d.size).toEqual({ w: 88, h: 44 })
     expect(d.poles).toEqual({ a: 'plus', b: 'minus' })
-    expect(d.value).toEqual({ key: 'farads', options: [10e-6, 100e-6, 470e-6, 1000e-6] })
+    expect(d.value).toEqual({ key: 'farads', options: [10e-6, 100e-6, 470e-6, 1000e-6], aria: 'actions.capacitance' })
     expect(isMomentary('capacitor')).toBe(false)
   })
   it('is in free play once, at 100 µF', () => {

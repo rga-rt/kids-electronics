@@ -2,15 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { MAX_ADVANCE_S, Transient, hasReactive } from '../../engine/transient'
 import { solve, stepNet } from '../../engine/solve'
 import type { NetPart, Netlist, SolveResult } from '../../engine/types'
+import { bat, cap, res } from './fixtures'
 
 vi.mock('../../engine/solve', async (orig) => {
   const real = await orig<typeof import('../../engine/solve')>()
   return { ...real, stepNet: vi.fn(real.stepNet) }
 })
 
-const bat = (v = 9): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: v as 9 } })
-const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
-const cap = (id: string, a: string, b: string, farads = 100e-6): NetPart => ({ id, kind: 'capacitor', nodes: { a, b }, params: { farads } })
 const knob = (position: number): NetPart => ({ id: 'K', kind: 'knob', nodes: { a: 'p', w: 'x', b: 'n' }, params: { ohms: 1000, position } })
 const rc: Netlist = { parts: [bat(), res('R', 'p', 'x', 1000), cap('C', 'x', 'n')] }
 const vc = (r: SolveResult): number => (r.ok ? r.parts.C.voltage : NaN)

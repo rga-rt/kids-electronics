@@ -22,7 +22,9 @@ export interface PartDef {
   /** Pins with a name of their own (i18n `terminal.*`), for pin letters that already mean something else. */
   names?: Record<string, string>
   /** The one param the value button steps through, and its choices, lowest first. */
-  value?: { key: 'voltage' | 'ohms' | 'farads'; options: readonly number[] }
+  value?: { key: 'voltage' | 'ohms' | 'farads'; options: readonly number[]; /** i18n key of the value button's accessible name (takes {value}). */ aria: string }
+  /** Stores charge a kid can empty: its selection buttons include "empty". */
+  discharge?: true
   /** The param a slider on the part moves, from 0 to 1 (arrow keys, the selected part's big slider and its own control). */
   slide?: SlideKey
   /** Works only while pressed: its `closed` is never saved, undone or redone. */
@@ -37,16 +39,16 @@ const INLINE: Omit<PartDef, 'group'> = { size: { w: 88, h: 44 }, pins: { a: { dx
 
 export const PART_DEFS: Record<PlaceableKind, PartDef> = {
   // Pins at the top ('+') and bottom ('−') ends.
-  battery: { group: 'power', size: { w: 60, h: 100 }, pins: { a: { dx: 0, dy: -50 }, b: { dx: 0, dy: 50 } }, poles: POLAR, value: { key: 'voltage', options: BATTERY_VOLTAGES } },
-  resistor: { ...INLINE, group: 'parts', value: { key: 'ohms', options: [330, 1000, 10000] } },
+  battery: { group: 'power', size: { w: 60, h: 100 }, pins: { a: { dx: 0, dy: -50 }, b: { dx: 0, dy: 50 } }, poles: POLAR, value: { key: 'voltage', options: BATTERY_VOLTAGES, aria: 'actions.voltage' } },
+  resistor: { ...INLINE, group: 'parts', value: { key: 'ohms', options: [330, 1000, 10000], aria: 'actions.resistance' } },
   // An electrolytic capacitor: a = '+', b = '−'. It fills from a battery and its charge is never saved.
-  capacitor: { ...INLINE, group: 'parts', poles: POLAR, value: { key: 'farads', options: CAP_FARADS } },
+  capacitor: { ...INLINE, group: 'parts', poles: POLAR, value: { key: 'farads', options: CAP_FARADS, aria: 'actions.capacitance' }, discharge: true },
   led: { ...INLINE, group: 'output', poles: POLAR }, // a = anode, b = cathode
   lamp: { ...INLINE, group: 'output' },
   switch: { ...INLINE, group: 'control' },
   button: { ...INLINE, group: 'control', momentary: true },
   // Square, with the ends low on the sides and the slider ('w') at the bottom.
-  knob: { group: 'control', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, value: { key: 'ohms', options: KNOB_OHMS }, slide: 'position' },
+  knob: { group: 'control', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: 22 }, w: { dx: 0, dy: 44 }, b: { dx: 44, dy: 22 } }, value: { key: 'ohms', options: KNOB_OHMS, aria: 'actions.resistance' }, slide: 'position' },
   buzzer: { ...INLINE, group: 'output' },
   motor: { ...INLINE, group: 'output', poles: POLAR }, // a = '+', the red dot
   // Square: the base on the left, the collector top right, the emitter bottom right (the symbol's layout).

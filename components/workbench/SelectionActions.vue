@@ -36,13 +36,12 @@ const rows = computed(() => {
   const y = props.part.y
   const p = pitch.value
   // A capacitor also has a button that empties it (not while popped: a popped part is out of the circuit).
-  const actions: Action[] = ['rotate', ...(withValue.value ? ['value' as const] : []), ...(props.part.kind === 'capacitor' && !props.popped ? ['empty' as const] : []), 'delete']
+  const actions: Action[] = ['rotate', ...(withValue.value ? ['value' as const] : []), ...(PART_DEFS[props.part.kind].discharge && !props.popped ? ['empty' as const] : []), 'delete']
   const top = y - ((actions.length - 1) * p) / 2
   return actions.map((action, i) => ({ action, cy: top + i * p, color: COLOR[action] }))
 })
-const VALUE_ARIA: Partial<Record<PlacedPart['kind'], string>> = { battery: 'actions.voltage', capacitor: 'actions.capacitance' }
 const ariaFor = (a: Action) =>
-  a === 'value' ? t(VALUE_ARIA[props.part.kind] ?? 'actions.resistance', { value: label.value }) : t(`actions.${a}`)
+  a === 'value' ? t(PART_DEFS[props.part.kind].value!.aria, { value: label.value }) : t(`actions.${a}`)
 const fire = (a: Action) => emit(EVENT[a])
 // Repair pill (popped parts only): the next row down, anchored on the buttons' inner edge and growing outward.
 const REPAIR_W = 70

@@ -2,14 +2,9 @@ import { describe, it, expect } from 'vitest'
 import { createWorkerLoop, FRAME_MS } from '../../engine/workerLoop'
 import type { FromWorker } from '../../engine/protocol'
 import type { Netlist } from '../../engine/types'
+import { rcNet } from '../engine/fixtures'
 
-const rc: Netlist = {
-  parts: [
-    { id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: 9 as never } },
-    { id: 'R', kind: 'resistor', nodes: { a: 'p', b: 'x' }, params: { ohms: 1000 } },
-    { id: 'C', kind: 'capacitor', nodes: { a: 'x', b: 'n' }, params: { farads: 100e-6 } },
-  ],
-}
+const rc = rcNet()
 type Frame = Extract<FromWorker, { type: 'frame' }>
 
 function rig() {

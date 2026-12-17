@@ -1,12 +1,12 @@
-import type { LedColor, NetPart, Netlist } from '../../engine/types'
+import type { LedColor, NetPart, Netlist, PartParams } from '../../engine/types'
 
 // Single source of truth for the ngspice reference circuits. Used by reference.test.ts and scripts/ngspice-ref.mjs.
 // Ground node for ngspice is the node on the battery's pin b ('−'), i.e. 'n' in every fixture.
 type V = 1.5 | 3 | 9
 
-const bat = (voltage: V): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage } })
+export const bat = (voltage: V = 9): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage } })
 const lamp = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', nodes: { a, b }, params: {} })
-const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
+export const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
 const led = (id: string, a: string, b: string, color: LedColor): NetPart => ({ id, kind: 'led', nodes: { a, b }, params: { color } })
 const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', nodes: { a, b }, params: {} })
 const buzzer = (id: string, a: string, b: string): NetPart => ({ id, kind: 'buzzer', nodes: { a, b }, params: {} })
@@ -21,7 +21,10 @@ const knob = (id: string, a: string, w: string, b: string, ohms: number, positio
 export const npn = (id: string, c: string, b: string, e: string): NetPart => ({ id, kind: 'transistor', nodes: { c, b, e }, params: {} })
 const ldr = (id: string, a: string, b: string, light: number): NetPart => ({ id, kind: 'ldr', nodes: { a, b }, params: { light } })
 const touch = (id: string, a: string, b: string, closed: boolean): NetPart => ({ id, kind: 'touch', nodes: { a, b }, params: { closed } })
-const cap = (id: string, a: string, b: string, farads: number): NetPart => ({ id, kind: 'capacitor', nodes: { a, b }, params: { farads } })
+/** A capacitor; `farads` may also be a whole params object (for the hostile-input tests). */
+export const cap = (id: string, a: string, b: string, farads: number | PartParams = 100e-6): NetPart => ({ id, kind: 'capacitor', nodes: { a, b }, params: typeof farads === 'number' ? { farads } : farads })
+/** Battery -> `ohms` resistor -> capacitor -> battery: the plain RC charger of the time-engine tests. */
+export const rcNet = (ohms = 1000): Netlist => ({ parts: [bat(), res('R', 'p', 'x', ohms), cap('C', 'x', 'n')] })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
   id,
   kind,

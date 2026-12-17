@@ -7,10 +7,10 @@ import type { Netlist, SolveResult } from './types'
 export const MAX_ADVANCE_S = 0.05
 
 /** A part's state that moves less than this in a call (volts, for a capacitor) counts as standing still. */
-export const SETTLED_EPS = 1e-6
+const SETTLED_EPS = 1e-6
 
 /** The largest change of any stored value between two states (Infinity when the parts or a non-number value differ). */
-export function stateShift(a: Record<string, unknown>, b: Record<string, unknown>): number {
+function stateShift(a: Record<string, unknown>, b: Record<string, unknown>): number {
   const ka = Object.keys(a)
   if (ka.length !== Object.keys(b).length) return Infinity
   let max = 0
@@ -26,22 +26,21 @@ export function stateShift(a: Record<string, unknown>, b: Record<string, unknown
 const H = TRANSIENT_STEP_S
 const EPS = 1e-9 // in steps: absorbs float noise so 12 ms of 4 ms steps is 3 steps, not 2.9999999
 
-/** The reactive parts of a netlist, by id. Never throws, whatever the netlist holds. */
-function reactiveIds(net: Netlist): string[] {
-  const ids: string[] = []
-  const parts: unknown = net?.parts
-  if (!Array.isArray(parts)) return ids
-  for (const p of parts) {
-    if (p && typeof p === 'object' && Object.prototype.hasOwnProperty.call(MODELS, (p as { kind: string }).kind) && MODELS[(p as { kind: keyof typeof MODELS }).kind].reactive) {
-      ids.push(String((p as { id: unknown }).id))
-    }
-  }
-  return ids
+const partsOf = (net: Netlist): unknown[] => (Array.isArray(net?.parts) ? net.parts : [])
+
+/** True for a part whose kind has memory over time. Never throws, whatever it is given. */
+function isReactive(p: unknown): p is { id: unknown; kind: keyof typeof MODELS } {
+  if (!p || typeof p !== 'object') return false
+  const kind = (p as { kind: string }).kind
+  return Object.prototype.hasOwnProperty.call(MODELS, kind) && !!MODELS[kind as keyof typeof MODELS].reactive
 }
+
+/** The reactive parts of a netlist, by id. */
+const reactiveIds = (net: Netlist): string[] => partsOf(net).filter(isReactive).map((p) => String(p.id))
 
 /** True when some part has memory over time (a capacitor), so the circuit needs the clock. */
 export function hasReactive(net: Netlist): boolean {
-  return reactiveIds(net).length > 0
+  return partsOf(net).some(isReactive)
 }
 
 /** The clock and the per-part state of a circuit that changes over time. */

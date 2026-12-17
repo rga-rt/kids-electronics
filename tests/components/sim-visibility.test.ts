@@ -4,11 +4,16 @@ import { useSimulation } from '~/composables/useSimulation'
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
+/** Replaces Worker with one that records what is posted to it. */
+function stubWorker(posted: unknown[]) {
+  class FakeWorker { onmessage = null; onerror = null; onmessageerror = null; postMessage(m: unknown) { posted.push(m) } terminate() {} }
+  vi.stubGlobal('Worker', FakeWorker)
+}
+
 describe('useSimulation composable: visibility', () => {
   it('listens to visibilitychange, pauses when hidden, resumes when visible, and removes the listener on dispose', () => {
     const posted: unknown[] = []
-    class FakeWorker { onmessage = null; onerror = null; onmessageerror = null; postMessage(m: unknown) { posted.push(m) } terminate() {} }
-    vi.stubGlobal('Worker', FakeWorker)
+    stubWorker(posted)
     const add = vi.spyOn(document, 'addEventListener')
     const remove = vi.spyOn(document, 'removeEventListener')
     const scope = effectScope()
@@ -26,8 +31,7 @@ describe('useSimulation composable: visibility', () => {
 
   it('a tab that is hidden at load pauses before the first run', () => {
     const posted: unknown[] = []
-    class FakeWorker { onmessage = null; onerror = null; onmessageerror = null; postMessage(m: unknown) { posted.push(m) } terminate() {} }
-    vi.stubGlobal('Worker', FakeWorker)
+    stubWorker(posted)
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(true)
     const scope = effectScope()
     const sim = scope.run(() => useSimulation())!

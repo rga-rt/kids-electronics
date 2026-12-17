@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 import { createSimulation } from '../../composables/useSimulation'
 import type { ToWorker } from '../../engine/protocol'
 import type { Netlist, SolveResult } from '../../engine/types'
+import { rcNet } from '../engine/fixtures'
 
 // The requests that carry a netlist and a seq (solve and run); the old tests only look at those.
 type Req = Extract<ToWorker, { seq: number }>
@@ -163,13 +164,6 @@ describe('useSimulation: solvedNet', () => {
 })
 
 // ---- time mode (circuits with a capacitor) ----
-const rcNet = (r = 1000): Netlist => ({
-  parts: [
-    { id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: 9 as never } },
-    { id: 'R', kind: 'resistor', nodes: { a: 'p', b: 'x' }, params: { ohms: r } },
-    { id: 'C', kind: 'capacitor', nodes: { a: 'x', b: 'n' }, params: { farads: 100e-6 } },
-  ],
-})
 const volts = (r: SolveResult | null): number => (r && r.ok ? r.parts.C.voltage : NaN)
 
 function manual() {
