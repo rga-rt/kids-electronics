@@ -53,12 +53,12 @@ describe('the discovery album', () => {
     w.unmount()
   })
 
-  it('shows twelve cards in order; found ones tell the story, the rest only a riddle', async () => {
+  it('shows thirteen cards in order; found ones tell the story, the rest only a riddle', async () => {
     await useProfilesStore().create('Sofi', 10, 'lumi')
     await useProfilesStore().discover('reversed')
     const w = await open()
     expect(w.find('main h2').text()).toBe('Mis descubrimientos')
-    expect(w.find('[data-album-count]').text()).toBe('1 / 12')
+    expect(w.find('[data-album-count]').text()).toBe('1 / 13')
     expect(w.findAll('[data-discovery]').map((c) => c.attributes('data-discovery'))).toEqual(DISCOVERY_IDS)
     expect(w.find('ul').element.tagName).toBe('UL')
     const found = w.find('[data-discovery="reversed"]')
@@ -103,7 +103,7 @@ describe('the discovery album', () => {
     const store = useProfilesStore()
     store.progress!.badges = { ...store.progress!.badges, ghost: 1 } as never
     const w = await open()
-    expect(w.findAll('[data-discovery]')).toHaveLength(12)
+    expect(w.findAll('[data-discovery]')).toHaveLength(13)
     expect(w.findAll('[data-found="true"]')).toHaveLength(1)
     w.unmount()
   })
@@ -124,8 +124,8 @@ describe('the discovery album', () => {
     const w = await mountSuspended(App, { route: '/mapa' })
     await until(() => w.find('[data-action="discoveries"]').exists())
     const b = w.find('[data-action="discoveries"]')
-    expect(b.text()).toBe('1 / 12')
-    expect(b.attributes('aria-label')).toBe('Mis descubrimientos 1 / 12')
+    expect(b.text()).toBe('1 / 13')
+    expect(b.attributes('aria-label')).toBe('Mis descubrimientos 1 / 13')
     expect(b.attributes('href')).toBe('/descubrimientos')
     expect(b.element.closest('header')).not.toBeNull()
     await b.trigger('click')

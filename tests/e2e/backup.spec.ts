@@ -73,7 +73,7 @@ const mapShows = async (page: Page) => {
   await loaded(page, 'Sofi')
   expect(await stars(page, 'w1-p1')).toBe('3')
   expect(await stars(page, 'w1-p2')).toBe('2')
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('1 / 12')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('1 / 13')
 }
 
 test('the code from /respaldo, pasted on /restaurar in a fresh browser, brings back the name, age, stars and badge, and that kid is the one in play', async ({ page, browser, baseURL }) => {
@@ -165,7 +165,7 @@ test('restoring into a browser that already has that kid with MORE stars keeps t
   expect(await stars(page, 'w1-p1')).toBe('3')
   expect(await stars(page, 'w1-p2')).toBe('3')
   expect(await stars(page, 'w1-p3')).toBe('2')
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('2 / 12')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('2 / 13')
   await page.reload()
   await loaded(page, 'Sofi')
   expect(await stars(page, 'w1-p2')).toBe('3')
@@ -177,7 +177,7 @@ test('restoring into a browser that already has that kid with MORE stars keeps t
   await loaded(page, 'Leo')
   expect(await stars(page, 'w1-p1')).toBe('1')
   expect(await stars(page, 'w1-p2')).toBe('0')
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 12')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 13')
 })
 
 test('the picker and the welcome screen both lead to the restore screen', async ({ page }) => {

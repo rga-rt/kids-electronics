@@ -187,6 +187,17 @@ describe('backup codec', () => {
       expect(ok(GOLDEN_MIN)).toEqual(minData)
     })
 
+    it('an old code that does not know clock still decodes to the same earned set, and clock round-trips beside the old ids', () => {
+      expect(Object.keys(ok(GOLDEN_FULL).badges).sort()).toEqual(['meter', 'pop'])
+      const old = DISCOVERY_IDS.filter((id) => id !== 'clock')
+      expect(old).toHaveLength(12)
+      const badges = Object.fromEntries(DISCOVERY_IDS.map((id, i) => [id, 5 + i]))
+      expect(ok(encodeBackup(profile, { profileId: ID, projects: {}, badges })).badges).toEqual(badges)
+      const withClock = ok(encodeBackup(profile, { ...fullIn, badges: { ...fullIn.badges, clock: 9 } }))
+      expect(withClock.badges).toEqual({ ...fullData.badges, clock: 9 })
+      expect(withClock.projects).toEqual(fullData.projects)
+    })
+
     it('encodes that data to exactly the golden codes', () => {
       expect(encodeBackup(profile, fullIn)).toBe(GOLDEN_FULL)
       expect(encodeBackup({ ...profile, id: 'p1', name: 'Ana', age: 8, avatar: 'zum' }, { profileId: 'p1', projects: {} })).toBe(GOLDEN_MIN)

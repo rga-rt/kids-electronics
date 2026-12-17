@@ -327,15 +327,15 @@ describe('holding: circuits with a capacitor', () => {
 describe('discovery content', () => {
   const words = (s: string) => s.split(/\s+/).filter(Boolean).length
 
-  it('has the twelve discoveries in the order of their ids', () => {
-    expect(DISCOVERY_IDS).toHaveLength(12)
+  it('has the thirteen discoveries in the order of their ids', () => {
+    expect(DISCOVERY_IDS).toHaveLength(13)
     expect(DISCOVERIES.map((d) => d.id)).toEqual([...DISCOVERY_IDS])
   })
 
   it('uses the brief Spanish names', () => {
     expect(DISCOVERIES.map((d) => d.name.es)).toEqual([
       '¡Pum!', 'Al revés', 'Marcha atrás', '¡Despegue!', 'En fila', 'Cada uno su camino',
-      'Doble fuerza', 'Orquesta', 'Luz que suena', 'Dedo mágico', 'Imán secreto', 'Medidor',
+      'Doble fuerza', 'Orquesta', 'Luz que suena', 'Dedo mágico', 'Imán secreto', 'Medidor', 'El reloj',
     ])
   })
 

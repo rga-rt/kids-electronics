@@ -277,6 +277,7 @@ const discoveries = useDiscoveries({
   solvedNet: sim.solvedNet,
   launched: () => launch.launched.value,
   reading: () => reading.value,
+  time: () => sim.time.value,
   enabled: () => props.discover,
 })
 </script>

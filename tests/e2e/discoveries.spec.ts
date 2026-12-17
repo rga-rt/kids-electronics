@@ -11,7 +11,7 @@ test('1024x600: two lamps in parallel in the Taller give the toast, the album sh
   await page.setViewportSize({ width: 1024, height: 600 })
   const cdp = await page.context().newCDPSession(page)
   await onboard(page)
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 12')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 13')
   await page.locator('[data-action="sandbox"]').tap()
   await expect(page).toHaveURL(/\/taller\?c=/)
 
@@ -34,7 +34,7 @@ test('1024x600: two lamps in parallel in the Taller give the toast, the album sh
 
   await page.locator('[data-taller] [data-action="back"]').tap()
   await expect(page).toHaveURL(/\/mapa$/)
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('1 / 12')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('1 / 13')
   await page.locator('[data-action="discoveries"]').tap()
   await expect(page).toHaveURL(/\/descubrimientos/)
   await expect(page.locator('[data-discovery="parallel"]')).toHaveAttribute('data-found', 'true')
@@ -56,7 +56,7 @@ test('1024x600: two lamps in parallel in the Taller give the toast, the album sh
   await page.locator('[data-avatar="lumi"]').tap()
   await page.getByTestId('go').tap()
   await page.waitForURL(/\/mapa$/)
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 12')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 13')
   await page.locator('[data-action="discoveries"]').tap()
   await expect(page.locator('[data-discovery]')).toHaveCount(12)
   expect(await foundIds(page)).toEqual([])

@@ -1,7 +1,7 @@
 // The discoveries a kid earns by experimenting in free play. lib/discover.ts says when each one counts.
 import type { Localized } from './schema'
 
-export const DISCOVERY_IDS = ['pop', 'reversed', 'backwards', 'liftoff', 'series', 'parallel', 'stacked', 'band', 'lightSound', 'touch', 'magnet', 'meter'] as const
+export const DISCOVERY_IDS = ['pop', 'reversed', 'backwards', 'liftoff', 'series', 'parallel', 'stacked', 'band', 'lightSound', 'touch', 'magnet', 'meter', 'clock'] as const
 export type DiscoveryId = (typeof DISCOVERY_IDS)[number]
 export const DISCOVERY_COUNT = DISCOVERY_IDS.length
 
@@ -81,6 +81,12 @@ export const DISCOVERIES: readonly Discovery[] = [
     name: { es: 'Medidor', en: 'Meter reader' },
     found: { es: 'Mediste voltios y corriente con el multímetro.', en: 'You measured volts and current with the multimeter.' },
     riddle: { es: 'La electricidad no se ve. ¿Habrá forma de ponerle números?', en: 'You cannot see electricity. Is there a way to give it numbers?' },
+  },
+  {
+    id: 'clock',
+    name: { es: 'El reloj', en: 'The clock' },
+    found: { es: 'Tu circuito parpadeó solo, una y otra vez, sin que lo tocaras.', en: 'Your circuit blinked all by itself, again and again, without you touching it.' },
+    riddle: { es: '¿Podrá un circuito llevar el tiempo por sí solo?', en: 'Can a circuit keep time all by itself?' },
   },
 ]
 
