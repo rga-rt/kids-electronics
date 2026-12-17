@@ -10,7 +10,7 @@ import { WORLD_4 } from '../../content/world-4'
 import type { TimeCheck } from '../../content/schema'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { fakeStore } from './fixtures/fake-player-store'
-import { Bench, FRAME_S, RUNS, blinker, chargeLed, emptyButton, judgeRun, metronome, oneShot, setParams, siren, cap } from './fixtures/world4-docs'
+import { Bench, FRAME_S, RUNS, astable, blinker, chargeLed, emptyButton, judgeRun, metronome, oneShot, setParams, siren, cap } from './fixtures/world4-docs'
 import { GUIDED_BUILDS_4, HINT_PATHS_4, LAST_HINT_EDITS_4, afterLastHint4, dangers4, edit4 } from './fixtures/world4-hints'
 
 /** The doc with only these parts, and the wires between them. */
@@ -105,8 +105,8 @@ describe('World 4 played through the real player', () => {
       const scope = effectScope()
       const player = scope.run(() => createProjectPlayer({ project, store, record: vi.fn() }))!
       player.start()
-      const bench = new Bench(async (result, net, t) => {
-        player.onResult(result, net, t)
+      const bench = new Bench(async (result, net, t, flicker) => {
+        player.onResult(result, net, t, flicker)
         await vi.advanceTimersByTimeAsync(FRAME_S * 1000)
       }, () => toRaw(store.netlist))
       let last: CircuitDoc = { parts: [], wires: [] }
@@ -185,5 +185,34 @@ describe('w4-p5 with a bigger capacitor instead of four resistors', () => {
   })
   it('the guided circuit (10 kΩ, 100 µF) still fails, however quick the tap', async () => {
     for (const seconds of [0.1, 0.3]) expect(await judgeRun(challenge, tap(oneShot(false, 1, 100e-6), seconds)), `${seconds} s`).toBe(false)
+  })
+})
+
+describe('World 4 wrong wirings never count as a blink (the engine says the 555 flickers)', () => {
+  const check = (id: string, step?: number) => (step === undefined ? WORLD_4.find((p) => p.id === id)!.challenge.check : WORLD_4.find((p) => p.id === id)!.guided[step]!.check) as TimeCheck
+  const noCap = (doc: CircuitDoc): CircuitDoc => ({ parts: doc.parts.filter((p) => p.id !== 'c'), wires: doc.wires.filter((x) => !x.from.startsWith('c:') && !x.to.startsWith('c:')) })
+
+  it('w4-p2: no capacitor, or a 1 nF one, passes neither the guided step nor the challenge', async () => {
+    for (const doc of [noCap(blinker()), blinker(1e-9), blinker(1e-6)]) {
+      expect(await judgeRun(check('w4-p2', 3), [[doc, 12]])).toBe(false)
+      expect(await judgeRun(check('w4-p2'), [[doc, 12]])).toBe(false)
+    }
+  })
+  it('w4-p3: 1 kΩ, 330 Ω and 10 µF (about 87 Hz) passes neither the guided step nor the challenge', async () => {
+    const doc = astable({ r1: 1000, r2: 330, farads: 10e-6, load: 'buzzer' })
+    expect(await judgeRun(check('w4-p3', 3), [[doc, 12]])).toBe(false)
+    expect(await judgeRun(check('w4-p3'), [[doc, 12]])).toBe(false)
+  })
+  it('the legitimate rates still pass: p2 at 6.5 Hz, p3 at 3.03 Hz, p4 at 3.14 and 1.05 Hz', async () => {
+    expect(await judgeRun(check('w4-p2'), [[blinker(10e-6), 12]])).toBe(true)
+    expect(await judgeRun(check('w4-p3', 3), [[siren(), 12]])).toBe(true)
+    expect(await judgeRun(check('w4-p4', 4), [[setParams(metronome(), 'k', { position: 0.05 }), 12]])).toBe(true)
+    expect(await judgeRun(check('w4-p4', 3), [[metronome(0.5), 12]])).toBe(true)
+  })
+  // KNOWN LIMIT, recorded as it is today: 100 µF at knob 0.05 is a ~30 Hz oscillation that flips only about twice per
+  // frame, which is as many as a real blinker does, so the engine cannot call it a flicker and it aliases into a "blink".
+  it('w4-p4: 100 µF at knob 0.05 (about 30 Hz) is NOT caught: it passes the challenge band today', async () => {
+    const doc = setParams(astable({ r1: 330, r2: 'knob', farads: 100e-6, load: 'led' }), 'k', { position: 0.05 })
+    expect(await judgeRun(check('w4-p4'), [[doc, 12]])).toBe(true) // flip this to false when the ghost is closed
   })
 })

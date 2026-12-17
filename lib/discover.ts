@@ -18,6 +18,8 @@ export interface Observation {
   launched: boolean; reading: Reading | null
   /** Simulated seconds of `result` (a time circuit's clock). Without it the clock discovery is not fed. */
   t?: number
+  /** The frame was a flicker (a 555 flipping too fast to see): it is no blink. */
+  flicker?: boolean
 }
 
 /** The outputs whose blinking by itself earns `clock`. */
@@ -194,7 +196,7 @@ export function createDiscoveryTracker() {
     const good = o.result?.ok ? o.result : null
     CLOCK_KINDS.forEach((kind, i) => {
       const levels = good ? o.net.parts.filter((p) => p.kind === kind).map((p) => (good.parts[p.id] ? derive(p, good.parts[p.id]!).lit : 0)) : []
-      clockWatches[i]!.feed(levels, o.t!, good !== null)
+      clockWatches[i]!.feed(levels, o.t!, good !== null, o.flicker === true)
     })
     return clockWatches.some((w) => w.passed())
   }

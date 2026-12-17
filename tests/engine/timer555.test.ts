@@ -181,3 +181,56 @@ describe('555 result', () => {
     expect(u.power).toBeCloseTo(Math.abs(u.voltage * u.current), 12)
   })
 })
+
+describe('flicker: a 555 flipping too fast for a 33 ms frame to show a blink', () => {
+  /** An astable with R1, R2 (or a knob 1 kΩ at `position` for R2) and C (none when `farads` is 0), an LED-less OUT. */
+  const clock = (r1: number, r2: number | { position: number }, farads: number): Netlist => ({
+    parts: [
+      bat(9),
+      res('R1', 'p', 'd', r1),
+      typeof r2 === 'number' ? res('R2', 'd', 't', r2) : ({ id: 'R2', kind: 'knob', nodes: { a: 'd', w: 't', b: 'x' }, params: { ohms: 1000, position: r2.position } } as NetPart),
+      ...(farads > 0 ? [cap('C', 't', 'n', farads)] : []),
+      timer555('U', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+    ],
+  })
+  /** How many of `seconds` worth of 33 ms frames report flicker, and how many frames. */
+  function frames(net: Netlist, seconds = 20): { flicker: number; n: number } {
+    const tr = new Transient(net)
+    let flicker = 0
+    let n = 0
+    for (let k = 0; k < seconds / 0.033; k++) {
+      n++
+      if (tr.advance(0.033).flicker) flicker++
+    }
+    return { flicker, n }
+  }
+
+  it('is false for the slow astable (1.46 s period) and for a 10 µF one at 6.5 Hz', () => {
+    expect(frames(astable()).flicker).toBe(0)
+    expect(frames(clock(1000, 10000, 10e-6)).flicker).toBe(0)
+  })
+  it('is on (nearly) every frame with no capacitor, with a 1 nF one, and for 1 kΩ, 330 Ω and 10 µF (87 Hz)', () => {
+    for (const net of [clock(1000, 10000, 0), clock(1000, 10000, 1e-9), clock(1000, 330, 10e-6)]) {
+      const { flicker, n } = frames(net)
+      expect(flicker).toBeGreaterThan(n * 0.95)
+    }
+  })
+  it('is never on for the 3.14 Hz metronome (R1 330 Ω, knob 1 kΩ at 0.05, 1000 µF) over 20 s', () => {
+    expect(frames(clock(330, { position: 0.05 }, 1000e-6)).flicker).toBe(0)
+  })
+  it('is never on for the legitimate siren, the 1 Hz metronome and the 330 Ω / 470 µF warble', () => {
+    expect(frames(clock(330, { position: 0.5 }, 1000e-6)).flicker).toBe(0)
+    expect(frames(clock(330, 330, 470e-6)).flicker).toBe(0)
+    expect(frames(clock(1000, 330, 470e-6)).flicker).toBe(0)
+  })
+  it('is never on for a capacitor charging fast (10 µF through 330 Ω): its volts are not a latch', () => {
+    const net: Netlist = { parts: [bat(9), res('R', 'p', 'x', 330), cap('C', 'x', 'n', 10e-6)] }
+    expect(frames(net, 5).flicker).toBe(0)
+  })
+  it('is false when no whole step fits, and after a failed step', () => {
+    const tr = new Transient(clock(1000, 10000, 0))
+    expect(tr.advance(0.001).flicker).toBe(false)
+    const bad = new Transient({ parts: [{ id: 'X', kind: 'nope' as never, nodes: {}, params: {} }] })
+    expect(bad.advance(0.033).flicker).toBe(false)
+  })
+})

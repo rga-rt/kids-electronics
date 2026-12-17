@@ -282,7 +282,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
   }
 
   /** Reset the time watches when the circuit changed, then feed them this result's output levels (computed once per kind). */
-  function feedWatches(result: SolveResult | null, net: Netlist | null, t: number | undefined) {
+  function feedWatches(result: SolveResult | null, net: Netlist | null, t: number | undefined, flicker = false) {
     const checks = timeChecks()
     if (!checks.length) return
     const answered = net ?? store.netlist
@@ -304,15 +304,15 @@ export function createProjectPlayer(opts: PlayerOptions) {
       if (!levels.has(c.kind)) {
         levels.set(c.kind, good ? answered.parts.filter((p) => p.kind === c.kind).map((p) => (good.parts[p.id] ? derive(p, good.parts[p.id]!).lit : 0)) : [])
       }
-      watchOf(c).feed(levels.get(c.kind)!, t, ok)
+      watchOf(c).feed(levels.get(c.kind)!, t, ok, flicker)
     }
   }
 
   /** Feed every new simulation result (and, when known, the netlist it answers): fires firstLight and re-checks the goal. */
-  function onResult(result: SolveResult | null, net: Netlist | null = null, t?: number) {
+  function onResult(result: SolveResult | null, net: Netlist | null = null, t?: number, flicker = false) {
     lastResult = result
     lastNet = net
-    feedWatches(result, net, t)
+    feedWatches(result, net, t, flicker)
     if (!sawLight && result?.ok && phase.value !== 'intro') {
       if (store.netlist.parts.some((p) => isActive(p, result))) {
         sawLight = true

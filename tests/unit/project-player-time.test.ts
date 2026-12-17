@@ -137,6 +137,30 @@ describe('time checks against the real engine', () => {
     console.log(`astable blinks passed at ${t.toFixed(2)} s`)
   })
 
+  it('a 555 with no capacitor (it flips every step) does not pass blinks, with or without bounds', () => {
+    const net: Netlist = {
+      parts: [
+        bat(9), res('R1', 'p', 'd', 1000), res('R2', 'd', 't', 10000),
+        timer555('U', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+        res('RL', 'o', 'l', 470), led('L', 'l', 'n'),
+      ],
+    }
+    for (const check of [{ type: 'blinks', kind: 'led' }, { type: 'blinks', kind: 'led', min: 3 }] as Check[]) {
+      const { player, seen } = setup(check)
+      const tr = new Transient(net)
+      for (let k = 0; k < 600; k++) {
+        const r = tr.advance(0.033)
+        player.onResult(r.result, net, r.t, r.flicker)
+      }
+      expect(seen.at(-1)).toBe(false)
+      // The same frames without the flag are the aliasing ghost the flag exists for.
+      const ghost = setup(check)
+      const tr2 = new Transient(net)
+      for (let k = 0; k < 600; k++) { const r = tr2.advance(0.033); ghost.player.onResult(r.result, net, r.t) }
+      expect(ghost.seen.at(-1)).toBe(true)
+    }
+  })
+
   it('the released 555 monostable passes holds 4..6', () => {
     const mono = (pressed: boolean): Netlist => ({
       parts: [

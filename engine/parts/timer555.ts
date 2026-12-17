@@ -27,6 +27,7 @@ function stampChip(p: NetPart, s: Stamper, q: Latch): void {
 }
 
 const reactive: ReactiveHook<Latch> = {
+  discrete: true,
   init: () => 0,
   stamp(p, s, _h, state) {
     stampChip(p, s, latch(state))

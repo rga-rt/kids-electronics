@@ -129,7 +129,7 @@ export const WORLD_4: Project[] = [
           es: 'Capacitor de 100 µF: pata + a la pata 6 y pata − al −. ¡Espera tres parpadeos!',
           en: '100 µF capacitor: + leg to pin 6 and − leg to the −. Wait for three blinks!',
         },
-        check: { type: 'blinks', kind: 'led', min: 0.2, max: 5 },
+        check: { type: 'blinks', kind: 'led', min: 0.2 },
         highlight: 'capacitor',
       },
     ],

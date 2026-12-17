@@ -1,4 +1,4 @@
-import { TRANSIENT_STEP_S } from './models'
+import { FLICKER_FLIPS, TRANSIENT_STEP_S } from './models'
 import { MODELS } from './parts'
 import { stepNet } from './solve'
 import type { Netlist, SolveResult } from './types'
@@ -102,8 +102,10 @@ export class Transient {
    * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
    * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
    * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.
+   * `flicker` is true when the discrete parts (a 555's latch) flipped FLICKER_FLIPS times or more inside this call: too fast
+   * to be seen as a blink. A failed call, or one with no whole step, is never a flicker.
    */
-  advance(dtSeconds: number): { result: SolveResult; t: number } {
+  advance(dtSeconds: number): { result: SolveResult; t: number; flicker: boolean } {
     const dt = Number.isFinite(dtSeconds) && dtSeconds > 0 ? dtSeconds : 0
     const total = Math.min(this.remainder + dt, MAX_ADVANCE_S)
     const n = Math.floor(total / H + EPS)
@@ -111,6 +113,8 @@ export class Transient {
     let failed = false
     let done = 0
     const before = this.state
+    const latches = this.latchIds()
+    let flips = 0
     for (let k = 0; k < n; k++) {
       let step: { result: SolveResult; state: Record<string, unknown> }
       try {
@@ -123,6 +127,7 @@ export class Transient {
         failed = true
         break
       }
+      for (const id of latches) if (id in this.state && step.state[id] !== this.state[id]) flips++
       this.state = step.state
       this.warm = step.result.nodes
       done++
@@ -142,6 +147,11 @@ export class Transient {
       }
       result = this.last
     }
-    return { result, t: this.t }
+    return { result, t: this.t, flicker: !failed && flips >= FLICKER_FLIPS }
+  }
+
+  /** The ids of the parts whose state is a latch. */
+  private latchIds(): string[] {
+    return partsOf(this.net).filter(isReactive).filter((p) => MODELS[p.kind].reactive?.discrete === true).map((p) => String(p.id))
   }
 }

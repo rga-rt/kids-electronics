@@ -12,7 +12,8 @@ export const HOLD_GRACE_S = 0.05
 
 export interface TimeWatch {
   /** `levels`: the 0..1 level of every unpopped output of the check's kind, in netlist order. */
-  feed(levels: number[], t: number, ok: boolean): void
+  /** `flicker`: the frame's latch flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either. */
+  feed(levels: number[], t: number, ok: boolean, flicker?: boolean): void
   /** Forget everything: the circuit changed and the measurement starts over. */
   reset(): void
   /** Has any one output satisfied the check since the last reset? Latched until then. */
@@ -20,13 +21,22 @@ export interface TimeWatch {
 }
 
 /** One output's judge: `step` returns true once it satisfies the check (and is never asked again then). */
-interface Judge { step(level: number, t: number): boolean }
+interface Judge {
+  step(level: number, t: number): boolean
+  /** A frame too fast to be seen: forget what a blink had gathered. */
+  flicker?(): void
+}
 
 function blinkJudge(check: Extract<TimeCheck, { type: 'blinks' }>): Judge {
   let on: boolean | null = null
   /** The times of the last BLINK_CYCLES + 1 rising edges that followed an observed "off". */
   const rises: number[] = []
   return {
+    // The collected edges are void and the next clean frame is a fresh baseline (a start in "on" is no edge).
+    flicker() {
+      rises.length = 0
+      on = null
+    },
     step(level, t) {
       const next = level > LEVEL_ON ? true : level < LEVEL_OFF ? false : on
       // The edge that ends the first (shorter) cycle of an astable only starts the count: a start in "on" is no edge.
@@ -74,11 +84,16 @@ export function createTimeWatch(check: TimeCheck): TimeWatch {
   let done = false
   const make = (): Judge => (check.type === 'blinks' ? blinkJudge(check) : holdJudge(check))
   return {
-    feed(levels, t, ok) {
+    feed(levels, t, ok, flicker = false) {
       if (!ok || t < lastT || done) return
       lastT = t
       while (judges.length < levels.length) judges.push(make())
       if (judges.length > levels.length) judges = judges.slice(0, levels.length)
+      // A flickering frame is no blink. A hold just skips it: it neither starts an episode nor ends one.
+      if (flicker) {
+        for (const j of judges) j.flicker?.()
+        return
+      }
       // Every output is judged on every frame (no short-circuit): each keeps its own clock.
       done = levels.map((l, i) => judges[i]!.step(l, t)).some(Boolean)
     },

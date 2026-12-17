@@ -86,7 +86,7 @@ export function oneShot(pressed = false, rs = 1, farads = 100e-6): CircuitDoc {
 /** The frame the worker draws: 33 ms of simulated time. */
 export const FRAME_S = 0.033
 
-export type Feed = (result: SolveResult, net: Netlist, t: number) => void | Promise<void>
+export type Feed = (result: SolveResult, net: Netlist, t: number, flicker: boolean) => void | Promise<void>
 
 /**
  * The simulation clock of one bench session: one `Transient` kept across the netlist changes the kid makes (the
@@ -106,7 +106,7 @@ export class Bench {
     for (let k = 0; k < Math.round(seconds / FRAME_S); k++) {
       const r = this.tr.advance(FRAME_S)
       this.t = r.t
-      await this.feed(r.result, net, r.t)
+      await this.feed(r.result, net, r.t, r.flicker)
       if (until?.()) break
     }
     return this.t - from
@@ -130,9 +130,9 @@ export const RUNS: Record<string, (doc: CircuitDoc) => Run> = {
 /** Runs the circuits in turn on one clock and feeds a fresh `createTimeWatch` (reset at every circuit change, as the player does). */
 export async function judgeRun(check: TimeCheck, run: Run): Promise<boolean> {
   const watch = createTimeWatch(check)
-  const bench = new Bench((result, net, t) => {
+  const bench = new Bench((result, net, t, flicker) => {
     const levels = result.ok ? net.parts.filter((p) => p.kind === check.kind).map((p) => (result.parts[p.id] ? derive(p, result.parts[p.id]!).lit : 0)) : []
-    watch.feed(levels, t, result.ok)
+    watch.feed(levels, t, result.ok, flicker)
   })
   let passed = false
   for (const [doc, seconds] of run) {

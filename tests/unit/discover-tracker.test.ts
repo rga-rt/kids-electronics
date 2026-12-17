@@ -264,6 +264,16 @@ describe('the clock discovery', () => {
     expect(earnedAt).toBeLessThan(6.5)
   })
 
+  it('is not earned by a 555 with no capacitor, which flips every step (33 ms frames, flagged as the engine flags them)', () => {
+    const net = astable()
+    const noCap: Netlist = { parts: net.parts.filter((p) => p.id !== 'C') }
+    const t = fresh()
+    const tr = new Transient(noCap)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 600; k++) { const r = tr.advance(0.033); out.push(...t.see({ ...frame(noCap, r.result, r.t), flicker: r.flicker }, none)) }
+    expect(out).toEqual([])
+  })
+
   it('does not fire before enough time has passed', () => {
     expect(runReal(fresh(), astable(), 1.5)).toEqual([])
   })

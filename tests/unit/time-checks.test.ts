@@ -99,6 +99,39 @@ describe('blinks', () => {
   })
 })
 
+describe('flicker frames', () => {
+  const feedAll = (w: ReturnType<typeof createTimeWatch>, level: (t: number) => number, to: number, flicker: (t: number) => boolean, from = 0) => {
+    for (let k = Math.round(from / STEP); k <= Math.round(to / STEP); k++) w.feed([level(k * STEP)], k * STEP, true, flicker(k * STEP))
+  }
+  it('a flickering stretch is never a blink, even when its samples look like a slow one', () => {
+    const w = createTimeWatch(blinks())
+    feedAll(w, square(2), 12, () => true)
+    expect(w.passed()).toBe(false)
+  })
+  it('a flicker frame in the middle of a good blink starts the count again, and the next clean frames count afresh', () => {
+    const w = createTimeWatch(blinks())
+    feedAll(w, square(2), 1.6, (t) => t > 1.1 && t < 1.12) // 2 edges before, one flicker, nothing yet after
+    expect(w.passed()).toBe(false)
+    feedAll(w, square(2), 2.2, () => false, 1.61) // would have passed on the old edges (4 by 2.0): it must not
+    expect(w.passed()).toBe(false)
+    feedAll(w, square(2), 5, () => false, 2.21)
+    expect(w.passed()).toBe(true)
+  })
+  it('the default (no flag) is unchanged', () => {
+    const w = createTimeWatch(blinks(1.6, 2.6))
+    for (let k = 0; k <= 300; k++) w.feed([square(2)(k * STEP)], k * STEP, true)
+    expect(w.passed()).toBe(true)
+  })
+  it('holds skips a flicker frame: it neither starts an episode nor ends one', () => {
+    const w = createTimeWatch(holds(2, 4))
+    w.feed([1], 0, true)
+    w.feed([0], 1, true, true) // a flicker frame that reads off: not the end
+    w.feed([1], 1.5, true)
+    w.feed([0], 3, true)
+    expect(w.passed()).toBe(true)
+  })
+})
+
 describe('holds', () => {
   const on = (until: number, from = 0) => (t: number) => (t >= from && t < until ? 1 : 0)
   it.each([[3.2, true], [2.0, false], [5.5, false]])('on at the reset, off after %s s: %s', (off, want) => {
