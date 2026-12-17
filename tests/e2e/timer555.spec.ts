@@ -211,11 +211,14 @@ test('the time frames stop while the tab is hidden, and the blinking starts agai
   await page.waitForTimeout(1600) // more than a whole half period of the blink
   expect(await seen(page, 'frame')).toBe(frozen)
   expect((await log(page)).out).toHaveLength(1) // the chip did not move while nobody was looking
+  const back = await page.evaluate(() => performance.now())
   await setHidden(false)
   await expect.poll(() => seen(page, 'frame')).toBeGreaterThan(frozen + 5)
   await page.waitForTimeout(500)
-  // The 1.6 s it was hidden are not played back: in the half second after the return the output flips at most once (a half period is 0.73 s).
-  expect((await log(page)).out.length - 1).toBeLessThanOrEqual(1)
+  // The 1.6 s it was hidden are not played back: after the return the output flips only as often as the time since the return allows
+  // (a half period is 0.73 s), so a slow machine that takes longer to come back is not mistaken for a burst.
+  const sinceBack = (await page.evaluate(() => performance.now()) - back) / 1000
+  expect((await log(page)).out.length - 1).toBeLessThanOrEqual(Math.floor(sinceBack / 0.73) + 1)
   // And it blinks on.
   await expect.poll(async () => (await log(page)).out.length, { timeout: 4000 }).toBeGreaterThan(2)
 })
