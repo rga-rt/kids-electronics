@@ -22,7 +22,7 @@ describe('PART_DEFS', () => {
     expect(PART_DEFS.knob.size).toEqual({ w: 88, h: 88 })
     expect(Object.entries(PART_DEFS.knob.pins)).toEqual([['a', { dx: -44, dy: 22 }], ['w', { dx: 0, dy: 44 }], ['b', { dx: 44, dy: 22 }]])
     expect(PART_DEFS.knob.poles).toBeUndefined()
-    expect(PART_DEFS.knob.value).toEqual({ key: 'ohms', options: [50, 1000] })
+    expect(PART_DEFS.knob.value).toEqual({ key: 'ohms', options: [50, 1000], aria: 'actions.resistance' })
   })
   it('defines the buzzer and the motor: inline, no values, only the motor polarized (a = +)', () => {
     for (const k of ['buzzer', 'motor'] as const) {

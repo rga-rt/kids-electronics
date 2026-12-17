@@ -12,11 +12,12 @@ import LdrPart from './parts/LdrPart.vue'
 import TouchPart from './parts/TouchPart.vue'
 import ReedPart from './parts/ReedPart.vue'
 import MagnetPart from './parts/MagnetPart.vue'
+import CapacitorPart from './parts/CapacitorPart.vue'
 import { knobPosition } from '~/engine/parts/potentiometer'
 import { ldrLight } from '~/engine/parts/ldr'
 import type { PartKind, PartParams } from '~/engine/types'
 
-export const partArt = { battery: BatteryPart, switch: SwitchPart, button: ButtonPart, resistor: ResistorPart, led: LedPart, lamp: LampPart, knob: KnobPart, buzzer: BuzzerPart, motor: MotorPart, transistor: TransistorPart, ldr: LdrPart, touch: TouchPart, reed: ReedPart, magnet: MagnetPart }
+export const partArt = { battery: BatteryPart, switch: SwitchPart, button: ButtonPart, resistor: ResistorPart, led: LedPart, lamp: LampPart, knob: KnobPart, buzzer: BuzzerPart, motor: MotorPart, transistor: TransistorPart, ldr: LdrPart, touch: TouchPart, reed: ReedPart, magnet: MagnetPart, capacitor: CapacitorPart }
 
 /** Extra art props by kind: the LED takes a colour, the knob its position and the light sensor its light (the other parts render fragments, so no stray attrs). */
 export function artExtras(kind: PartKind, params: PartParams = {}) {

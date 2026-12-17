@@ -3,6 +3,8 @@ import { DISCOVERIES, DISCOVERY_IDS, type DiscoveryId } from '../../content/disc
 import { holding, type Observation, type PairMemo } from '../../lib/discover'
 import { toNetlist, type CircuitDoc, type PlacedPart } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
+import { Transient } from '../../engine/transient'
+import type { Netlist, NetPart } from '../../engine/types'
 import type { PartHealth } from '../../engine/health'
 import { bat, healthy, lamp, led, loop, part, poppedHealth, res } from './fixtures/world1-docs'
 import { buzzer, motor, parallel } from './fixtures/world2-docs'
@@ -280,6 +282,45 @@ describe('holding: lamp pair memo', () => {
     const again = memoed(rewired, memo)
     expect(again.extra).toBeGreaterThan(0)
     expect(again.got.has('parallel')).toBe(true)
+  })
+})
+
+// A capacitor is open for the DC re-solve the discoveries use, so with one in the circuit the series/parallel/stacked
+// readings would be wrong (the time-engine frame's own result is what the bench really shows).
+describe('holding: circuits with a capacitor', () => {
+  const batt = (v: 1.5 | 3 | 9 = 9): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage: v as 9 } })
+  const lampAt = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', nodes: { a, b }, params: {} })
+  const capAt = (a: string, b: string): NetPart => ({ id: 'C', kind: 'capacitor', nodes: { a, b }, params: { farads: 1000e-6 } })
+  const frameOf = (net: Netlist, tr: Transient): Observation => {
+    const { result } = tr.advance(0.004)
+    return { doc: { parts: [], wires: [] }, health: healthy, net, result, launched: false, reading: null }
+  }
+
+  it('does not call two parallel lamps behind a capacitor "series"', () => {
+    const net: Netlist = { parts: [batt(), capAt('p', 'x'), lampAt('L1', 'x', 'n'), lampAt('L2', 'x', 'n')] }
+    const tr = new Transient(net)
+    for (let i = 0; i < 3; i++) {
+      const ids = holding(frameOf(net, tr), () => false)
+      expect([...ids].filter((i) => ['series', 'parallel', 'stacked'].includes(i))).toEqual([])
+    }
+  })
+
+  it('does not find series in two lamps that a charged capacitor keeps lit after the battery is gone', () => {
+    const net: Netlist = { parts: [capAt('x', 'n'), lampAt('L1', 'x', 'y'), lampAt('L2', 'y', 'n')] }
+    const ids = holding(frameOf(net, new Transient(net, { C: 9 })), () => false)
+    expect(ids.has('series')).toBe(false)
+    expect(ids.has('parallel')).toBe(false)
+  })
+
+  it('does not call one battery with a charged capacitor on top "stacked"', () => {
+    const net: Netlist = { parts: [batt(), capAt('q', 'p'), lampAt('L1', 'q', 'n')] }
+    const ids = holding(frameOf(net, new Transient(net, { C: 9 })), () => false)
+    expect(ids.has('stacked')).toBe(false)
+  })
+
+  it('still finds the same discoveries in a plain circuit', () => {
+    expect([...found(seriesLamps())].sort()).toEqual(['series'])
+    expect([...found(parallelLamps())].sort()).toEqual(['parallel'])
   })
 })
 

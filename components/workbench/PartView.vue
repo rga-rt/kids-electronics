@@ -13,6 +13,8 @@ import { partArt as art, artExtras } from './partArt'
 const props = defineProps<{
   part: PlacedPart
   lit: number
+  /** How full a capacitor is, 0..1 (capacitors only). */
+  charge?: number
   state: 'ok' | 'overloaded' | 'popped' | 'hot'
   lifted?: boolean
   settling?: boolean
@@ -29,6 +31,7 @@ const props = defineProps<{
   caught?: boolean
 }>()
 
+const chargeAttr = computed(() => (props.charge === undefined ? undefined : props.charge.toFixed(2)))
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
 const transform = computed(() => `translate(${props.part.x} ${props.part.y}) rotate(${props.part.rotation})`)
 const size = computed(() => PART_DEFS[props.part.kind].size)
@@ -47,6 +50,7 @@ const artProps = computed(() => {
   const { kind, params, rotation } = props.part
   const live = kind === 'motor' ? { spin: props.spin, flying: props.flying, reduced: props.reduced, rotation }
     : kind === 'buzzer' ? { reduced: props.reduced }
+    : props.charge !== undefined ? { charge: props.charge }
     : {}
   return { lit: props.lit, closed: params.closed === true || props.caught === true, ...artExtras(kind, params), ...live }
 })
@@ -79,6 +83,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     :data-part-id="part.id"
     :data-kind="part.kind"
     :data-lit="litAttr"
+    :data-charge="chargeAttr"
     :data-state="state"
     :data-position="position"
     :data-light="light"

@@ -1,12 +1,12 @@
-import type { LedColor, NetPart, Netlist } from '../../engine/types'
+import type { LedColor, NetPart, Netlist, PartParams } from '../../engine/types'
 
 // Single source of truth for the ngspice reference circuits. Used by reference.test.ts and scripts/ngspice-ref.mjs.
 // Ground node for ngspice is the node on the battery's pin b ('−'), i.e. 'n' in every fixture.
 type V = 1.5 | 3 | 9
 
-const bat = (voltage: V): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage } })
+export const bat = (voltage: V = 9): NetPart => ({ id: 'B', kind: 'battery', nodes: { a: 'p', b: 'n' }, params: { voltage } })
 const lamp = (id: string, a: string, b: string): NetPart => ({ id, kind: 'lamp', nodes: { a, b }, params: {} })
-const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
+export const res = (id: string, a: string, b: string, ohms: number): NetPart => ({ id, kind: 'resistor', nodes: { a, b }, params: { ohms } })
 const led = (id: string, a: string, b: string, color: LedColor): NetPart => ({ id, kind: 'led', nodes: { a, b }, params: { color } })
 const wire = (id: string, a: string, b: string): NetPart => ({ id, kind: 'wire', nodes: { a, b }, params: {} })
 const buzzer = (id: string, a: string, b: string): NetPart => ({ id, kind: 'buzzer', nodes: { a, b }, params: {} })
@@ -21,6 +21,10 @@ const knob = (id: string, a: string, w: string, b: string, ohms: number, positio
 export const npn = (id: string, c: string, b: string, e: string): NetPart => ({ id, kind: 'transistor', nodes: { c, b, e }, params: {} })
 const ldr = (id: string, a: string, b: string, light: number): NetPart => ({ id, kind: 'ldr', nodes: { a, b }, params: { light } })
 const touch = (id: string, a: string, b: string, closed: boolean): NetPart => ({ id, kind: 'touch', nodes: { a, b }, params: { closed } })
+/** A capacitor; `farads` may also be a whole params object (for the hostile-input tests). */
+export const cap = (id: string, a: string, b: string, farads: number | PartParams = 100e-6): NetPart => ({ id, kind: 'capacitor', nodes: { a, b }, params: typeof farads === 'number' ? { farads } : farads })
+/** Battery -> `ohms` resistor -> capacitor -> battery: the plain RC charger of the time-engine tests. */
+export const rcNet = (ohms = 1000): Netlist => ({ parts: [bat(), res('R', 'p', 'x', ohms), cap('C', 'x', 'n')] })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({
   id,
   kind,
@@ -91,4 +95,36 @@ export const FIXTURES: { name: string; net: Netlist }[] = [
   { name: 'touch-held', net: { parts: [bat(9), touch('P', 'p', 'x', true), res('R', 'x', 'y', 330), led('D', 'y', 'n', 'red')] } },
   // Base pulled down to − through 10 kΩ: the transistor is off.
   { name: 'npn-cutoff', net: { parts: [bat(9), res('RB', 'b', 'n', 10000), motor('M', 'p', 'c'), npn('T', 'c', 'b', 'n')] } },
+]
+
+// Circuits that change over time. `samples` are seconds, exact multiples of the 4 ms engine step so the engine and
+// ngspice are read at the same instant. `initial` is a capacitor's starting volts by part id (ngspice: `ic=` with `uic`);
+// without it the capacitor starts empty. The capacitor's ESR (0.05 Ω × at most 1000 µF = 50 µs) is invisible at 4 ms
+// sampling; tests/engine/capacitor.test.ts pins it instead.
+export const TRAN_FIXTURES: { name: string; net: Netlist; samples: number[]; initial?: Record<string, number> }[] = [
+  // RC with tau = 0.1 s.
+  { name: 'rc-charge', net: { parts: [bat(9), res('R', 'p', 'x', 1000), cap('C', 'x', 'n', 100e-6)] }, samples: [0.048, 0.1, 0.2, 0.3, 0.5] },
+  // A capacitor charged to 9 V feeds a lamp through 220 Ω (tau about 0.11 s). The battery stays in the netlist behind an
+  // OPEN switch (it names the ground for the deck), so nothing drives the loop but the capacitor.
+  {
+    name: 'rc-discharge-lamp',
+    net: { parts: [bat(9), sw('S', 'switch', 'p', 'x', false), cap('C', 'x', 'n', 470e-6), res('R', 'x', 'm', 220), lamp('L', 'm', 'n')] },
+    samples: [0.004, 0.012, 0.048, 0.1, 0.2],
+    initial: { C: 9 },
+  },
+  // Switch closed: 330 Ω charges a 470 µF in parallel with the LED, which lights as the capacitor fills.
+  {
+    name: 'rc-led-fade',
+    net: { parts: [bat(9), sw('S', 'switch', 'p', 'm', true), res('R', 'm', 'y', 330), led('D', 'y', 'n', 'red'), cap('C', 'y', 'n', 470e-6)] },
+    samples: [0.008, 0.02, 0.1, 0.5],
+  },
+  // Switch open, capacitor charged to 9 V: it drains through 330 Ω and the LED, which fades out.
+  {
+    name: 'rc-led-fade-open',
+    net: { parts: [bat(9), sw('S', 'switch', 'p', 'x', false), cap('C', 'x', 'n', 470e-6), res('R', 'x', 'y', 330), led('D', 'y', 'n', 'red')] },
+    samples: [0.048, 0.1, 0.2, 0.3, 0.5, 0.8],
+    initial: { C: 9 },
+  },
+  // The capacitor fills within a few milliseconds (tau about 1 ms), so only the settled state is compared (earlier samples show the backward Euler lag).
+  { name: 'cap-across-battery', net: { parts: [bat(9), cap('C', 'p', 'n', 470e-6)] }, samples: [0.048, 0.2] },
 ]

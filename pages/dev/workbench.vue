@@ -3,6 +3,7 @@ import { useRoute } from '#imports'
 import type { CircuitDoc, PlacedPart, TrayItem, Wire } from '~/lib/circuit/doc'
 import Workbench from '~/components/workbench/Workbench.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
+import { Transient } from '~/engine/transient'
 
 const store = useWorkbenchStore()
 const route = useRoute()
@@ -36,6 +37,38 @@ function perf50Doc(): CircuitDoc {
   for (let i = 0; i < 23; i++) {
     const x = 160 + (i % 8) * 110
     const y = 200 + Math.floor(i / 8) * 150
+    parts.push({ id: `r${i}`, kind: 'resistor', x, y, rotation: 0, params: { ohms: 680 } })
+    parts.push({ id: `l${i}`, kind: 'led', x, y: y + 70, rotation: 0, params: { color: 'red' } })
+    wires.push({ id: `wa${i}`, from: 'bat:a', to: `r${i}:a` }, { id: `wb${i}`, from: `r${i}:b`, to: `l${i}:a` }, { id: `wc${i}`, from: `l${i}:b`, to: 'bat:b' })
+  }
+  return { parts, wires }
+}
+// ?fixture=perf50cap: 50 parts with two capacitors (each charging through its own resistor) for the time-engine gate:
+// a battery, two lamps in series (one lamp alone would overload on 9 V), a resistor, 2 resistor+capacitor branches and 21
+// resistor+LED branches, all of them sitting still. The page also
+// gets `window.__timeFrameBench(ms, n)`: n timed `Transient.advance(ms / 1000)` calls on this circuit, in milliseconds each
+// (the engine on the page's own thread, so the CPU throttle of the perf spec slows it).
+const perf50cap = route.query.fixture === 'perf50cap'
+function perf50CapDoc(): CircuitDoc {
+  const parts: PlacedPart[] = [
+    { id: 'bat', kind: 'battery', x: 60, y: 300, rotation: 0, params: { voltage: 9 } },
+    { id: 'lamp', kind: 'lamp', x: 400, y: 60, rotation: 0, params: {} },
+    { id: 'lamp2', kind: 'lamp', x: 600, y: 60, rotation: 0, params: {} },
+    { id: 'rx', kind: 'resistor', x: 800, y: 60, rotation: 0, params: { ohms: 1000 } },
+  ]
+  const wires: Wire[] = [
+    { id: 'wl1', from: 'bat:a', to: 'lamp:a' }, { id: 'wl2', from: 'lamp:b', to: 'lamp2:a' }, { id: 'wl3', from: 'lamp2:b', to: 'bat:b' },
+    { id: 'wx1', from: 'bat:a', to: 'rx:a' }, { id: 'wx2', from: 'rx:b', to: 'bat:b' },
+  ]
+  for (let i = 0; i < 2; i++) {
+    const x = 160 + i * 200
+    parts.push({ id: `rr${i}`, kind: 'resistor', x, y: 140, rotation: 0, params: { ohms: 1000 } })
+    parts.push({ id: `cap${i}`, kind: 'capacitor', x: x + 90, y: 140, rotation: 0, params: { farads: i === 0 ? 100e-6 : 470e-6 } })
+    wires.push({ id: `wra${i}`, from: 'bat:a', to: `rr${i}:a` }, { id: `wrb${i}`, from: `rr${i}:b`, to: `cap${i}:a` }, { id: `wrc${i}`, from: `cap${i}:b`, to: 'bat:b' })
+  }
+  for (let i = 0; i < 21; i++) {
+    const x = 160 + (i % 8) * 110
+    const y = 240 + Math.floor(i / 8) * 150
     parts.push({ id: `r${i}`, kind: 'resistor', x, y, rotation: 0, params: { ohms: 680 } })
     parts.push({ id: `l${i}`, kind: 'led', x, y: y + 70, rotation: 0, params: { color: 'red' } })
     wires.push({ id: `wa${i}`, from: 'bat:a', to: `r${i}:a` }, { id: `wb${i}`, from: `r${i}:b`, to: `l${i}:a` }, { id: `wc${i}`, from: `l${i}:b`, to: 'bat:b' })
@@ -148,7 +181,7 @@ function outputsDoc(): CircuitDoc {
     ],
   }
 }
-store.loadDoc(perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
+store.loadDoc(perf50cap ? perf50CapDoc() : perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
     { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },
@@ -177,6 +210,19 @@ store.loadDoc(perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : 
   ],
 })
 if (typeof route.query.select === 'string') store.selectedId = route.query.select
+if (perf50cap && typeof window !== 'undefined') {
+  ;(window as unknown as { __timeFrameBench: (ms: number, n: number) => number[] }).__timeFrameBench = (ms, n) => {
+    const tr = new Transient(JSON.parse(JSON.stringify(store.netlist)))
+    tr.advance(0.05)
+    const out: number[] = []
+    for (let i = 0; i < n; i++) {
+      const t0 = performance.now()
+      tr.advance(ms / 1000)
+      out.push(performance.now() - t0)
+    }
+    return out
+  }
+}
 </script>
 
 <template>

@@ -19,6 +19,7 @@ import { useCanvasView } from '~/composables/useCanvasView'
 import { usePointerDrag } from '~/composables/usePointerDrag'
 import { useWorkbenchKeys } from '~/composables/useWorkbenchKeys'
 import { useTimers } from '~/composables/useTimers'
+import { keepIfSame } from '~/lib/stable'
 import { useBuzzerSound } from '~/composables/useBuzzerSound'
 import { useLaunchClock } from '~/composables/useLaunch'
 import { useDiscoveries } from '~/composables/useDiscoveries'
@@ -188,16 +189,18 @@ const derived = computed(() => {
 function visual(p: PlacedPart) {
   const v = derived.value.get(p.id) ?? UNLIT
   const state = store.health[p.id]?.popped ? 'popped' : v.hot ? 'hot' : v.overloaded ? 'overloaded' : 'ok'
-  return { lit: v.lit, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
+  return { lit: v.lit, charge: v.charge, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
 }
 
 // Buzzers sound by their level; one that is popped or removed drops out of the levels and goes quiet.
-const buzzerLevels = computed(() => Object.fromEntries(
+// A frame of a charging capacitor rebuilds `derived` every ~33 ms: the same levels keep the same object, so the tones are not re-synced.
+const buzzerLevels = computed<Record<string, number>>((prev) => keepIfSame(prev, Object.fromEntries(
   store.netlist.parts.filter((q) => q.kind === 'buzzer').map((q) => [q.id, derived.value.get(q.id)?.lit ?? 0]),
-))
+)))
 useBuzzerSound(() => buzzerLevels.value, () => props.muted)
 // Motors with enough volts for long enough throw their propeller.
-const launch = useLaunchClock(() => [...derived.value].filter(([, v]) => v.launchReady).map(([id]) => id))
+const readyMotors = computed<string[]>((prev) => keepIfSame(prev, [...derived.value].filter(([, v]) => v.launchReady).map(([id]) => id)))
+const launch = useLaunchClock(() => readyMotors.value)
 /** Propeller off the shaft: in the air, or, with reduced motion, tagged as launched while the power lasts. */
 const flying = (p: PlacedPart) =>
   !store.health[p.id]?.popped && (launch.flying.value.has(p.id) || (reduced.value && launch.launched.value.has(p.id)))
@@ -380,6 +383,7 @@ const discoveries = useDiscoveries({
           @repair="store.repair(selectedPart.id)"
           @rotate="store.rotatePart(selectedPart.id)"
           @cycle="store.cycleValue(selectedPart.id)"
+          @discharge="sim.discharge(selectedPart.id)"
           @delete="store.removePart(selectedPart.id)"
         />
       </g>

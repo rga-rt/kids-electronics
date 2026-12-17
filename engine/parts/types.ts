@@ -13,6 +13,18 @@ export interface NonlinearElement {
   stamp(v: (node: string) => number, s: Stamper): boolean // true when limiting was applied
 }
 
+/**
+ * A part that remembers something between time steps (backward Euler). `S` is its state, kept per part id.
+ * `stamp` adds its companion model for one step of `h` seconds; `next` returns the state after the step, given the
+ * solved node voltages; `result` reports the part during the step.
+ */
+export interface ReactiveHook<S> {
+  init(p: NetPart): S
+  stamp(p: NetPart, s: Stamper, h: number, state: S): void
+  next(p: NetPart, v: (node: string) => number, h: number, state: S): S
+  result(p: NetPart, v: (node: string) => number, h: number, state: S): PartResult
+}
+
 /** How one kind of part behaves electrically. */
 export interface PartModel {
   pins: readonly string[]
@@ -22,6 +34,8 @@ export interface PartModel {
   nonlinear?(p: NetPart): NonlinearElement
   /** The part's current, voltage and power, given the solved node voltages. */
   result(p: NetPart, v: (node: string) => number): PartResult
+  /** Present on parts with memory: how they step through time. */
+  reactive?: ReactiveHook<any>
 }
 
 /** The node wired to a part's pin; throws if the part has no such pin. */

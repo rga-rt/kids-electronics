@@ -1,0 +1,147 @@
+import { TRANSIENT_STEP_S } from './models'
+import { MODELS } from './parts'
+import { stepNet } from './solve'
+import type { Netlist, SolveResult } from './types'
+
+/** The most simulated time one `advance` call runs. Anything beyond it is dropped, so a stall never bursts. */
+export const MAX_ADVANCE_S = 0.05
+
+/** A part's state that moves less than this in a call (volts, for a capacitor) counts as standing still. */
+const SETTLED_EPS = 1e-6
+
+/** The largest change of any stored value between two states (Infinity when the parts or a non-number value differ). */
+function stateShift(a: Record<string, unknown>, b: Record<string, unknown>): number {
+  const ka = Object.keys(a)
+  if (ka.length !== Object.keys(b).length) return Infinity
+  let max = 0
+  for (const k of ka) {
+    const x = a[k]
+    const y = b[k]
+    if (typeof x === 'number' && typeof y === 'number') max = Math.max(max, Math.abs(x - y))
+    else if (x !== y) return Infinity
+  }
+  return max
+}
+
+const H = TRANSIENT_STEP_S
+const EPS = 1e-9 // in steps: absorbs float noise so 12 ms of 4 ms steps is 3 steps, not 2.9999999
+
+const partsOf = (net: Netlist): unknown[] => (Array.isArray(net?.parts) ? net.parts : [])
+
+/** True for a part whose kind has memory over time. Never throws, whatever it is given. */
+function isReactive(p: unknown): p is { id: unknown; kind: keyof typeof MODELS } {
+  if (!p || typeof p !== 'object') return false
+  const kind = (p as { kind: string }).kind
+  return Object.prototype.hasOwnProperty.call(MODELS, kind) && !!MODELS[kind as keyof typeof MODELS].reactive
+}
+
+/** The reactive parts of a netlist, by id. */
+const reactiveIds = (net: Netlist): string[] => partsOf(net).filter(isReactive).map((p) => String(p.id))
+
+/** True when some part has memory over time (a capacitor), so the circuit needs the clock. */
+export function hasReactive(net: Netlist): boolean {
+  return partsOf(net).some(isReactive)
+}
+
+/** The clock and the per-part state of a circuit that changes over time. */
+export class Transient {
+  private net: Netlist
+  // Keyed by part id only: with one reactive kind that is enough (store the kind too when a 555 arrives).
+  private state: Record<string, unknown> = {}
+  private steps = 0 // whole steps taken: t = steps × h, with no float drift
+  private remainder = 0 // seconds, always below one step
+  private last: SolveResult | null = null // the result for the current state, while nothing has changed
+  private warm: Record<string, number> | undefined
+  private still = false
+
+  constructor(net: Netlist, initial?: Record<string, number>) {
+    this.net = net
+    if (initial) {
+      const ids = new Set(reactiveIds(net))
+      for (const [id, volts] of Object.entries(initial)) {
+        if (ids.has(id) && typeof volts === 'number' && Number.isFinite(volts)) this.state[id] = volts
+      }
+    }
+  }
+
+  /** Simulated seconds so far. */
+  get t(): number {
+    return this.steps * H
+  }
+
+  /**
+   * True when the last `advance` took whole steps, they all succeeded and no stored value moved by 1 µV: nothing will
+   * change until `setNetlist` or `discharge`, so a caller may stop its clock. Never true before a first step.
+   */
+  get settled(): boolean {
+    return this.still
+  }
+
+  /** Swaps the circuit: surviving reactive parts keep their state, the rest are dropped. */
+  setNetlist(net: Netlist): void {
+    const ids = new Set(reactiveIds(net))
+    const kept: Record<string, unknown> = {}
+    for (const id of Object.keys(this.state)) if (ids.has(id)) kept[id] = this.state[id]
+    this.state = kept
+    this.net = net
+    this.last = null
+    this.still = false
+  }
+
+  /** Empties one part (unknown id: nothing happens). */
+  discharge(partId: string): void {
+    if (!Object.prototype.hasOwnProperty.call(this.state, partId)) return
+    this.state = { ...this.state, [partId]: 0 }
+    this.last = null
+    this.still = false
+  }
+
+  /**
+   * Runs `dtSeconds` of simulated time, carrying the part of a step that does not fit yet. The total (carry + dt) is
+   * clamped to MAX_ADVANCE_S first, so a capped call is always 12 steps with 2 ms carried.
+   * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
+   * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
+   * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.
+   */
+  advance(dtSeconds: number): { result: SolveResult; t: number } {
+    const dt = Number.isFinite(dtSeconds) && dtSeconds > 0 ? dtSeconds : 0
+    const total = Math.min(this.remainder + dt, MAX_ADVANCE_S)
+    const n = Math.floor(total / H + EPS)
+    let result: SolveResult | null = null
+    let failed = false
+    let done = 0
+    const before = this.state
+    for (let k = 0; k < n; k++) {
+      let step: { result: SolveResult; state: Record<string, unknown> }
+      try {
+        step = stepNet(this.net, H, this.state, this.warm)
+      } catch {
+        step = { result: { ok: false, reason: 'no-converge' }, state: this.state }
+      }
+      result = step.result
+      if (!step.result.ok) {
+        failed = true
+        break
+      }
+      this.state = step.state
+      this.warm = step.result.nodes
+      done++
+    }
+    this.steps += done
+    if (done > 0 || failed) this.still = !failed && stateShift(before, this.state) < SETTLED_EPS
+    if (result !== null) this.last = result // a failure stays shown until something changes
+    this.remainder = failed ? 0 : Math.max(0, total - n * H)
+    if (result === null) {
+      if (this.last === null) {
+        // No whole step fit yet: report the current state with a step that is not kept.
+        try {
+          this.last = stepNet(this.net, H, this.state, this.warm).result
+        } catch {
+          this.last = { ok: false, reason: 'no-converge' }
+        }
+      }
+      result = this.last
+    }
+    return { result, t: this.t }
+  }
+}

@@ -1,9 +1,10 @@
 import type { NetPart, PartResult, SolveResult } from './types'
-import { BUZZER_ON_V, BUZZER_SPAN_V, LAMP_NOMINAL_W, LAUNCH_V, LED_NOMINAL_A, MOTOR_FULL_V, MOTOR_MAX_V } from './models'
+import { BUZZER_ON_V, CAP_RATED_V, CAP_REVERSE_V, BUZZER_SPAN_V, LAMP_NOMINAL_W, LAUNCH_V, LED_NOMINAL_A, MOTOR_FULL_V, MOTOR_MAX_V } from './models'
 
 // lit: the 0..1 activity level of an output (a light's glow, a buzzer's loudness, a motor's speed).
 // spin: which way a motor turns, 1 when V(a) > V(b); 0 when still. launchReady: enough volts to launch its propeller.
-export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean }
+export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean; charge?: number }
+// charge: how full a capacitor is, 0..1 (set for capacitors only).
 
 export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, knobMaxW: 2, batteryHotA: 2, transistorMaxW: 2, transistorMaxBaseA: 0.05 }
 
@@ -71,6 +72,9 @@ export function derive(part: NetPart, r: PartResult): PartVisual {
     case 'transistor':
       // Too much heat, or a base wired with no resistor to hold its current back.
       return { ...UNLIT, overloaded: r.power > RATINGS.transistorMaxW || Math.abs(r.base ?? 0) > RATINGS.transistorMaxBaseA }
+    case 'capacitor':
+      // Too many volts across it, or more than a little the wrong way round.
+      return { ...UNLIT, charge: clamp01(r.charge ?? 0), overloaded: r.voltage > CAP_RATED_V || r.voltage < -CAP_REVERSE_V }
     case 'battery':
       return { ...UNLIT, hot: absI > RATINGS.batteryHotA }
     default:

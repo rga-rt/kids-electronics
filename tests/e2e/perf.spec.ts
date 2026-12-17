@@ -247,3 +247,28 @@ test.describe('discoveries on in the Taller libre', () => {
     await expect(page.locator('[data-saved]')).toBeVisible()
   })
 })
+
+// The time engine: the page's own thread (which the CPU throttle slows) runs the same Transient the worker runs, on a
+// 50-part circuit with two capacitors; one frame of 4 steps (16 ms of simulated time at h = 4 ms) must cost under 16 ms
+// (median). The 33 ms frame the worker streams (8 steps) is logged beside it.
+test(`one 4-step frame of a 50-part circuit with two capacitors costs under 16 ms at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page)
+  await page.goto('/dev/workbench?fixture=perf50cap')
+  await expect(page.locator('[data-part-id]')).toHaveCount(50)
+  await expect(page.locator('[data-part-id][data-kind="capacitor"]')).toHaveCount(2)
+  await expect.poll(async () => Number(await page.locator('[data-part-id][data-kind="capacitor"]').first().getAttribute('data-charge'))).toBeGreaterThan(0.05)
+  await page.waitForTimeout(1000)
+  await expect(page.locator('[data-part-id][data-state="ok"]')).toHaveCount(50)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE })
+
+  const run = async (ms: number) => {
+    const times = await page.evaluate(([m, n]) => (window as unknown as { __timeFrameBench: (ms: number, n: number) => number[] }).__timeFrameBench(m!, n!), [ms, 101])
+    const sorted = [...times].sort((a, b) => a - b)
+    return { median: sorted[50]!, min: sorted[0]!, max: sorted[100]! }
+  }
+  await run(16) // warm up
+  const four = await run(16)
+  const eight = await run(33)
+  console.log(`PERF 4-step frame (16 ms) median ${four.median.toFixed(2)} ms (min ${four.min.toFixed(2)}, max ${four.max.toFixed(2)}); 33 ms frame median ${eight.median.toFixed(2)} ms (min ${eight.min.toFixed(2)}, max ${eight.max.toFixed(2)}) at ${THROTTLE}x CPU`)
+  expect(four.median).toBeLessThan(16)
+})

@@ -16,7 +16,8 @@
     "ldr": "Sensor de luz",
     "touch": "Placa táctil",
     "reed": "Interruptor de láminas",
-    "magnet": "Imán"
+    "magnet": "Imán",
+    "capacitor": "Capacitor"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",
@@ -42,6 +43,8 @@
     "delete": "Borrar",
     "voltage": "Cambiar voltaje: ahora {value}",
     "resistance": "Cambiar resistencia: ahora {value}",
+    "capacitance": "Cambiar tamaño del capacitor: ahora {value}",
+    "empty": "Vaciar el capacitor",
     "deleteWire": "Borrar cable"
   },
   "meter": {
@@ -120,7 +123,8 @@
   "units": {
     "volts": "{value} V",
     "ohms": "{value} Ω",
-    "kohms": "{value} kΩ"
+    "kohms": "{value} kΩ",
+    "microfarads": "{value} µF"
   },
   "play": {
     "project": "Proyecto {n}",
