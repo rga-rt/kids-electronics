@@ -1,5 +1,6 @@
 // When a discovery (content/discoveries.ts) counts. Pure: nothing it is given is changed.
 import { solve } from '../engine/solve'
+import { hasReactive } from '../engine/transient'
 import { derive, isActive, isLightKind } from '../engine/derive'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, SolveResult } from '../engine/types'
@@ -33,10 +34,13 @@ export function holding(o: Observation, skip: (id: DiscoveryId) => boolean, memo
 
   check('reversed', () => evaluate({ type: 'reversed', kind: 'led' }, o.doc, o.health, result))
   check('liftoff', () => o.launched)
-  check('stacked', () => stacked(net, result, active()))
+  // The DC re-solve treats a capacitor as open, so with one in the circuit it would read lamps lit by a capacitor as
+  // "series" and a charged capacitor in series with a battery as "stacked": those three wait for the DC-only circuits.
+  const timed = hasReactive(net)
+  check('stacked', () => !timed && stacked(net, result, active()))
   check('band', () => active().some((p) => isLightKind(p.kind)) && ['buzzer', 'motor'].every((k) => active().some((p) => p.kind === k)))
 
-  const wanted = (['series', 'parallel'] as const).filter((id) => !skip(id))
+  const wanted = timed ? [] : (['series', 'parallel'] as const).filter((id) => !skip(id))
   const lamps = wanted.length ? active().filter((p) => p.kind === 'lamp') : []
   if (lamps.length >= 2) for (const id of memoPairs(net, lamps, wanted, memo)) found.add(id)
   return found

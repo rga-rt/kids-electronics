@@ -50,7 +50,7 @@ async function tapPart(page: Page, id: string) {
 
 /**
  * Battery 9 V, a switch (open), a 10 kΩ resistor and a 100 µF capacitor in a loop: the capacitor fills with a time constant of 1 s once the
- * switch closes. A capacitor's charge is its voltage as a share of its 16 V rating, so "full" on a 9 V battery is 9/16 = 0.56.
+ * switch closes. A capacitor's charge is its voltage as a share of its 16 V rating, so it settles at 9/16 = 0.56 on a 9 V battery (never brim-full from a battery).
  */
 async function buildCharger(page: Page, cdp: CDPSession) {
   await dropFromTray(page, cdp, 'battery', 0.12, 0.5, '9 V')
@@ -78,11 +78,11 @@ test('a capacitor fills up over time through a resistor, and tapping the empty b
   const second = await charge(page, cap)
   expect(second).toBeGreaterThan(first)
   await expect(page.locator(`[data-part-id="${cap}"]`)).toHaveAttribute('data-state', 'ok')
-  // About 5 time constants later it is close to full: 9 V of the 16 V rating.
+  // About 5 time constants later it has settled at 9 V of the 16 V rating.
   await expect.poll(() => charge(page, cap), { timeout: 15_000 }).toBeGreaterThan(0.54)
   expect(await charge(page, cap)).toBeLessThan(0.58)
 
-  // The switch opens: nothing can draw it down, so it stays full until it is emptied.
+  // The switch opens: nothing can draw it down, so it keeps its charge until it is emptied.
   await tapPart(page, sw)
   await page.waitForTimeout(600)
   expect(await charge(page, cap)).toBeGreaterThan(0.54)
@@ -97,7 +97,7 @@ test('a capacitor fills up over time through a resistor, and tapping the empty b
   expect(await charge(page, cap)).toBeLessThan(0.05) // it stays empty (the switch is open)
 })
 
-test('a lamp in parallel with a charged capacitor keeps glowing and fades after the switch opens', async ({ page }) => {
+test('a lamp in parallel with a 1000 µF capacitor goes dark within a frame of the switch opening, and drains the capacitor', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
   await openTaller(page)
   await dropFromTray(page, cdp, 'battery', 0.12, 0.5, '3 V')
@@ -136,11 +136,53 @@ test('a lamp in parallel with a charged capacitor keeps glowing and fades after 
   console.log(`CAP lamp light after the switch opens: ${series.join(' ')}`)
   expect(series[0]).toBeGreaterThan(0.3)
   expect(series[series.length - 1]).toBeLessThan(0.05)
-  // Never brighter than before, and it kept the light for a moment: the first reading after opening is not already dark.
+  // Never brighter than before. (A 10 Ω lamp across 1000 µF empties it in about 10 ms, less than one frame: no gradual fade to see; the LED test below checks a visible fade.)
   expect(Math.max(...series)).toBeLessThanOrEqual(series[0]! + 0.02)
 })
 
-test('a lamp in parallel with a charged capacitor also fades when the battery is removed', async ({ page }) => {
+test('an LED with a 330 Ω resistor across a charged 470 µF capacitor fades out slowly after the switch opens', async ({ page }) => {
+  const cdp = await page.context().newCDPSession(page)
+  await openTaller(page)
+  await dropFromTray(page, cdp, 'battery', 0.12, 0.5, '9 V')
+  await dropFromTray(page, cdp, 'switch', 0.3, 0.15)
+  await dropFromTray(page, cdp, 'capacitor', 0.5, 0.4)
+  await dropFromTray(page, cdp, 'resistor', 0.75, 0.15, '330 Ω')
+  await dropFromTray(page, cdp, 'led', 0.75, 0.7)
+  await expect(page.locator('[data-part-id]')).toHaveCount(5)
+  const bat = await partId(page, 'battery')
+  const sw = await partId(page, 'switch')
+  const cap = await partId(page, 'capacitor')
+  const res = await partId(page, 'resistor')
+  const led = await partId(page, 'led')
+  await wires(page, cdp, [[bat, 'a', sw, 'a'], [sw, 'b', cap, 'a'], [sw, 'b', res, 'a'], [res, 'b', led, 'a'], [led, 'b', bat, 'b'], [cap, 'b', bat, 'b']])
+  await tapPart(page, cap)
+  const value = page.locator('[data-action="value"]')
+  const hit = (await value.locator('[data-hit]').boundingBox())!
+  await page.touchscreen.tap(hit.x + hit.width / 2, hit.y + hit.height / 2) // 100 -> 470 µF
+  await expect(value).toContainText('470 µF')
+  await tapPart(page, sw)
+  await expect.poll(() => lit(page, led)).toBeGreaterThan(0.3)
+  await expect.poll(() => charge(page, cap)).toBeGreaterThan(0.5)
+  await expect(page.locator(`[data-part-id="${led}"]`)).toHaveAttribute('data-state', 'ok')
+
+  await page.evaluate(() => {
+    const el = document.querySelector('[data-part-id][data-kind="led"]')!
+    const w = window as unknown as { __lit: number[] }
+    w.__lit = [Number(el.getAttribute('data-lit'))]
+    new MutationObserver(() => w.__lit.push(Number(el.getAttribute('data-lit')))).observe(el, { attributes: true, attributeFilter: ['data-lit'] })
+  })
+  await tapPart(page, sw)
+  await expect.poll(() => lit(page, led)).toBeLessThan(0.02)
+  const series = await page.evaluate(() => (window as unknown as { __lit: number[] }).__lit)
+  console.log(`CAP LED light after the switch opens: ${series.join(' ')}`)
+  const start = series[0]!
+  expect(start).toBeGreaterThan(0.3)
+  const between = new Set(series.filter((v) => v > 0.03 && v < start - 0.03))
+  expect(between.size, `distinct in-between levels in ${series.join(' ')}`).toBeGreaterThanOrEqual(3)
+  for (let i = 1; i < series.length; i++) expect(series[i]!).toBeLessThanOrEqual(series[i - 1]! + 0.02) // only ever dimmer
+})
+
+test('a lamp in parallel with a charged capacitor also goes dark when the battery is removed', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
   await openTaller(page)
   await dropFromTray(page, cdp, 'battery', 0.12, 0.5, '3 V')

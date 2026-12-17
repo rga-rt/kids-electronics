@@ -63,24 +63,28 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     if (handle !== null) caf(handle)
     handle = null
   }
-  function publishLocal(dt: number) {
+  /** Publishes one frame; true when the circuit has settled. */
+  function publishLocal(dt: number): boolean {
+    let settled = false
     let out: { result: SolveResult; t: number }
     try {
       out = tr!.advance(dt)
+      settled = tr!.settled
     } catch {
       out = { result: { ok: false, reason: 'no-converge' }, t: tr!.t }
     }
     result.value = out.result
     time.value = out.t
     if (!out.result.ok) confused.value = true
+    return settled
   }
   function localTick() {
     handle = null
     const t = now()
     const dt = Math.max(0, (t - lastMs) / 1000)
     lastMs = t
-    publishLocal(dt)
-    handle = raf(localTick)
+    // A settled circuit goes idle until it is edited, emptied or the tab comes back.
+    if (!publishLocal(dt)) handle = raf(localTick)
   }
   function startLoop() {
     stopLoop()
@@ -179,7 +183,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     },
     discharge(id) {
       if (failed) {
-        if (tr) { tr.discharge(id); publishLocal(0) }
+        if (tr) { tr.discharge(id); publishLocal(0); if (!paused && handle === null) startLoop() }
       } else post({ type: 'discharge', id })
     },
     pause() {

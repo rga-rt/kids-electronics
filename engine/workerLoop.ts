@@ -21,22 +21,26 @@ export function createWorkerLoop(io: {
   let cancel: (() => void) | null = null
   let last = 0
 
-  function publish(dtSeconds: number) {
+  /** Posts one frame; true when the circuit has settled (nothing changes until it is edited or emptied). */
+  function publish(dtSeconds: number): boolean {
     let out: { result: SolveResult; t: number }
+    let settled = false
     try {
       out = tr!.advance(dtSeconds)
+      settled = tr!.settled
     } catch {
       out = { result: { ok: false, reason: 'no-converge' }, t: tr!.t }
     }
     io.post({ type: 'frame', seq, result: out.result, t: out.t })
+    return settled
   }
   function tick() {
     cancel = null
     const t = io.now()
     const dt = Math.max(0, (t - last) / 1000)
     last = t
-    publish(dt)
-    cancel = io.schedule(tick, FRAME_MS)
+    // A settled circuit posts this last frame and goes idle: run / discharge / resume start the clock again.
+    if (!publish(dt)) cancel = io.schedule(tick, FRAME_MS)
   }
   function stop() {
     cancel?.()
@@ -79,6 +83,7 @@ export function createWorkerLoop(io: {
           tr.discharge(m.id)
           if (paused) publish(0)
           else if (cancel) { stop(); tick() }
+          else { start(); publish(0) } // idle (settled): the emptied capacitor moves again
           break
         case 'pause':
           paused = true

@@ -6,6 +6,23 @@ import type { Netlist, SolveResult } from './types'
 /** The most simulated time one `advance` call runs. Anything beyond it is dropped, so a stall never bursts. */
 export const MAX_ADVANCE_S = 0.05
 
+/** A part's state that moves less than this in a call (volts, for a capacitor) counts as standing still. */
+export const SETTLED_EPS = 1e-6
+
+/** The largest change of any stored value between two states (Infinity when the parts or a non-number value differ). */
+export function stateShift(a: Record<string, unknown>, b: Record<string, unknown>): number {
+  const ka = Object.keys(a)
+  if (ka.length !== Object.keys(b).length) return Infinity
+  let max = 0
+  for (const k of ka) {
+    const x = a[k]
+    const y = b[k]
+    if (typeof x === 'number' && typeof y === 'number') max = Math.max(max, Math.abs(x - y))
+    else if (x !== y) return Infinity
+  }
+  return max
+}
+
 const H = TRANSIENT_STEP_S
 const EPS = 1e-9 // in steps: absorbs float noise so 12 ms of 4 ms steps is 3 steps, not 2.9999999
 
@@ -36,6 +53,7 @@ export class Transient {
   private remainder = 0 // seconds, always below one step
   private last: SolveResult | null = null // the result for the current state, while nothing has changed
   private warm: Record<string, number> | undefined
+  private still = false
 
   constructor(net: Netlist, initial?: Record<string, number>) {
     this.net = net
@@ -52,6 +70,14 @@ export class Transient {
     return this.steps * H
   }
 
+  /**
+   * True when the last `advance` took whole steps, they all succeeded and no stored value moved by 1 µV: nothing will
+   * change until `setNetlist` or `discharge`, so a caller may stop its clock. Never true before a first step.
+   */
+  get settled(): boolean {
+    return this.still
+  }
+
   /** Swaps the circuit: surviving reactive parts keep their state, the rest are dropped. */
   setNetlist(net: Netlist): void {
     const ids = new Set(reactiveIds(net))
@@ -60,6 +86,7 @@ export class Transient {
     this.state = kept
     this.net = net
     this.last = null
+    this.still = false
   }
 
   /** Empties one part (unknown id: nothing happens). */
@@ -67,6 +94,7 @@ export class Transient {
     if (!Object.prototype.hasOwnProperty.call(this.state, partId)) return
     this.state = { ...this.state, [partId]: 0 }
     this.last = null
+    this.still = false
   }
 
   /**
@@ -83,6 +111,7 @@ export class Transient {
     let result: SolveResult | null = null
     let failed = false
     let done = 0
+    const before = this.state
     for (let k = 0; k < n; k++) {
       let step: { result: SolveResult; state: Record<string, unknown> }
       try {
@@ -100,6 +129,7 @@ export class Transient {
       done++
     }
     this.steps += done
+    if (done > 0 || failed) this.still = !failed && stateShift(before, this.state) < SETTLED_EPS
     if (result !== null) this.last = result // a failure stays shown until something changes
     this.remainder = failed ? 0 : Math.max(0, total - n * H)
     if (result === null) {

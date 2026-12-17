@@ -395,3 +395,48 @@ describe('time mode: solvedNet, stale frames, dispose', () => {
     expect(clock.scheduled).toBe(false)
   })
 })
+
+describe('main-thread fallback: a settled circuit idles', () => {
+  const failed = (net: Netlist) => {
+    const clock = manual()
+    const sim = createSimulation(() => {}, undefined, clock)
+    sim.fail()
+    sim.request(net)
+    return { clock, sim }
+  }
+
+  it('keeps scheduling while the capacitor charges, stops once it has settled, and discharge wakes it', () => {
+    const { clock, sim } = failed(rcNet())
+    for (let i = 0; i < 20; i++) { clock.frame(33); expect(clock.scheduled).toBe(true) }
+    for (let i = 0; i < 400 && clock.scheduled; i++) clock.frame(33)
+    expect(clock.scheduled).toBe(false)
+    const settledV = volts(sim.result.value)
+    expect(settledV).toBeGreaterThan(8.99)
+    sim.discharge('C')
+    expect(volts(sim.result.value)).toBeLessThan(0.5)
+    expect(clock.scheduled).toBe(true)
+    clock.frame(33)
+    expect(volts(sim.result.value)).toBeGreaterThan(0)
+    expect(clock.scheduled).toBe(true)
+  })
+
+  it('an edit and a resume wake an idle loop; a paused loop is not woken by a discharge', () => {
+    const { clock, sim } = failed(rcNet())
+    for (let i = 0; i < 400 && clock.scheduled; i++) clock.frame(33)
+    expect(clock.scheduled).toBe(false)
+    sim.request(rcNet())
+    expect(clock.scheduled).toBe(true)
+    for (let i = 0; i < 400 && clock.scheduled; i++) clock.frame(33)
+    sim.pause()
+    sim.discharge('C')
+    expect(clock.scheduled).toBe(false)
+    sim.resume()
+    expect(clock.scheduled).toBe(true)
+  })
+
+  it('a lone unwired capacitor idles', () => {
+    const { clock } = failed({ parts: [{ id: 'C', kind: 'capacitor', nodes: { a: 'x', b: 'n' }, params: { farads: 100e-6 } }] })
+    for (let i = 0; i < 5; i++) clock.frame(33)
+    expect(clock.scheduled).toBe(false)
+  })
+})

@@ -186,8 +186,8 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'It fills up while a battery pushes current into it. Connect it with the + leg toward the positive side. Backwards, it breaks.',
     },
     try: {
-      es: 'Prueba: conéctalo a una pila y mira cómo se llena. Luego toca el botón de vaciar. ¿Qué pasa?',
-      en: 'Try: connect it to a battery and watch it fill up. Then tap the empty button. What happens?',
+      es: 'Prueba: conéctalo a una pila con una resistencia de 10 kΩ y mira cómo se llena. Luego toca el botón de vaciar.',
+      en: 'Try: connect it to a battery with a 10 kΩ resistor and watch it fill up. Then tap the empty button.',
     },
     unitsNote: {
       es: 'Se mide en microfaradios (µF). Aguanta hasta 16 voltios (V): con más voltaje, se estropea.',

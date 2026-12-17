@@ -210,3 +210,31 @@ describe('Transient', () => {
     expect(run()).toEqual(run())
   })
 })
+
+describe('Transient.settled', () => {
+  it('is false while charging and before a first whole step, true once nothing moves, false again after discharge or an edit', () => {
+    const tr = new Transient(rc)
+    expect(tr.settled).toBe(false)
+    tr.advance(0.001) // no whole step yet
+    expect(tr.settled).toBe(false)
+    tr.advance(0.033)
+    expect(tr.settled).toBe(false)
+    for (let i = 0; i < 400 && !tr.settled; i++) tr.advance(0.033)
+    expect(tr.settled).toBe(true)
+    tr.advance(0.001) // a sub-step call keeps the verdict
+    expect(tr.settled).toBe(true)
+    tr.discharge('C')
+    expect(tr.settled).toBe(false)
+    tr.advance(0.033)
+    expect(tr.settled).toBe(false)
+    for (let i = 0; i < 400 && !tr.settled; i++) tr.advance(0.033)
+    tr.setNetlist(rc)
+    expect(tr.settled).toBe(false)
+  })
+
+  it('is never true for a failing step', () => {
+    const tr = new Transient({ parts: [{ id: 'X', kind: 'nope' as never, nodes: { a: 'p', b: 'n' }, params: {} }, cap('C', 'p', 'n')] })
+    tr.advance(0.033)
+    expect(tr.settled).toBe(false)
+  })
+})

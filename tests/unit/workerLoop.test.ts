@@ -158,4 +158,61 @@ describe('createWorkerLoop', () => {
     // A fresh Transient does not throw on construction: its first frame is the engine's not-ok answer.
     expect(r2.frames()[0].result.ok).toBe(false)
   })
+
+  describe('a settled circuit idles', () => {
+    const lone: Netlist = { parts: [{ id: 'C', kind: 'capacitor', nodes: { a: 'x', b: 'n' }, params: { farads: 100e-6 } }] }
+
+    it('keeps ticking while the capacitor is still charging', () => {
+      const r = rig()
+      r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+      for (let i = 0; i < 20; i++) { r.advance(FRAME_MS); expect(r.live).toBe(1) }
+    })
+
+    it('posts its last frame and stops scheduling once nothing moves; discharge brings the frames back', () => {
+      const r = rig()
+      r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+      for (let i = 0; i < 400 && r.live > 0; i++) r.advance(FRAME_MS)
+      expect(r.live).toBe(0)
+      const n = r.frames().length
+      expect(vc(r.frames().at(-1)!)).toBeGreaterThan(8.99)
+      r.skip(5000)
+      expect(r.frames()).toHaveLength(n)
+      r.loop.handle({ type: 'discharge', id: 'C' })
+      expect(vc(r.frames().at(-1)!)).toBeLessThan(0.5)
+      expect(r.live).toBe(1)
+      r.advance(FRAME_MS)
+      expect(vc(r.frames().at(-1)!)).toBeGreaterThan(vc(r.frames().at(-2)!))
+      expect(r.live).toBe(1)
+    })
+
+    it('a run (an edit) and a resume wake an idle loop, with one timer chain', () => {
+      const r = rig()
+      r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+      for (let i = 0; i < 400 && r.live > 0; i++) r.advance(FRAME_MS)
+      expect(r.live).toBe(0)
+      r.loop.handle({ type: 'run', seq: 2, netlist: { parts: [...rc.parts.slice(0, 2), { ...rc.parts[2], params: { farads: 470e-6 } }] } })
+      expect(r.live).toBe(1)
+      for (let i = 0; i < 400 && r.live > 0; i++) r.advance(FRAME_MS)
+      expect(r.live).toBe(0)
+      r.loop.handle({ type: 'pause' })
+      r.loop.handle({ type: 'resume' })
+      expect(r.live).toBe(1)
+    })
+
+    it('a lone unwired capacitor idles after a couple of frames', () => {
+      const r = rig()
+      r.loop.handle({ type: 'run', seq: 1, netlist: lone })
+      for (let i = 0; i < 5; i++) r.advance(FRAME_MS)
+      expect(r.live).toBe(0)
+    })
+
+    it('a paused loop stays stopped, and an idle one does not wake by itself', () => {
+      const r = rig()
+      r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+      r.loop.handle({ type: 'pause' })
+      expect(r.live).toBe(0)
+      r.loop.handle({ type: 'discharge', id: 'C' })
+      expect(r.live).toBe(0)
+    })
+  })
 })
