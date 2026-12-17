@@ -54,6 +54,7 @@ export class Transient {
   private last: SolveResult | null = null // the result for the current state, while nothing has changed
   private warm: Record<string, number> | undefined
   private still = false
+  private latches: string[] | null = null // the ids of `net`'s latch parts, built on first use and dropped with the topology
   private topology: Topology | null = null // the topology of `net`, built on the first step and dropped when the netlist changes
 
   constructor(net: Netlist, initial?: Record<string, number>) {
@@ -87,6 +88,7 @@ export class Transient {
     this.state = kept
     this.net = net
     this.topology = null
+    this.latches = null
     this.last = null
     this.still = false
   }
@@ -116,7 +118,7 @@ export class Transient {
     let failed = false
     let done = 0
     const before = this.state
-    const latches = this.latchIds()
+    const latches = (this.latches ??= this.latchIds())
     let flips = 0
     for (let k = 0; k < n; k++) {
       let step: { result: SolveResult; state: Record<string, unknown> }
@@ -155,6 +157,6 @@ export class Transient {
 
   /** The ids of the parts whose state is a latch. */
   private latchIds(): string[] {
-    return partsOf(this.net).filter(isReactive).filter((p) => MODELS[p.kind].reactive?.discrete === true).map((p) => String(p.id))
+    return partsOf(this.net).filter(isReactive).filter((p) => MODELS[p.kind].reactive?.discrete).map((p) => String(p.id))
   }
 }

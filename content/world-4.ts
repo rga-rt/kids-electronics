@@ -1,18 +1,11 @@
-// World 4, "Tiempo". Spanish is written first, directly in neutral Latin American Spanish; English is written
-// separately. Guided steps and hints are at most 25 words. `{name}` is the kid's name (see content/schema.ts).
-// Everything runs on 9 V. A capacitor leaves the tray at the size its project needs (see the tray constants below).
-// The trays match the hand-built circuits in tests/unit/fixtures/world4-docs.ts, and the
-// numbers (blink rates, how long a LED stays lit) were measured with a real `Transient`, not worked out on paper:
-//   w4-p1  330 Ω and 1000 µF light the LED for about 1 s while it fills (a hold of 1.5 s or more would not come of that).
-//          1 kΩ and 1000 µF keep the LED lit about 2 s after the switch opens (range 1.5 to 4 s).
-//   w4-p2  1 kΩ, 10 kΩ and 100 µF blink at 0.7 Hz. A 10 µF capacitor makes it about 6.5 Hz (more than 3).
-//   w4-p3  330 Ω, 330 Ω and 470 µF warble at 3 Hz. A 1 kΩ first resistor makes it 1.8 Hz (1.7 to 2.6).
-//   w4-p4  330 Ω, a 1 kΩ knob and 1000 µF: the knob in the middle blinks at 1 Hz, near its left end at 3 Hz and a
-//          little further along at 2 Hz (1.6 to 2.6). A knob end is avoided: it is very touchy there.
-//   w4-p5  10 kΩ and 100 µF hold the light about 0.8 s after a quick press. Four 10 kΩ in a row hold it about 4 s
-//          (3 to 6). One 10 kΩ with 470 µF holds 5.05 s after a 0.1 s tap, 4.95 s after 0.2 s, 4.85 s after 0.3 s and 4.2 s after 1 s,
-//          so it passes too (the range was widened from 5 s for it). The longer the press, the shorter the hold, because the
-//          capacitor fills while the button is down.
+// World 4, "Tiempo". Spanish is written first, in neutral Latin American Spanish; English separately. Steps and hints are at most
+// 25 words. `{name}` is the kid's name. Everything runs on 9 V. A capacitor leaves the tray at the size its project needs.
+// Measured with a real `Transient` (tests/unit/fixtures/world4-docs.ts builds each circuit):
+//   w4-p1  330 Ω + 1000 µF light the LED about 1 s while it fills; 1 kΩ + 1000 µF keep it lit about 2 s after the switch opens (1.5 to 4 s).
+//   w4-p2  1 kΩ, 10 kΩ, 100 µF blink at 0.7 Hz; with 10 µF at 6.5 Hz (more than 3).
+//   w4-p3  330 Ω, 330 Ω, 470 µF warble at 3 Hz; a 1 kΩ first resistor gives 1.8 Hz (1.7 to 2.6).
+//   w4-p4  330 Ω, a 1 kΩ knob, 1000 µF: knob in the middle 1 Hz, near its left end 3 Hz, a little further 2 Hz (1.6 to 2.6); the very end is avoided.
+//   w4-p5  10 kΩ + 100 µF hold about 0.8 s after a quick press; four 10 kΩ in a row about 4 s, one 10 kΩ + 470 µF about 5 s (3 to 6).
 import type { Project } from './schema'
 import type { TrayItem } from '../lib/circuit/doc'
 
@@ -365,8 +358,8 @@ export const WORLD_4: Project[] = [
           en: 'Resistors in a row add up their ohms. Try more 10 kΩ resistors, then press and let go quickly.',
         },
         {
-          es: 'Entre el + y las patas 6 y 7, pon cuatro resistencias de 10 kΩ en fila. También sirve un capacitor de 470 µF.',
-          en: 'Between the + and pins 6 and 7, put four 10 kΩ resistors in a row. A 470 µF capacitor works too.',
+          es: 'Entre el + y las patas 6 y 7, pon cuatro resistencias de 10 kΩ en fila. También sirve un capacitor de 470 µF: tócalo para cambiar su tamaño.',
+          en: 'Between the + and pins 6 and 7, put four 10 kΩ resistors in a row. A 470 µF capacitor works too: tap it to change its size.',
         },
       ],
     },

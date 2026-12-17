@@ -2,7 +2,7 @@
 // Pure and engine-free: the player computes the levels and feeds them in; scripted levels test it.
 import type { TimeCheck } from '../content/schema'
 
-/** An output is "on" above this level and "off" below LEVEL_OFF; in between it keeps its last state (hysteresis). */
+/** An output is "on" above this level and "off" below LEVEL_OFF (LIT_MIN: the level a part counts as lit); in between it keeps its last state (hysteresis). */
 export const LEVEL_ON = 0.15
 export const LEVEL_OFF = 0.05
 /** The intervals between the last rising edges (up to REGULAR_GAPS of them) must each lie within this fraction of their mean: a real
@@ -38,7 +38,7 @@ function blinkJudge(check: Extract<TimeCheck, { type: 'blinks' }>): Judge {
   /** The times of the last REGULAR_GAPS + 1 rising edges that followed an observed "off". */
   const rises: number[] = []
   return {
-    // The collected edges are void and the next clean frame is a fresh baseline (a start in "on" is no edge).
+    // The collected edges are void and the next clean frame is a fresh baseline.
     flicker() {
       rises.length = 0
       on = null

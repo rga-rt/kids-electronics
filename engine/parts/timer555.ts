@@ -47,9 +47,9 @@ const reactive: ReactiveHook<Latch> = {
   result(p, v, _h, state) {
     const q = latch(state)
     const vcc = v(pinNode(p, 'vcc'))
-    const voltage = vcc - v(pinNode(p, 'gnd'))
-    const vout = v(pinNode(p, 'out'))
-    const outCurrent = q === 1 ? (vcc - vout) / TIMER_OUT_OHMS : (v(pinNode(p, 'gnd')) - vout) / TIMER_OUT_OHMS
+    const gnd = v(pinNode(p, 'gnd'))
+    const voltage = vcc - gnd
+    const outCurrent = ((q === 1 ? vcc : gnd) - v(pinNode(p, 'out'))) / TIMER_OUT_OHMS
     const current = voltage / TIMER_DRAIN_OHMS + outCurrent
     return { current, voltage, power: Math.abs(voltage * current), out: q }
   },
@@ -62,6 +62,7 @@ export const timer555: PartModel = {
     stampChip(p, s, 0)
   },
   result(p, v) {
+    // The DC solve is the idle chip: latch 0. `h` (Infinity) is not read by `result`.
     return reactive.result(p, v, Infinity, 0)
   },
   reactive,

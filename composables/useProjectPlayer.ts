@@ -2,10 +2,10 @@
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
-import { evaluate as defaultEvaluate, findChecks, readingMeets, walkChecks } from '../lib/checks'
+import { evaluate as defaultEvaluate, findChecks, outputLevels, readingMeets, walkChecks } from '../lib/checks'
 import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
-import { isActive, derive, type OutputKind } from '../engine/derive'
+import { isActive, type OutputKind } from '../engine/derive'
 import { createTimeWatch, type TimeWatch } from '../lib/timeChecks'
 import type { Check, Project, TimeCheck } from '../content/schema'
 import type { CircuitDoc, TrayItem } from '../lib/circuit/doc'
@@ -180,8 +180,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     readings = []
     nudge.reset()
     weak.reset()
-    for (const w of watches.values()) w.reset()
-    watches.clear()
+    watches.clear() // rebuilt on demand by `watchOf`
     watchedKey = ''
     keyedNet = null
   }
@@ -292,7 +291,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
       keyedNet = raw
       const key = JSON.stringify(raw)
       if (key !== watchedKey) {
-        for (const w of watches.values()) w.reset()
+        watches.clear() // the circuit changed: every measurement starts over (`watchOf` rebuilds them)
         watchedKey = key
       }
     }
@@ -302,7 +301,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     const levels = new Map<OutputKind, number[]>()
     for (const c of checks) {
       if (!levels.has(c.kind)) {
-        levels.set(c.kind, good ? answered.parts.filter((p) => p.kind === c.kind).map((p) => (good.parts[p.id] ? derive(p, good.parts[p.id]!).lit : 0)) : [])
+        levels.set(c.kind, outputLevels(answered, c.kind, good))
       }
       watchOf(c).feed(levels.get(c.kind)!, t, ok, flicker)
     }

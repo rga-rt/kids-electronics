@@ -5,7 +5,7 @@ import { derive, isActive, isLightKind } from '../engine/derive'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, SolveResult } from '../engine/types'
 import type { DiscoveryId } from '../content/discoveries'
-import { evaluate } from './checks'
+import { evaluate, outputLevels } from './checks'
 import { createTimeWatch } from './timeChecks'
 import type { CircuitDoc } from './circuit/doc'
 import type { Reading } from './meter'
@@ -195,7 +195,7 @@ export function createDiscoveryTracker() {
     if (!clockTimed || o.t === undefined) return false
     const good = o.result?.ok ? o.result : null
     CLOCK_KINDS.forEach((kind, i) => {
-      const levels = good ? o.net.parts.filter((p) => p.kind === kind).map((p) => (good.parts[p.id] ? derive(p, good.parts[p.id]!).lit : 0)) : []
+      const levels = outputLevels(o.net, kind, good)
       clockWatches[i]!.feed(levels, o.t!, good !== null, o.flicker === true)
     })
     return clockWatches.some((w) => w.passed())
@@ -232,7 +232,7 @@ export function createDiscoveryTracker() {
       // Before the first rewiring, whatever becomes true was made by presses and slides: it counts only once seen false and true again.
       if (!edited) for (const id of now) stale.add(id)
 
-      if (!edited) return [] // nothing has been earned yet: `out` is still empty here
+      if (!edited) return []
       if (ticked) earn('clock')
 
       if (o.reading) {
