@@ -1,9 +1,8 @@
 // What each kind of part is on the workbench: its size, where its pins sit and the values a kid can switch
 // it between. How it behaves electrically is in engine/parts (same pin names); its art is in
 // components/workbench/partArt.
-import { KNOB_OHMS } from '../../engine/models'
+import { CAP_FARADS, KNOB_OHMS } from '../../engine/models'
 import { BATTERY_VOLTAGES } from '../../engine/types'
-import { CAP_FARADS } from '../../engine/models'
 import type { PlaceableKind } from './doc'
 import type { PartParams } from '../../engine/types'
 import { SLIDE_READ, type SlideKey } from './slide'

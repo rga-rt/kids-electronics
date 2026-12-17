@@ -7,13 +7,31 @@ import Tray from '~/components/workbench/Tray.vue'
 import PartView from '~/components/workbench/PartView.vue'
 import { useWorkbenchStore } from '~/stores/workbench'
 import { FREE_PLAY_TRAY } from '~/content/parts'
-import type { PlacedPart } from '~/lib/circuit/doc'
+import type { CircuitDoc, PlacedPart } from '~/lib/circuit/doc'
 
 const spy = vi.hoisted(() => ({ discharge: vi.fn() }))
 vi.mock('~/composables/useMotion', () => ({ useMotion: () => ({ reduced: ref(false) }) }))
+// Like fixtures/sync-simulation, plus a time loop: a 'run' is answered at once with a first frame and a second one a
+// simulated second later, from a real Transient (what the worker streams).
 vi.mock('~/composables/useSimulation', async () => {
-  const { useSimulation } = await import('./fixtures/sync-simulation')
-  return { useSimulation: () => { const sim = useSimulation(); sim.discharge = spy.discharge; return sim } }
+  const { createSimulation } = await vi.importActual<typeof import('~/composables/useSimulation')>('~/composables/useSimulation')
+  const { solve } = await import('~/engine/solve')
+  const { Transient } = await import('~/engine/transient')
+  return {
+    useSimulation: () => {
+      const sim = createSimulation((m) => {
+        if (m.type === 'solve') sim.receive({ type: 'result', seq: m.seq, result: solve(m.netlist) } as never)
+        else if (m.type === 'run') {
+          const tr = new Transient(m.netlist)
+          sim.receive({ type: 'frame', seq: m.seq, ...tr.advance(0) } as never)
+          for (let i = 0; i < 20; i++) tr.advance(0.05)
+          sim.receive({ type: 'frame', seq: m.seq, ...tr.advance(0) } as never)
+        }
+      })
+      sim.discharge = spy.discharge
+      return sim
+    },
+  }
 })
 
 const cap = (farads = 100e-6): PlacedPart => ({ id: 'C', kind: 'capacitor', x: 300, y: 200, rotation: 0, params: { farads } })
@@ -68,7 +86,6 @@ describe('capacitor in play', () => {
     await flushPromises()
     const btn = w.find('[data-action="empty"]')
     expect(btn.attributes('aria-label')).toBe('Vaciar el capacitor')
-    expect(Number(btn.find('[data-hit]').attributes('data-hit-r')) * 2).toBeGreaterThanOrEqual(44 / 2)
     await btn.trigger('click')
     expect(spy.discharge).toHaveBeenCalledTimes(1)
     expect(spy.discharge).toHaveBeenCalledWith('C')
@@ -76,10 +93,44 @@ describe('capacitor in play', () => {
     expect(spy.discharge).toHaveBeenCalledTimes(2)
   })
   it('has no empty button on other parts', async () => {
-    const { w, store } = await render([{ ...cap(), kind: 'resistor', params: { ohms: 330 } }])
-    store.selectedId = 'C'
+    const { w, store } = await render([{ ...cap(), id: 'R', kind: 'resistor', params: { ohms: 330 } }])
+    store.selectedId = 'R'
     await flushPromises()
     expect(w.find('[data-action="empty"]').exists()).toBe(false)
+  })
+  it('has no empty button while the capacitor is popped', async () => {
+    const { w, store } = await render([cap()])
+    store.selectedId = 'C'
+    store.health.C = { overloadedMs: 0, popped: true }
+    await flushPromises()
+    expect(w.find('[data-part-id="C"]').attributes('data-state')).toBe('popped')
+    expect(w.find('[data-action="repair"]').exists()).toBe(true)
+    expect(w.find('[data-action="empty"]').exists()).toBe(false)
+  })
+  it('fills from a battery as frames arrive: data-charge rises above 0.00', async () => {
+    const doc: CircuitDoc = {
+      parts: [{ id: 'B', kind: 'battery', x: 100, y: 200, rotation: 0, params: { voltage: 9 } }, cap()],
+      wires: [{ id: 'w1', from: 'B:a', to: 'C:a' }, { id: 'w2', from: 'C:b', to: 'B:b' }],
+    }
+    const { w } = await render([], {})
+    useWorkbenchStore().loadDoc(doc)
+    await flushPromises()
+    const charge = Number(w.find('[data-part-id="C"]').attributes('data-charge'))
+    expect(charge).toBeGreaterThan(0.3)
+    expect(charge).toBeLessThanOrEqual(1)
+  })
+  it('the empty button is as big as the other selection buttons, at least 44 px across', async () => {
+    const proto = (window as unknown as { SVGSVGElement: { prototype: Record<string, unknown> } }).SVGSVGElement.prototype
+    const orig = proto.getScreenCTM
+    proto.getScreenCTM = () => ({ a: 0.5, b: 0, c: 0, d: 0.5, e: 0, f: 0, inverse: () => ({ a: 2, b: 0, c: 0, d: 2, e: 0, f: 0 }) })
+    try {
+      const { w, store } = await render([cap()])
+      store.selectedId = 'C'
+      await flushPromises()
+      const hit = (a: string) => Number(w.find(`[data-action="${a}"] [data-hit]`).attributes('data-hit-r'))
+      expect(hit('empty')).toBe(hit('rotate'))
+      expect(hit('empty') * 2 * 0.5).toBeGreaterThanOrEqual(44)
+    } finally { proto.getScreenCTM = orig }
   })
   it('the value button steps the capacitance and the card shows es text', async () => {
     const { w, store } = await render([cap(10e-6)], { showUnits: true })
