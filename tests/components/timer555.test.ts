@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { ref } from 'vue'
 import { mountSuspended } from '@nuxt/test-utils/runtime'
 import { flushPromises } from '@vue/test-utils'
@@ -90,6 +90,12 @@ describe('555 glyph', () => {
     expect(w.findAll('[data-pin-label]').map((t) => t.text()).sort()).toEqual(['1', '2', '3', '6', '7', '8'])
     expect(w.html()).not.toMatch(/animate|animation/)
   })
+  it('keeps its leg tips (with their round caps) inside the tray viewBox, which is 60 wide on each side', async () => {
+    const w = await mountSuspended(PartView, { props: { ...props, out: false }, attachTo: document.createElementNS('http://www.w3.org/2000/svg', 'svg') as never })
+    const legs = w.find('path[stroke-linecap="round"]')
+    const xs = [...legs.attributes('d')!.matchAll(/[MH](-?\d+)/g)].map((m) => Math.abs(Number(m[1])))
+    expect(Math.max(...xs) + Number(legs.attributes('stroke-width')) / 2).toBeLessThanOrEqual(60)
+  })
   it('does not put data-out on other parts', async () => {
     const w = await mountSuspended(PartView, { props: { part: { ...chip('R'), kind: 'resistor', params: { ohms: 330 } }, lit: 0, state: 'ok' } })
     expect(w.find('[data-part-id="R"]').attributes('data-out')).toBeUndefined()
@@ -133,6 +139,27 @@ describe('555 on the workbench', () => {
     expect(w.find('[data-action="value"]').exists()).toBe(false)
     expect(store.netlist.parts.some((p) => p.id === 'U')).toBe(false)
   })
+  describe('overload through the real health ticker', () => {
+    afterEach(() => vi.useRealTimers())
+    it('a 555 on a backwards 9 V battery overloads, then pops, and offers the repair button', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'requestAnimationFrame', 'cancelAnimationFrame', 'performance'] })
+      const backwards: CircuitDoc = {
+        parts: [part('B', 'battery', 60, { voltage: 9 }), chip()],
+        wires: [wire('B:a', 'U:gnd'), wire('B:b', 'U:vcc')],
+      }
+      const { w, store } = await render(backwards)
+      const state = () => w.find('[data-part-id="U"]').attributes('data-state')
+      expect(state()).toBe('overloaded')
+      await vi.advanceTimersByTimeAsync(1000)
+      await flushPromises()
+      expect(state()).toBe('popped')
+      expect(store.health.U?.popped).toBe(true)
+      store.selectedId = 'U'
+      await flushPromises()
+      expect(w.find('[data-action="repair"]').exists()).toBe(true)
+      expect(store.netlist.parts.some((p) => p.id === 'U')).toBe(false)
+    })
+  })
   it('shows the 555 card in Spanish with the pins and the 16 V limit', async () => {
     const { w, store } = await render({ parts: [chip()], wires: [] }, { showUnits: true })
     store.selectedId = 'U'
@@ -141,6 +168,17 @@ describe('555 on the workbench', () => {
     expect(text).toContain('Temporizador 555')
     for (const pin of ['1 GND', '2 TRIG', '3 OUT', '6 THR', '7 DIS', '8 VCC']) expect(text).toContain(pin)
     expect(text).toContain('16 V')
+    expect(text).toContain('Necesita 9 V')
+    expect(text).toContain('4,5 V')
+  })
+  it('says it needs 9 V and sleeps below 4,5 V with the units switch off too, es and en', async () => {
+    const { w, store } = await render({ parts: [chip()], wires: [] }, { showUnits: false })
+    store.selectedId = 'U'
+    await flushPromises()
+    const text = w.find('[data-component-card]').text()
+    expect(text).toContain('Necesita 9 V')
+    expect(text).toContain('4,5 V')
+    expect(text).not.toContain('16 V')
   })
   it('reloads a saved circuit with a 555 from its doc alone (the latch is not saved)', async () => {
     const { store } = await render(astable)

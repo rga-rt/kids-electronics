@@ -6,7 +6,7 @@ defineProps<{ lit?: number; closed?: boolean; out?: boolean }>()
 </script>
 
 <template>
-  <path d="M-60 -44 H-42 M-60 0 H-42 M-60 44 H-42 M42 -44 H60 M42 0 H60 M42 44 H60" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" />
+  <path d="M-57 -44 H-42 M-57 0 H-42 M-57 44 H-42 M42 -44 H57 M42 0 H57 M42 44 H57" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" />
   <rect x="-42" y="-52" width="84" height="104" rx="10" fill="var(--yellow)" fill-opacity=".18" stroke="var(--yellow)" stroke-width="4" filter="url(#neon)" />
   <path d="M-10 -52 A10 10 0 0 0 10 -52" fill="var(--night)" stroke="var(--yellow)" stroke-width="4" />
   <!-- The OUT leg's glow. -->

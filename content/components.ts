@@ -201,16 +201,16 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'A 555 is a tiny clock that makes a light blink or a sound beep by itself, set by a resistor and a capacitor.',
     },
     does: {
-      es: 'Patas: 1 GND, 2 TRIG, 3 OUT, 6 THR, 7 DIS, 8 VCC. La luz o el pitido van en OUT.',
-      en: 'Pins: 1 GND, 2 TRIG, 3 OUT, 6 THR, 7 DIS, 8 VCC. Connect the light or the buzzer to OUT.',
+      es: 'Patas: 1 GND, 2 TRIG, 3 OUT, 6 THR, 7 DIS, 8 VCC. La luz o el pitido van en OUT. Necesita 9 V.',
+      en: 'Pins: 1 GND, 2 TRIG, 3 OUT, 6 THR, 7 DIS, 8 VCC. Connect the light or the buzzer to OUT. It needs 9 V.',
     },
     try: {
-      es: 'Prueba: conecta una pila de 9 V y un LED con su resistencia en OUT. ¿Qué le falta para parpadear?',
-      en: 'Try: connect a 9 V battery and an LED with its resistor to OUT. What does it need to blink?',
+      es: 'Prueba: pon una pila de 9 V y un LED con su resistencia en OUT. Con menos de unos 4,5 V se duerme.',
+      en: 'Try: use a 9 V battery and an LED with its resistor on OUT. Below about 4.5 V it goes to sleep.',
     },
     unitsNote: {
-      es: 'Necesita 9 V: con menos de unos 4,5 V se duerme. Aguanta hasta 16 V. Con la pila al revés se estropea.',
-      en: 'It needs 9 V: below about 4.5 V it sleeps. It can take up to 16 V. With the battery backwards, it breaks.',
+      es: 'Aguanta hasta 16 V. Con la pila al revés se estropea.',
+      en: 'It can take up to 16 V. With the battery backwards, it breaks.',
     },
   },
   ldr: {

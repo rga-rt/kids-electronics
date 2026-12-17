@@ -106,12 +106,14 @@ describe('555 in free play', () => {
       expect(c.does.es).toContain(pin)
       expect(c.does.en).toContain(pin)
     }
-    expect(c.unitsNote!.es).toMatch(/9 V/)
-    expect(c.unitsNote!.es).toMatch(/4,5 V/)
-    expect(c.unitsNote!.es).toMatch(/16 V/)
-    expect(c.unitsNote!.en).toMatch(/9 V/)
-    expect(c.unitsNote!.en).toMatch(/4\.5 V/)
-    expect(c.unitsNote!.en).toMatch(/16 V/)
+    // The working voltage is always visible (does and try, no units switch needed); the units note keeps the limit.
+    for (const l of ['es', 'en'] as const) {
+      expect(c.does[l]).toMatch(/9 V/)
+      expect(c.try[l]).toMatch(/9 V/)
+      expect(c.try[l]).toMatch(l === 'es' ? /4,5 V.*se duerme/ : /4\.5 V.*sleep/)
+      expect(c.unitsNote![l]).toMatch(/16 V/)
+      expect(c.unitsNote![l]).not.toMatch(/4[,.]5/)
+    }
     expect(c.unitsNote!.es).toMatch(/al revés/)
     expect(c.unitsNote!.en).toMatch(/backwards/)
   })
