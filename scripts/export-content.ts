@@ -1,6 +1,6 @@
 // Writes the Spanish text of each world to docs/content-review/world-<n>-es.md, and the discovery badges to
 // docs/content-review/discoveries-es.md (Spanish and English side by side), and the World 1 skip offer to
-// docs/content-review/skip-world-1-es.md, and the progress-code (backup) screens to docs/content-review/backup-es.md, for review.
+// docs/content-review/skip-world-1-es.md, and the progress-code (backup) screens to docs/content-review/backup-es.md, and the capacitor's card and labels to docs/content-review/capacitor-es.md, for review.
 // Run with: npx tsx scripts/export-content.ts
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -194,3 +194,40 @@ function exportBackup() {
 }
 
 exportBackup()
+
+// The capacitor's texts (card, button labels, units), in Spanish and English: what Gino reads to check the Spanish.
+function exportCapacitor() {
+  const out = resolve(root, 'docs/content-review/capacitor-es.md')
+  const card = COMPONENT_CARDS.capacitor
+  const fmt = (lang: 'es' | 'en') => (key: string, named: Record<string, unknown> = {}): string => {
+    const msg = key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], lang === 'es' ? es : en)
+    return String(msg).replace(/\{(\w+)\}/g, (_, n: string) => String(named[n]))
+  }
+  const row = (label: string, get: (l: 'es' | 'en') => string): string[] => [`- **${label}**`, `  - ES: ${get('es')}`, `  - EN: ${get('en')}`]
+  const lines: string[] = [
+    '# Capacitor (texto para revisión)',
+    '',
+    'La tarjeta de la pieza, los botones de la pieza seleccionada y las unidades. Cada texto de la tarjeta tiene como máximo 25 palabras.',
+    '',
+    '## Tarjeta',
+    '',
+    ...row('Nombre', (l) => card.name[l]),
+    ...row('Qué es', (l) => card.what[l]),
+    ...row('Qué hace', (l) => card.does[l]),
+    ...row('Prueba', (l) => card.try[l]),
+    ...row('Unidades', (l) => card.unitsNote![l]),
+    '',
+    '## Botones y unidades',
+    '',
+    ...row('Nombre en la bandeja', (l) => fmt(l)('parts.capacitor')),
+    ...row('Botón del tamaño (ejemplo con 100 µF)', (l) => fmt(l)('actions.capacitance', { value: fmt(l)('units.microfarads', { value: 100 }) })),
+    ...row('Botón de vaciar', (l) => fmt(l)('actions.empty')),
+    ...row('Unidad', (l) => fmt(l)('units.microfarads', { value: '{valor}' })),
+    '',
+  ]
+  mkdirSync(dirname(out), { recursive: true })
+  writeFileSync(out, lines.join('\n'))
+  console.log(`Wrote ${out}`)
+}
+
+exportCapacitor()
