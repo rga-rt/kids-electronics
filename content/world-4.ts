@@ -1,6 +1,6 @@
 // World 4, "Tiempo". Spanish is written first, directly in neutral Latin American Spanish; English is written
 // separately. Guided steps and hints are at most 25 words. `{name}` is the kid's name (see content/schema.ts).
-// Everything runs on 9 V. A capacitor leaves the tray at 100 µF, so the steps that need another size say so.
+// Everything runs on 9 V. A capacitor leaves the tray at the size its project needs (see the tray constants below).
 // The trays match the hand-built circuits in tests/unit/fixtures/world4-docs.ts, and the
 // numbers (blink rates, how long a LED stays lit) were measured with a real `Transient`, not worked out on paper:
 //   w4-p1  330 Ω and 1000 µF light the LED for about 1 s while it fills (a hold of 1.5 s or more would not come of that).
@@ -10,7 +10,9 @@
 //   w4-p4  330 Ω, a 1 kΩ knob and 1000 µF: the knob in the middle blinks at 1 Hz, near its left end at 3 Hz and a
 //          little further along at 2 Hz (1.6 to 2.6). A knob end is avoided: it is very touchy there.
 //   w4-p5  10 kΩ and 100 µF hold the light about 0.8 s after a quick press. Four 10 kΩ in a row hold it about 4 s
-//          (3 to 6, so one 10 kΩ with 470 µF, 4.9 to 5.2 s, passes too). The longer the press, the shorter the hold, because the capacitor fills while the button is down.
+//          (3 to 6). One 10 kΩ with 470 µF holds 5.05 s after a 0.1 s tap, 4.95 s after 0.2 s, 4.85 s after 0.3 s and 4.2 s after 1 s,
+//          so it passes too (the range was widened from 5 s for it). The longer the press, the shorter the hold, because the
+//          capacitor fills while the button is down.
 import type { Project } from './schema'
 import type { TrayItem } from '../lib/circuit/doc'
 

@@ -134,6 +134,17 @@ describe('555 bad wiring', () => {
     expect(outOf(tr.advance(H).result)).toBe(0)
   })
 
+  it('a stored state that is not 0 or 1 counts as 0 with TRIG wired high: the raw 7 would read as set', () => {
+    // TRIG tied to VCC (never below a third) and THR tied to GND (never above two thirds): neither rule fires, so the chip keeps
+    // what it had, and only latch() makes a hostile 7 a low latch. OUT must be low, and DIS (open only while the latch is high) pulled down.
+    const tr = new Transient({ parts: [bat(9), timer555('U', { gnd: 'n', trig: 'p', out: 'o', thr: 'n', dis: 'd', vcc: 'p' }), res('RD', 'p', 'd', 1000)] }, { U: 7 })
+    for (let k = 0; k < 3; k++) {
+      const r = tr.advance(H).result
+      expect(outOf(r)).toBe(0)
+      expect(r.ok && r.nodes.d).toBeLessThan(0.5) // DIS to GND: the low latch, not an open pin lifted by RD
+    }
+  })
+
   it('is settled for unwired inputs after one frame', () => {
     const tr = new Transient({ parts: [bat(9), timer555('U', { gnd: 'n', out: 'o', dis: 'd', vcc: 'p' })] })
     tr.advance(0.05) // the first frame still goes from no state at all to the idle latch

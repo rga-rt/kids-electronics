@@ -160,7 +160,7 @@ function solveInner(net: Netlist, maxIter: number, hook?: StepHook, warm?: Recor
   const A = new Float64Array(size * size)
   const z = new Float64Array(size)
   const iteration = stamper(A, z)
-  const scratch = { a: new Float64Array(size * size), x: new Float64Array(size) }
+  const scratch = { a: new Float64Array(size * size), x: new Float64Array(size), cols: new Int32Array(size) }
 
   while (iterations < maxIter) {
     iterations++
