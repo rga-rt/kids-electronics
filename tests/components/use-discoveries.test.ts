@@ -9,9 +9,8 @@ import { solve } from '~/engine/solve'
 import { Transient } from '~/engine/transient'
 import type { Netlist, SolveResult } from '~/engine/types'
 import type { TerminalId } from '~/lib/circuit/doc'
-import { bat, btn, controlParallel, lamp, loop } from '../unit/fixtures/world1-docs'
+import { bat, btn, controlParallel, lamp, loop, part, wire } from '../unit/fixtures/world1-docs'
 import { parallel } from '../unit/fixtures/world2-docs'
-import { part, wire } from '../unit/fixtures/world1-docs'
 
 // The composable driven by hand: the test says which solve has "arrived", so results can lag the bench the way
 // a worker's answer does. (The component tests use a synchronous simulation, where a result is never stale.)
@@ -103,10 +102,11 @@ describe('useDiscoveries with a hand-driven simulation', () => {
       ],
     }
     store.loadDoc(doc)
-    const net = toRaw(store.netlist)
+    const loaded = toRaw(store.netlist)
+    const net = () => toRaw(store.netlist)
     const play = async (withTime: boolean, seconds: number) => {
-      const tr = new Transient(net)
-      solved = net
+      const tr = new Transient(net())
+      solved = net()
       for (let k = 0; k < Math.round(seconds / 0.002); k++) {
         const r = tr.advance(0.002)
         clock = withTime ? r.t : undefined
@@ -115,6 +115,10 @@ describe('useDiscoveries with a hand-driven simulation', () => {
       }
       await flushPromises()
     }
+    expect(loaded).toBeTruthy()
+    await play(true, 6) // loaded and never edited: it blinks, but no discovery
+    expect(earned()).toEqual([])
+    store.addPart('resistor', 0, 0, { ohms: 100 }) // the kid's edit
     await play(false, 6)
     expect(earned()).toEqual([])
     await play(true, 6)

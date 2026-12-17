@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { DISCOVERY_COUNT } from '../../content/discoveries'
 import { completeOnboarding, dropFromTray, partId, terminal, touchDrag } from './helpers'
 
 test.use({ viewport: { width: 1024, height: 600 }, hasTouch: true, locale: 'es-MX' })
@@ -65,7 +66,7 @@ test('after one online load the PWA works fully offline: onboarding, build, lamp
   const album = await page.goto('/descubrimientos')
   expect(album?.fromServiceWorker()).toBe(true)
   await expect(page.locator('main h2').first()).toHaveText('Mis descubrimientos')
-  await expect(page.locator('[data-discovery]')).toHaveCount(12)
+  await expect(page.locator('[data-discovery]')).toHaveCount(DISCOVERY_COUNT)
   await expect(page.locator('[data-discovery][data-found="true"]')).toHaveCount(0)
 
   expect(failed).toEqual([])

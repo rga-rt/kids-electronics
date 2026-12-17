@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { DISCOVERY_COUNT } from '../../content/discoveries'
 import { dropFromTray, terminal, partId, onboard, completeOnboarding, touchDrag, wireMid } from './helpers'
 
 test.use({ hasTouch: true, locale: 'es-MX' })
@@ -58,7 +59,7 @@ test('1024x600: two lamps in parallel in the Taller give the toast, the album sh
   await page.waitForURL(/\/mapa$/)
   await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 13')
   await page.locator('[data-action="discoveries"]').tap()
-  await expect(page.locator('[data-discovery]')).toHaveCount(12)
+  await expect(page.locator('[data-discovery]')).toHaveCount(DISCOVERY_COUNT)
   expect(await foundIds(page)).toEqual([])
 })
 

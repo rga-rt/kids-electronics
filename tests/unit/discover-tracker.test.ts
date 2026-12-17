@@ -224,8 +224,10 @@ describe('the clock discovery', () => {
     ],
   })
   const noDoc: CircuitDoc = { parts: [], wires: [] }
-  const frame = (net: Netlist, result: SolveResult, t?: number, health: Record<string, PartHealth> = {}): Observation =>
-    ({ doc: noDoc, health, net, result, launched: false, reading: null, t })
+  // The kid has rewired (a part added) before the frames: `clock` counts only after an edit, like the other discoveries.
+  const editedDoc: CircuitDoc = { parts: [part('x', 'resistor', { ohms: 100 })], wires: [] }
+  const frame = (net: Netlist, result: SolveResult, t?: number, health: Record<string, PartHealth> = {}, doc: CircuitDoc = editedDoc): Observation =>
+    ({ doc, health, net, result, launched: false, reading: null, t })
   const fresh = () => { const t = createDiscoveryTracker(); t.open(noDoc); return t }
   /** Runs the real astable for `seconds`; returns what was earned (all frames). */
   function runReal(t: ReturnType<typeof createDiscoveryTracker>, net: Netlist, seconds: number, found: ReadonlySet<DiscoveryId> = none): DiscoveryId[] {
@@ -246,6 +248,20 @@ describe('the clock discovery', () => {
     const net = astable()
     expect(runReal(t, net, 12)).toEqual(['clock'])
     expect(runReal(fresh(), net, 6, new Set<DiscoveryId>(['clock']))).toEqual([])
+  })
+
+  it('a loaded blinking circuit the kid never edits does not earn it; after an edit it earns about five seconds later', () => {
+    const t = fresh()
+    const net = astable()
+    const tr = new Transient(net)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 4000; k++) { const r = tr.advance(0.002); out.push(...t.see(frame(net, r.result, r.t, {}, noDoc), none)) } // 8 s untouched
+    expect(out).toEqual([])
+    const edited = astable('led', [res('tag', 'p', 'n', 1e9)]) // the kid adds a part: a new circuit, the count restarts
+    let earnedAt = 0
+    for (let k = 0; k < 4000 && !earnedAt; k++) { const r = tr.advance(0.002); if (t.see(frame(edited, r.result, r.t), none).includes('clock')) earnedAt = r.t - 8 }
+    expect(earnedAt).toBeGreaterThan(3)
+    expect(earnedAt).toBeLessThan(6.5)
   })
 
   it('does not fire before enough time has passed', () => {

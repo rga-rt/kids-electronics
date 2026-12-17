@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { DISCOVERY_COUNT } from '../../content/discoveries'
 import { onboard } from './helpers'
 
 test.use({ hasTouch: true, locale: 'es-MX' })
@@ -36,7 +37,7 @@ for (const [width, height] of [[390, 844], [1024, 600]] as const) {
     expect(t.y).toBeGreaterThanOrEqual((await box(page, 'header')).y + (await box(page, 'header')).height - 0.5) // below the top bar
     expect(await noSideScroll(page)).toBe(true)
     const cards = await page.locator('[data-discovery]').count()
-    expect(cards).toBe(12)
+    expect(cards).toBe(DISCOVERY_COUNT)
     const c0 = await box(page, '[data-discovery="pop"]'), c1 = await box(page, '[data-discovery="reversed"]')
     if (width === 390) expect(c1.y).toBeGreaterThan(c0.y) // one column
     else expect(Math.abs(c1.y - c0.y)).toBeLessThan(2) // a grid

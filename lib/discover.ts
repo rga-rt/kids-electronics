@@ -230,8 +230,8 @@ export function createDiscoveryTracker() {
       // Before the first rewiring, whatever becomes true was made by presses and slides: it counts only once seen false and true again.
       if (!edited) for (const id of now) stale.add(id)
 
-      if (ticked) earn('clock')
       if (!edited) return out
+      if (ticked) earn('clock')
 
       if (o.reading) {
         const { quantity, value } = o.reading
