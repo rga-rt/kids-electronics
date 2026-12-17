@@ -21,6 +21,7 @@ export function luSolve(
     x = b.slice()
   }
 
+  const cols = new Int32Array(n) // the columns right of the pivot where the pivot row is not zero
   for (let k = 0; k < n; k++) {
     // Partial pivot: pick the row with the largest magnitude in column k.
     let pivotRow = k
@@ -46,11 +47,15 @@ export function luSolve(
     }
 
     const pivot = a[k * n + k]
+    // Circuit matrices are mostly zeros: subtracting factor × 0 changes nothing, so only the pivot row's own entries are visited.
+    let m = 0
+    for (let c = k + 1; c < n; c++) if (a[k * n + c] !== 0) cols[m++] = c
     for (let r = k + 1; r < n; r++) {
       const factor = a[r * n + k] / pivot
       if (factor === 0) continue
       a[r * n + k] = 0
-      for (let c = k + 1; c < n; c++) {
+      for (let j = 0; j < m; j++) {
+        const c = cols[j]
         a[r * n + c] -= factor * a[k * n + c]
       }
       x[r] -= factor * x[k]

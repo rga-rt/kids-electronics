@@ -1,6 +1,7 @@
 import { FLICKER_FLIPS, TRANSIENT_STEP_S } from './models'
 import { MODELS } from './parts'
 import { stepNet } from './solve'
+import { buildTopology, type Topology } from './topology'
 import type { Netlist, SolveResult } from './types'
 
 /** The most simulated time one `advance` call runs. Anything beyond it is dropped, so a stall never bursts. */
@@ -53,6 +54,7 @@ export class Transient {
   private last: SolveResult | null = null // the result for the current state, while nothing has changed
   private warm: Record<string, number> | undefined
   private still = false
+  private topology: Topology | null = null // the topology of `net`, built on the first step and dropped when the netlist changes
 
   constructor(net: Netlist, initial?: Record<string, number>) {
     this.net = net
@@ -84,6 +86,7 @@ export class Transient {
     for (const id of Object.keys(this.state)) if (ids.has(id)) kept[id] = this.state[id]
     this.state = kept
     this.net = net
+    this.topology = null
     this.last = null
     this.still = false
   }
@@ -118,7 +121,7 @@ export class Transient {
     for (let k = 0; k < n; k++) {
       let step: { result: SolveResult; state: Record<string, unknown> }
       try {
-        step = stepNet(this.net, H, this.state, this.warm)
+        step = stepNet(this.net, H, this.state, this.warm, (this.topology ??= buildTopology(this.net)))
       } catch {
         step = { result: { ok: false, reason: 'no-converge' }, state: this.state }
       }
