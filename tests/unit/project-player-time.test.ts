@@ -73,17 +73,32 @@ describe('time checks in the player', () => {
   })
 
   it('allOf[lit, blinks] is met only when both hold', async () => {
-    const lit: Check = { type: 'lit', kind: 'led' }
     const { player, store, seen } = setup({ type: 'allOf', checks: [{ type: 'hasPart', kind: 'battery' }, { type: 'blinks', kind: 'led' }] })
     blink(player, ledNet(0), 3)
     expect(seen.at(-1)).toBe(false) // no battery on the bench
     store.loadDoc({ parts: [{ id: 'b', kind: 'battery', x: 0, y: 0, rotation: 0, params: { voltage: 3 } }], wires: [] })
-    void lit
-    // the doc changed but the netlist key of the fed results did not: the blinking is kept
+    // the bench doc changed but the results still answer the same netlist, so the blinking is kept and both parts hold
     player.onResult(ok(ledNet(0), true), ledNet(0), 3.01)
     expect(seen.at(-1)).toBe(true)
     await vi.advanceTimersByTimeAsync(HOLD_MS + 10)
     expect(player.step.value).toBe(1)
+  })
+
+  it('keys a netlist once per object, and a content change still resets', () => {
+    const { player, seen } = setup({ type: 'blinks', kind: 'led' })
+    const net = ledNet(0)
+    const spy = vi.spyOn(JSON, 'stringify')
+    blink(player, net, 1)
+    const same = spy.mock.calls.filter(([v]) => v === net).length
+    spy.mockRestore()
+    expect(same).toBe(1) // 101 frames, one key
+    // a new object with the same content does not reset: blinking carries on to a pass
+    blink(player, structuredClone(net), 3, 1.01)
+    expect(seen.at(-1)).toBe(true)
+    // different content does
+    const other = ledNet(1)
+    blink(player, other, 3.6, 3.01)
+    expect(seen.at(-1)).toBe(false)
   })
 
   it('a button held longer than the timeout is measured from the release', () => {

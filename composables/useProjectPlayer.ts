@@ -134,6 +134,8 @@ export function createProjectPlayer(opts: PlayerOptions) {
   // Checks that need time: one watch per time check of the current goal, reset on every netlist change.
   const watches = new Map<TimeCheck, TimeWatch>()
   let watchedKey = ''
+  /** The netlist object `watchedKey` was taken from. */
+  let keyedNet: Netlist | null = null
   const watchOf = (c: TimeCheck): TimeWatch => {
     let w = watches.get(c)
     if (!w) watches.set(c, (w = createTimeWatch(c)))
@@ -181,6 +183,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     for (const w of watches.values()) w.reset()
     watches.clear()
     watchedKey = ''
+    keyedNet = null
   }
 
   /** The first of the goal's tests the kid hasn't done yet, as a nudge. */
@@ -283,10 +286,15 @@ export function createProjectPlayer(opts: PlayerOptions) {
     const checks = timeChecks()
     if (!checks.length) return
     const answered = net ?? store.netlist
-    const key = JSON.stringify(answered)
-    if (key !== watchedKey) {
-      for (const w of watches.values()) w.reset()
-      watchedKey = key
+    // Frames arrive ~30 times a second with the same netlist object: key it once per object.
+    const raw = toRaw(answered)
+    if (raw !== keyedNet) {
+      keyedNet = raw
+      const key = JSON.stringify(raw)
+      if (key !== watchedKey) {
+        for (const w of watches.values()) w.reset()
+        watchedKey = key
+      }
     }
     if (t === undefined) return
     const good = result?.ok ? result : null

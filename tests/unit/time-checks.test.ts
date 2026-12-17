@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { createTimeWatch } from '../../lib/timeChecks'
 import { ProjectSchema, CheckSchema } from '../../content/schema'
 import type { TimeCheck } from '../../content/schema'
+import { WORLD_1 } from '../../content/world-1'
 
 const STEP = 0.01
 /** Feeds one output `level(t)` every 10 ms from `from` up to `to` seconds. */
@@ -59,13 +60,28 @@ describe('blinks', () => {
     run(fast, wave, 2.4) // the short first cycle would lift the rate over 1.2 Hz here
     expect(fast.passed()).toBe(false)
   })
-  it('ignores ok:false frames and a t going backwards', () => {
+  it('ignores ok:false frames', () => {
     const w = createTimeWatch(blinks())
     for (let k = 0; k <= 400; k++) w.feed([square(2)(k * STEP)], k * STEP, false)
     expect(w.passed()).toBe(false)
-    run(w, square(2), 1.2)
-    for (let k = 0; k <= 300; k++) w.feed([square(2)(k * STEP + 0.5)], 0.3 + k * STEP * 0.0, true) // t stuck backwards
+  })
+  it('ignores a frame whose t is earlier than one already seen', () => {
+    // Reference: 2 Hz wave, 1.2 s then silence-free continuation to 2.6 s passes only after 2 s (4 rising edges).
+    const clean = createTimeWatch(blinks())
+    run(clean, square(2), 1.4)
+    expect(clean.passed()).toBe(false)
+    const w = createTimeWatch(blinks())
+    run(w, square(2), 1.4)
+    // Frames earlier than 1.4 s would add fake rising edges (1.1 s, 1.3 s) and pass if accepted.
+    w.feed([1], 1.1, true)
+    w.feed([0], 1.2, true)
+    w.feed([1], 1.3, true)
     expect(w.passed()).toBe(false)
+    // and the later timeline is unaffected: it passes exactly as a clean one does
+    run(w, square(2), 2.6, 1.41)
+    run(clean, square(2), 2.6, 1.41)
+    expect(w.passed()).toBe(clean.passed())
+    expect(w.passed()).toBe(true)
   })
   it('reset forgets everything', () => {
     const w = createTimeWatch(blinks())
@@ -144,7 +160,11 @@ describe('schema', () => {
     expect(CheckSchema.safeParse({ type: 'holds', kind: 'led', min: 0, max: 4 }).success).toBe(false)
     expect(CheckSchema.safeParse({ type: 'blinks', kind: 'led', min: 3, max: 1 }).success).toBe(false)
   })
-  it('is reachable from ProjectSchema', () => {
-    expect(ProjectSchema).toBeDefined()
+  it.each([
+    [{ type: 'blinks', kind: 'led', min: 1, max: 3 }],
+    [{ type: 'holds', kind: 'led', min: 4, max: 6 }],
+  ] as const)('a whole project with a %o challenge parses', (check) => {
+    const p = { ...WORLD_1[0]!, challenge: { ...WORLD_1[0]!.challenge, check } }
+    expect(ProjectSchema.parse(p).challenge.check).toEqual(check)
   })
 })
