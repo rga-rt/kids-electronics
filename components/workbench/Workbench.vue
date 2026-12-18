@@ -33,6 +33,8 @@ import ComponentCard from './ComponentCard.vue'
 import SelectionActions from './SelectionActions.vue'
 import MeterPanel from './MeterPanel.vue'
 import MeterProbes from './MeterProbes.vue'
+import FastForwardButton from './FastForwardButton.vue'
+import { fastForwardState } from '~/lib/fastForward'
 
 const props = withDefaults(
   defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean; discover?: boolean }>(),
@@ -156,6 +158,7 @@ function removeSelectedWire() {
   store.selectedId = null
 }
 
+const ffState = computed(() => fastForwardState(store.netlist))
 // Keyed on content: re-solve only when the circuit really changed.
 watch(() => store.netlistKey, () => sim.request(store.netlist), { immediate: true })
 // The player checks goals against the same result the bench shows (and the netlist it answers).
@@ -426,6 +429,7 @@ const discoveries = useDiscoveries({
       </button>
       <MeterPanel v-if="meterOn" class="pointer-events-auto ml-2" :reading="reading" @clear="meter.clearProbes()" />
     </div>
+    <FastForwardButton class="absolute right-2 top-2 z-[25]" :state="ffState" @press="sim.fastForward()" />
     <div aria-live="polite" role="status" class="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-4">
       <div
         v-if="batteryHot" data-toast="battery-hot"

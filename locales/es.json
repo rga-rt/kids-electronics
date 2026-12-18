@@ -65,6 +65,10 @@
     "empty": "Vaciar el capacitor",
     "deleteWire": "Borrar cable"
   },
+  "fastForward": {
+    "button": "Adelantar",
+    "clocked": "Este circuito late solo: no hay nada que adelantar."
+  },
   "meter": {
     "button": "Multímetro",
     "panel": "Lectura del multímetro",
