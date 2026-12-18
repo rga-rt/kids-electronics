@@ -24,6 +24,8 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   receive(m: FromWorker): void
   fail(): void
   discharge(id: string): void
+  /** Jumps the running circuit to where it settles. The worker answers with a `jumped` frame, or nothing when there is nothing to jump. */
+  fastForward(): void
   pause(): void
   resume(): void
   /** Stops the main-thread time loop (the worker is the caller's to terminate). */
@@ -32,6 +34,8 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   time: Ref<number>
   /** The latest frame flipped a 555 too often to be seen as a blink (see FLICKER_FLIPS). False for plain circuits. */
   flicker: Ref<boolean>
+  /** The latest frame was a fast-forward jump: no time passed, so time watches must start over. False on every other answer. */
+  jumped: Ref<boolean>
   result: Ref<SolveResult | null>
   /** The netlist (as requested) that `result` answers, or null when that isn't known. */
   solvedNet(): Netlist | null
@@ -42,6 +46,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
   const confused = ref(false)
   const time = ref(0)
   const flicker = ref(false)
+  const jumped = ref(false)
   const raf = opts.raf ?? ((cb: () => void) => globalThis.requestAnimationFrame(cb))
   const caf = opts.caf ?? ((h: number) => globalThis.cancelAnimationFrame(h))
   const now = opts.now ?? (() => performance.now())
@@ -69,6 +74,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
         result.value = m.result
         time.value = m.t
         flicker.value = m.flicker === true
+        jumped.value = m.jumped === true
         if (!m.result.ok) confused.value = true
       },
       now,
@@ -88,6 +94,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     runSeq = 0
     time.value = 0
     flicker.value = false
+    jumped.value = false
     let r: SolveResult
     try {
       r = local!(net)
@@ -113,6 +120,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     result,
     time,
     flicker,
+    jumped,
     solvedNet: () => resultNet,
     confused,
     request(net) {
@@ -138,6 +146,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
           result.value = m.result
           time.value = m.t
           flicker.value = m.flicker === true
+          jumped.value = m.jumped === true
         }
       } else if (m.seq >= newestApplied) {
         newestApplied = m.seq
@@ -145,6 +154,7 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
         runSeq = 0
         time.value = 0
         flicker.value = false
+        jumped.value = false
         result.value = m.result
       }
       if (m.seq === inFlight) {
@@ -171,6 +181,10 @@ export function createSimulation(post: (m: ToWorker) => void, local?: (net: Netl
     discharge(id) {
       if (failed) loop?.handle({ type: 'discharge', id })
       else post({ type: 'discharge', id })
+    },
+    fastForward() {
+      if (failed) loop?.handle({ type: 'fastForward' })
+      else post({ type: 'fastForward' })
     },
     pause() {
       paused = true

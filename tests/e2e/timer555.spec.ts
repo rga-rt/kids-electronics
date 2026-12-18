@@ -141,7 +141,7 @@ test('a 555 with no capacitor does not blink and does not earn "El reloj"', asyn
   expect(await page.locator('[data-discovery-toast]').count()).toBe(0)
   await page.locator('[data-taller] [data-action="back"]').tap()
   await expect(page).toHaveURL(/\/mapa$/)
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 13')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 14')
 })
 
 test('a button-triggered 555 monostable holds the LED for 1.1 R C after a press, then turns it off', async ({ page }) => {

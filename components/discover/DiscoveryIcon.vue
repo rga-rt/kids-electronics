@@ -9,6 +9,7 @@ const COLOR: Record<DiscoveryId, string> = {
   pop: 'var(--yellow)', reversed: 'var(--magenta)', backwards: 'var(--lilac)', liftoff: 'var(--cyan)',
   series: 'var(--yellow)', parallel: 'var(--lime)', stacked: 'var(--lime)', band: 'var(--magenta)',
   lightSound: 'var(--yellow)', touch: 'var(--mint)', magnet: 'var(--cyan)', meter: 'var(--yellow)', clock: 'var(--mint)',
+  count: 'var(--amber)',
 }
 </script>
 
@@ -49,6 +50,9 @@ const COLOR: Record<DiscoveryId, string> = {
     </template>
     <template v-else-if="id === 'clock'">
       <circle cx="12" cy="13" r="8" class="f" /><path d="M12 8.5V13l3 2M9.5 2.5h5" />
+    </template>
+    <template v-else-if="id === 'count'">
+      <circle cx="5" cy="10" r="2.5" /><circle cx="12" cy="10" r="2.5" class="f" /><circle cx="19" cy="10" r="2.5" /><path d="M5 17.5h13M15.5 15l2.5 2.5-2.5 2.5" />
     </template>
     <template v-else>
       <path d="M3 17a9 9 0 0 1 18 0z" class="f" /><path d="M12 17l4-7" /><path d="M3 21h18" />

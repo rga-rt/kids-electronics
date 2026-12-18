@@ -54,8 +54,10 @@ const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick:
 
 // Part art is drawn around (0, 0); this box fits every kind.
 const ART_VIEWBOX = '-60 -66 120 132'
+// The counter chip is wide and flat, so it gets its own frame.
+const viewBoxOf = (kind: string) => (kind === 'counter4017' ? '-192 -72 384 144' : ART_VIEWBOX)
 // Static class names so Tailwind can see them.
-const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow', buzzer: 'border-lime', motor: 'border-yellow', transistor: 'border-lime', ldr: 'border-yellow', touch: 'border-cyan', reed: 'border-cyan', magnet: 'border-magenta', capacitor: 'border-cyan', timer555: 'border-yellow' }
+const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow', buzzer: 'border-lime', motor: 'border-yellow', transistor: 'border-lime', ldr: 'border-yellow', touch: 'border-cyan', reed: 'border-cyan', magnet: 'border-magenta', capacitor: 'border-cyan', timer555: 'border-yellow', counter4017: 'border-yellow' }
 
 const root = ref<HTMLElement | null>(null)
 const ghost = ref<{ item: TrayItem; x: number; y: number } | null>(null)
@@ -117,7 +119,7 @@ function pick(item: TrayItem) {
       @pointercancel="end($event, true)"
       v-tap="() => pick(item)"
     >
-      <svg :viewBox="ART_VIEWBOX" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
+      <svg :viewBox="viewBoxOf(item.kind)" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
         <component :is="partArt[item.kind]" :lit="0" :closed="false" v-bind="artExtras(item.kind, item.params)" />
       </svg>
       <span v-if="!compact">{{ $t(`parts.${item.kind}`) }}</span>
@@ -136,7 +138,7 @@ function pick(item: TrayItem) {
       class="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 scale-110 opacity-90"
       :style="{ left: `${ghost.x}px`, top: `${ghost.y}px` }"
     >
-      <svg :viewBox="ART_VIEWBOX" class="h-16 w-20" aria-hidden="true">
+      <svg :viewBox="viewBoxOf(ghost.item.kind)" class="h-16 w-20" aria-hidden="true">
         <component :is="partArt[ghost.item.kind]" :lit="0" :closed="false" v-bind="artExtras(ghost.item.kind, ghost.item.params)" />
       </svg>
     </div>

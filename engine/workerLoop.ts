@@ -7,7 +7,7 @@ export const FRAME_MS = 33
 
 /**
  * The time loop of the worker, free of globals so tests can drive it: `now` is wall-clock milliseconds,
- * `schedule(fn, ms)` runs `fn` later and returns a canceller. Handles run / discharge / pause / resume;
+ * `schedule(fn, ms)` runs `fn` later and returns a canceller. Handles run / discharge / fastForward / pause / resume;
  * `stop()` is called when a plain `solve` arrives.
  */
 export function createWorkerLoop(io: {
@@ -86,6 +86,14 @@ export function createWorkerLoop(io: {
           else if (cancel) { stop(); tick() }
           else { start(); publish(0) } // idle (settled): the emptied capacitor moves again
           break
+        case 'fastForward': {
+          if (!tr) break
+          const out = tr.fastForward() // never throws: a failed solve is a null
+          // Nothing to jump (a chip, no capacitor, already settled, a failed solve): nothing is posted. A running clock
+          // carries on from the jumped state, and idles on its next tick since it has settled.
+          if (out) io.post({ type: 'frame', seq, result: out.result, t: out.t, jumped: true })
+          break
+        }
         case 'pause':
           paused = true
           stop()

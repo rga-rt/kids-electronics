@@ -1,7 +1,7 @@
 // The discoveries a kid earns by experimenting in free play. lib/discover.ts says when each one counts.
 import type { Localized } from './schema'
 
-export const DISCOVERY_IDS = ['pop', 'reversed', 'backwards', 'liftoff', 'series', 'parallel', 'stacked', 'band', 'lightSound', 'touch', 'magnet', 'meter', 'clock'] as const
+export const DISCOVERY_IDS = ['pop', 'reversed', 'backwards', 'liftoff', 'series', 'parallel', 'stacked', 'band', 'lightSound', 'touch', 'magnet', 'meter', 'clock', 'count'] as const
 export type DiscoveryId = (typeof DISCOVERY_IDS)[number]
 export const DISCOVERY_COUNT = DISCOVERY_IDS.length
 
@@ -87,6 +87,12 @@ export const DISCOVERIES: readonly Discovery[] = [
     name: { es: 'El reloj', en: 'The clock' },
     found: { es: 'Tu circuito parpadeó solo, una y otra vez, sin que lo tocaras.', en: 'Your circuit blinked all by itself, again and again, without you touching it.' },
     riddle: { es: '¿Podrá un circuito llevar el tiempo por sí solo?', en: 'Can a circuit keep time all by itself?' },
+  },
+  {
+    id: 'count',
+    name: { es: 'Uno, dos, tres', en: 'One, two, three' },
+    found: { es: 'Tu contador prendió las luces por turnos, una después de otra, y volvió a empezar.', en: 'Your counter lit the lights in turns, one after another, and started over.' },
+    riddle: { es: '¿Podrá un chip contar y mostrar cada número con una luz distinta?', en: 'Could a chip count and show each number with a different light?' },
   },
 ]
 

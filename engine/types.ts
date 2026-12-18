@@ -1,4 +1,4 @@
-export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'ldr' | 'touch' | 'reed' | 'magnet' | 'wire' | 'capacitor' | 'timer555'
+export type PartKind = 'battery' | 'resistor' | 'led' | 'lamp' | 'switch' | 'button' | 'knob' | 'buzzer' | 'motor' | 'transistor' | 'ldr' | 'touch' | 'reed' | 'magnet' | 'wire' | 'capacitor' | 'timer555' | 'counter4017'
 export type LedColor = 'red' | 'yellow' | 'green' | 'blue'
 /** The batteries a kid can use (spec §6: fixed, kid-friendly values). */
 export const BATTERY_VOLTAGES = [1.5, 3, 9] as const
@@ -17,6 +17,7 @@ export interface PartResult { current: number; voltage: number; power: number; s
 // A knob's current is the one from a to w; its sections are the watts in a–w and w–b, and power their sum.
 // A capacitor's charge is its voltage as a share of its rating, from 0 (empty) to 1 (full).
 // A 555's out is its latch: 1 while OUT is high, 0 while low.
+// A counter chip's out is its count: 0 to 5, the one output that is high.
 // A transistor's current is the collector current into c, base the current into b, voltage V(c) − V(e) and
 // power Vce·Ic + Vbe·Ib.
 // nodes: every node's voltage, relative to its island's reference node. islands: node -> that reference node, so

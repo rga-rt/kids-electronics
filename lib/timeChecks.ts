@@ -1,4 +1,4 @@
-// Goal checks that need time (blinks, holds): small state machines fed the simulated levels of the outputs.
+// Goal checks that need time (blinks, holds, sequence): small state machines fed the simulated levels of the outputs.
 // Pure and engine-free: the player computes the levels and feeds them in; scripted levels test it.
 import type { TimeCheck } from '../content/schema'
 
@@ -15,11 +15,15 @@ export const BLINK_CYCLES = 3
 export const HOLD_GRACE_S = 0.05
 
 export interface TimeWatch {
+  /** Does a press of a button or touch pad leave the measurement running? Only a chaser's does: a button that clocks a counter is the run itself. See `netKey`. */
+  readonly ignoresPresses: boolean
   /**
    * `levels`: the 0..1 level of every unpopped output of the check's kind, in netlist order. `flicker`: the frame's latch
-   * flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either.
+   * flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either. `tick` (only a `sequence` uses
+   * it): the circuit's counters' outputs joined, '' with none. Given, a new turn counts only if the tick moved since the last one,
+   * so LEDs a kid swaps by hand are no chaser.
    */
-  feed(levels: number[], t: number, ok: boolean, flicker?: boolean): void
+  feed(levels: number[], t: number, ok: boolean, flicker?: boolean, tick?: string): void
   /** Forget everything: the circuit changed and the measurement starts over. */
   reset(): void
   /** Has any one output satisfied the check since the last reset? Latched until then. */
@@ -88,12 +92,53 @@ function holdJudge(check: Extract<TimeCheck, { type: 'holds' }>): Judge & { fail
   return j
 }
 
+/** A chaser: each of at least `min` outputs, by turns, is the only one lit, at least twice. Judged over all outputs together. */
+function sequenceWatch(check: Extract<TimeCheck, { type: 'sequence' }>): TimeWatch {
+  let on: boolean[] = []
+  let solo: number | null = null
+  let laps: number[] = []
+  let done = false
+  let lastT = -Infinity
+  // With a tick: has it changed since the last counted turn (not "differs from it": a full lap brings it back), and was any turn counted.
+  let lastTick: string | undefined
+  let moved = false
+  let turned = false
+  const clear = () => { on = []; solo = null; laps = []; lastTick = undefined; moved = false; turned = false }
+  return {
+    ignoresPresses: true,
+    feed(levels, t, ok, flicker = false, tick) {
+      if (!ok || t < lastT || done) return
+      lastT = t
+      if (flicker) return clear()
+      if (tick !== undefined) {
+        if (lastTick !== undefined && tick !== lastTick) moved = true
+        lastTick = tick
+      }
+      if (levels.length !== on.length) { on = levels.map(() => false); laps = levels.map(() => 0); solo = null; turned = false }
+      on = levels.map((l, i) => (l > LEVEL_ON ? true : l < LEVEL_OFF ? false : on[i]!))
+      const lit = on.flatMap((o, i) => (o ? [i] : []))
+      const only = lit.length === 1 && levels.every((l, i) => i === lit[0] || l < LEVEL_OFF) ? lit[0]! : null
+      if (only !== null && only !== solo && (tick === undefined || !turned || moved)) {
+        laps[only]!++
+        turned = true
+        moved = false
+      }
+      solo = only
+      done = laps.filter((n) => n >= 2).length >= check.min
+    },
+    reset() { clear(); done = false; lastT = -Infinity },
+    passed: () => done,
+  }
+}
+
 export function createTimeWatch(check: TimeCheck): TimeWatch {
+  if (check.type === 'sequence') return sequenceWatch(check)
   let judges: Judge[] = []
   let lastT = -Infinity
   let done = false
   const make = (): Judge => (check.type === 'blinks' ? blinkJudge(check) : holdJudge(check))
   return {
+    ignoresPresses: false,
     feed(levels, t, ok, flicker = false) {
       if (!ok || t < lastT || done) return
       lastT = t

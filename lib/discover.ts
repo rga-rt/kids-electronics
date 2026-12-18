@@ -5,7 +5,7 @@ import { derive, isActive, isLightKind } from '../engine/derive'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, SolveResult } from '../engine/types'
 import type { DiscoveryId } from '../content/discoveries'
-import { evaluate, outputLevels } from './checks'
+import { counterTick, evaluate, netKey, outputLevels } from './checks'
 import { createTimeWatch } from './timeChecks'
 import type { CircuitDoc } from './circuit/doc'
 import type { Reading } from './meter'
@@ -20,10 +20,14 @@ export interface Observation {
   t?: number
   /** The frame was a flicker (a 555 flipping too fast to see): it is no blink. */
   flicker?: boolean
+  /** The frame was a fast-forward jump: no time passed, so the clock watches start over. */
+  jumped?: boolean
 }
 
 /** The outputs whose blinking by itself earns `clock`. */
 const CLOCK_KINDS = ['led', 'lamp', 'buzzer'] as const
+/** `count`: at least this many LEDs on a circuit with a counter, each lit alone at least twice (the `sequence` check). */
+const COUNT_LEDS = 3
 
 type Solved = Extract<SolveResult, { ok: true }>
 
@@ -183,6 +187,11 @@ export function createDiscoveryTracker() {
   let clockNet: Netlist | null = null
   let clockKey = ''
   let clockTimed = false
+  // `count`: one chaser watch, restarted whenever the netlist differs except for a press (a button may be the clock).
+  const countWatch = createTimeWatch({ type: 'sequence', kind: 'led', min: COUNT_LEDS })
+  let countNet: Netlist | null = null
+  let countKey = ''
+  let counted = false
 
   /** Feeds the clock watches with this frame; true once an output has blinked by itself. */
   function feedClock(o: Observation): boolean {
@@ -192,6 +201,7 @@ export function createDiscoveryTracker() {
       const key = clockTimed ? JSON.stringify(o.net) : ''
       if (key !== clockKey) { for (const w of clockWatches) w.reset(); clockKey = key }
     }
+    if (o.jumped) { for (const w of clockWatches) w.reset(); return false }
     if (!clockTimed || o.t === undefined) return false
     const good = o.result?.ok ? o.result : null
     CLOCK_KINDS.forEach((kind, i) => {
@@ -199,6 +209,21 @@ export function createDiscoveryTracker() {
       clockWatches[i]!.feed(levels, o.t!, good !== null, o.flicker === true)
     })
     return clockWatches.some((w) => w.passed())
+  }
+
+  /** Feeds the count watch with this frame; true once LEDs on a counter have taken turns. */
+  function feedCount(o: Observation): boolean {
+    if (o.net !== countNet) {
+      countNet = o.net
+      counted = o.net.parts.some((p) => p.kind === 'counter4017')
+      const key = counted ? netKey(o.net, countWatch.ignoresPresses) : ''
+      if (key !== countKey) { countWatch.reset(); countKey = key }
+    }
+    if (o.jumped) { countWatch.reset(); return false }
+    if (!counted || o.t === undefined) return false
+    const good = o.result?.ok ? o.result : null
+    countWatch.feed(outputLevels(o.net, 'led', good), o.t, good !== null, o.flicker === true, counterTick(o.net, good))
+    return countWatch.passed()
   }
 
   return {
@@ -209,6 +234,8 @@ export function createDiscoveryTracker() {
       memo.key = ''; memo.verdict = new Set()
       for (const w of clockWatches) w.reset()
       clockNet = null; clockKey = ''
+      countWatch.reset()
+      countNet = null; countKey = ''
     },
 
     see(o: Observation, found: ReadonlySet<DiscoveryId>): DiscoveryId[] {
@@ -218,6 +245,7 @@ export function createDiscoveryTracker() {
       const before = prev
       prev = o
       const ticked = wanted('clock') && feedClock(o)
+      const chased = wanted('count') && feedCount(o)
 
       const skip = (id: DiscoveryId) => found.has(id) || earned.has(id)
       const now = INSTANT.every(skip) ? new Set<DiscoveryId>() : holding(o, skip, memo)
@@ -234,6 +262,7 @@ export function createDiscoveryTracker() {
 
       if (!edited) return []
       if (ticked) earn('clock')
+      if (chased) earn('count')
 
       if (o.reading) {
         const { quantity, value } = o.reading

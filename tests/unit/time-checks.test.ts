@@ -207,7 +207,133 @@ describe('holds', () => {
   })
 })
 
+const seq = (min = 3): TimeCheck => ({ type: 'sequence', kind: 'led', min })
+/** Feeds 3-LED frames every 10 ms: `frame(k)` gives the levels of frame k. */
+function runN(w: ReturnType<typeof createTimeWatch>, frame: (k: number) => number[], frames: number, from = 0, flickerAt = -1) {
+  for (let k = from; k < from + frames; k++) w.feed(frame(k), k * STEP, true, k === flickerAt)
+}
+/** One LED lit at a time, round robin, 50 frames each. */
+const chase = (n = 3) => (k: number) => Array.from({ length: n }, (_, i) => (Math.floor(k / 50) % n === i ? 1 : 0))
+
+describe('sequence', () => {
+  it('passes when each of 3 LEDs is the only one lit at least twice', () => {
+    const w = createTimeWatch(seq())
+    runN(w, chase(), 50 * 3 * 2 + 1)
+    expect(w.passed()).toBe(true)
+  })
+  it('passes in any order', () => {
+    const w = createTimeWatch(seq())
+    const order = [2, 0, 1]
+    runN(w, (k) => [0, 1, 2].map((i) => (order[Math.floor(k / 50) % 3] === i ? 1 : 0)), 50 * 3 * 2 + 1)
+    expect(w.passed()).toBe(true)
+  })
+  it('stays false when two LEDs overlap on in every frame', () => {
+    const w = createTimeWatch(seq())
+    runN(w, (k) => { const a = Math.floor(k / 50) % 3; return [0, 1, 2].map((i) => (i === a || i === (a + 1) % 3 ? 0.8 : 0)) }, 1200)
+    expect(w.passed()).toBe(false)
+  })
+  it('stays false when only 2 LEDs ever light', () => {
+    const w = createTimeWatch(seq())
+    runN(w, (k) => { const l = chase(2)(k); return [...l, 0] }, 1200)
+    expect(w.passed()).toBe(false)
+  })
+  it('stays false when each LED lights only once', () => {
+    const w = createTimeWatch(seq())
+    runN(w, chase(), 50 * 3)
+    expect(w.passed()).toBe(false)
+  })
+  it('a flicker frame clears progress', () => {
+    const w = createTimeWatch(seq())
+    // Frames 0..249: LEDs 0 and 1 have 2 laps each, LED 2 only one. The flicker lands on the last of them.
+    runN(w, chase(), 250, 0, 249)
+    expect(w.passed()).toBe(false)
+    // LED 2's second lap comes at frame 250: without the clear this would pass.
+    runN(w, chase(), 60, 250)
+    expect(w.passed()).toBe(false)
+    // All three need 2 laps counted since the flicker (done at frame 500).
+    runN(w, chase(), 211, 310)
+    expect(w.passed()).toBe(true)
+  })
+  it('one LED held sole-lit for 5000 frames is one lap, never a pass', () => {
+    const w = createTimeWatch(seq(1))
+    runN(w, () => [1, 0, 0], 5000)
+    expect(w.passed()).toBe(false)
+  })
+  it('a changed output count forgets the earlier laps', () => {
+    const w = createTimeWatch(seq(2))
+    runN(w, chase(3), 200) // LED 0 has 2 laps, LED 1 one
+    expect(w.passed()).toBe(false)
+    // Two LEDs now: kept laps would pass at frame 250; forgotten, it needs its own full laps (done at frame 350).
+    runN(w, chase(2), 150, 200)
+    expect(w.passed()).toBe(false)
+    runN(w, chase(2), 20, 350)
+    expect(w.passed()).toBe(true)
+  })
+  it('reset clears and passed latches until reset', () => {
+    const w = createTimeWatch(seq())
+    runN(w, chase(), 50 * 3 * 2 + 1)
+    expect(w.passed()).toBe(true)
+    runN(w, () => [0, 0, 0], 10, 400)
+    expect(w.passed()).toBe(true)
+    w.reset()
+    expect(w.passed()).toBe(false)
+    runN(w, chase(), 50 * 3)
+    expect(w.passed()).toBe(false)
+  })
+  it('a level between 0.05 and 0.15 keeps the LED last state', () => {
+    // LED 0 on, then wobbles at 0.1 (still on) while LED 1 is on: not sole-lit; the 0.1 on LED 0 is not below LEVEL_OFF
+    const w = createTimeWatch(seq(2))
+    const f = (k: number) => { const a = Math.floor(k / 50) % 3; return [0, 1, 2].map((i) => (a === i ? 1 : (i === (a + 2) % 3 ? 0.1 : 0))) }
+    runN(w, f, 1200)
+    expect(w.passed()).toBe(false)
+  })
+  it('ignores ok:false frames', () => {
+    const w = createTimeWatch(seq())
+    for (let k = 0; k < 1200; k++) w.feed(chase()(k), k * STEP, false)
+    expect(w.passed()).toBe(false)
+  })
+})
+
+describe('sequence with a counter tick', () => {
+  /** Feeds chase frames with a tick: `tick(k)` is the counters' outputs joined, as the player passes it. */
+  const runTick = (w: ReturnType<typeof createTimeWatch>, frame: (k: number) => number[], tick: (k: number) => string, frames: number) => {
+    for (let k = 0; k < frames; k++) w.feed(frame(k), k * STEP, true, false, tick(k))
+  }
+  it('LEDs taking turns while the tick never moves count one lap only: no pass (three buttons pressed in turn)', () => {
+    const w = createTimeWatch(seq())
+    runTick(w, chase(), () => '0', 1200)
+    expect(w.passed()).toBe(false)
+    // An empty tick (no counter on the bench) is the same.
+    const none = createTimeWatch(seq())
+    runTick(none, chase(), () => '', 1200)
+    expect(none.passed()).toBe(false)
+  })
+  it('a tick that moves with each turn passes, even though a full lap brings the tick back to the same value', () => {
+    const w = createTimeWatch(seq())
+    runTick(w, chase(), (k) => String(Math.floor(k / 50) % 3), 50 * 3 * 2 + 1)
+    expect(w.passed()).toBe(true)
+  })
+  it('a dark step between turns (an output with no LED) still counts as the counter moving', () => {
+    // Counter 0..3: LEDs on 0..2, step 3 dark. The tick moves every 50 frames.
+    const w = createTimeWatch(seq())
+    const step = (k: number) => Math.floor(k / 50) % 4
+    runTick(w, (k) => [0, 1, 2].map((i) => (step(k) === i ? 1 : 0)), (k) => String(step(k)), 50 * 4 * 2 + 1)
+    expect(w.passed()).toBe(true)
+  })
+  it('a sole-lit change with no tick move in between is not a lap (a button swapping LEDs beside a running counter that has not stepped)', () => {
+    const w = createTimeWatch(seq(2))
+    // The tick moves only once, early; afterwards the LEDs swap by themselves many times.
+    runTick(w, chase(2), (k) => (k < 10 ? '0' : '1'), 1200)
+    expect(w.passed()).toBe(false)
+  })
+})
+
 describe('schema', () => {
+  it('accepts sequence with a positive integer min', () => {
+    expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 3 }).success).toBe(true)
+    expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 0 }).success).toBe(false)
+    expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 1.5 }).success).toBe(false)
+  })
   it('accepts both checks', () => {
     expect(CheckSchema.safeParse({ type: 'blinks', kind: 'led', min: 1, max: 3 }).success).toBe(true)
     expect(CheckSchema.safeParse({ type: 'blinks', kind: 'led' }).success).toBe(true)

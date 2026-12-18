@@ -19,8 +19,12 @@ export interface NonlinearElement {
  * solved node voltages; `result` reports the part during the step.
  */
 export interface ReactiveHook<S> {
-  /** The state is a latch (0 or 1), not a continuous quantity: a change of it is a flip, and flips are counted (a capacitor's volts never are). */
-  discrete?: true
+  /**
+   * The state is discrete, not a continuous quantity: a change of it is a flip, and flips are counted (a capacitor's volts never are).
+   * `true` counts any change (a 555's latch, 0 or 1); a function says whether two states count as a flip, for a state that
+   * carries memory which is not itself a flip (a counter's clock level, and its return to 0 after a one-step reset).
+   */
+  discrete?: true | ((a: S, b: S) => boolean)
   init(p: NetPart): S
   stamp(p: NetPart, s: Stamper, h: number, state: S): void
   next(p: NetPart, v: (node: string) => number, h: number, state: S): S

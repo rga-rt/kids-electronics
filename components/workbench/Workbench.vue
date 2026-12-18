@@ -33,12 +33,14 @@ import ComponentCard from './ComponentCard.vue'
 import SelectionActions from './SelectionActions.vue'
 import MeterPanel from './MeterPanel.vue'
 import MeterProbes from './MeterProbes.vue'
+import FastForwardButton from './FastForwardButton.vue'
+import { fastForwardState } from '~/lib/fastForward'
 
 const props = withDefaults(
   defineProps<{ tray?: TrayItem[]; showUnits?: boolean; muted?: boolean; highlight?: number[]; celebrate?: number; meter?: boolean; discover?: boolean }>(),
   { tray: () => [], showUnits: false, muted: false, highlight: () => [], celebrate: 0, meter: false, discover: false },
 )
-const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null, t?: number, flicker?: boolean]; reading: [reading: Reading | null] }>()
+const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null, t?: number, flicker?: boolean, jumped?: boolean]; reading: [reading: Reading | null] }>()
 
 const store = useWorkbenchStore()
 const sim = useSimulation()
@@ -156,10 +158,11 @@ function removeSelectedWire() {
   store.selectedId = null
 }
 
+const ffState = computed(() => fastForwardState(store.netlist))
 // Keyed on content: re-solve only when the circuit really changed.
 watch(() => store.netlistKey, () => sim.request(store.netlist), { immediate: true })
 // The player checks goals against the same result the bench shows (and the netlist it answers).
-watch(sim.result, (r) => emit('result', r, sim.solvedNet(), sim.time.value, sim.flicker.value))
+watch(sim.result, (r) => emit('result', r, sim.solvedNet(), sim.time.value, sim.flicker.value, sim.jumped.value))
 // First light: the current races once around the loop and lit parts flash (~1 s; reduced: flash fade only).
 const racing = ref(false)
 watch(() => props.celebrate, () => {
@@ -189,7 +192,7 @@ const derived = computed(() => {
 function visual(p: PlacedPart) {
   const v = derived.value.get(p.id) ?? UNLIT
   const state = store.health[p.id]?.popped ? 'popped' : v.hot ? 'hot' : v.overloaded ? 'overloaded' : 'ok'
-  return { lit: v.lit, charge: v.charge, out: v.out, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
+  return { lit: v.lit, charge: v.charge, out: v.out, active: v.active, state, spin: p.kind === 'motor' ? v.spin : undefined } as const
 }
 
 // Buzzers sound by their level; one that is popped or removed drops out of the levels and goes quiet.
@@ -279,6 +282,7 @@ const discoveries = useDiscoveries({
   reading: () => reading.value,
   time: () => sim.time.value,
   flicker: () => sim.flicker.value,
+  jumped: () => sim.jumped.value,
   enabled: () => props.discover,
 })
 </script>
@@ -425,6 +429,7 @@ const discoveries = useDiscoveries({
       </button>
       <MeterPanel v-if="meterOn" class="pointer-events-auto ml-2" :reading="reading" @clear="meter.clearProbes()" />
     </div>
+    <FastForwardButton class="absolute right-2 top-2 z-[25]" :state="ffState" @press="sim.fastForward()" />
     <div aria-live="polite" role="status" class="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-4">
       <div
         v-if="batteryHot" data-toast="battery-hot"

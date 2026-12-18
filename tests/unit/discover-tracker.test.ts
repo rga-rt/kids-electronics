@@ -5,10 +5,11 @@ import { toNetlist, type CircuitDoc } from '../../lib/circuit/doc'
 import { solve } from '../../engine/solve'
 import { Transient } from '../../engine/transient'
 import type { Netlist, NetPart, SolveResult } from '../../engine/types'
-import { bat as cellNet, cap, res, timer555 } from '../engine/fixtures'
+import { bat as cellNet, cap, counter, res, timer555 } from '../engine/fixtures'
 import type { PartHealth } from '../../engine/health'
 import { bat, btn, healthy, lamp, loop, part, poppedHealth } from './fixtures/world1-docs'
 import { buzzer, motor, parallel } from './fixtures/world2-docs'
+import { countBench } from './fixtures/world4-docs'
 import { buttonLed, doorAlarm, lightBuzzer, lightEye, magnetAt, setParams, touchBuzzer, w3 } from './fixtures/world3-docs'
 
 function observe(doc: CircuitDoc, extra: Partial<Observation> = {}, health: Record<string, PartHealth> = healthy): Observation {
@@ -274,6 +275,19 @@ describe('the clock discovery', () => {
     expect(out).toEqual([])
   })
 
+  it('a jump every second (fast-forward) restarts the count, so it is never earned', () => {
+    const t = fresh()
+    const net = astable()
+    const tr = new Transient(net)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 4000; k++) {
+      const r = tr.advance(0.002)
+      out.push(...t.see(frame(net, r.result, r.t), none))
+      if (k % 500 === 499) out.push(...t.see({ ...frame(net, r.result, r.t), jumped: true }, none))
+    }
+    expect(out).toEqual([])
+  })
+
   it('does not fire before enough time has passed', () => {
     expect(runReal(fresh(), astable(), 1.5)).toEqual([])
   })
@@ -344,5 +358,136 @@ describe('the clock discovery', () => {
     const all: DiscoveryId[] = []
     for (let k = 0; k < 3000; k++) { const r = tr.advance(0.002); all.push(...t.see(frame(net, r.result, r.t), none)) }
     expect(all).not.toContain('series'); expect(all).not.toContain('parallel'); expect(all).not.toContain('stacked')
+  })
+})
+
+describe('the count discovery', () => {
+  /** A 555 at about 3.4 Hz clocking a counter: `leds` LEDs on Q0 up, sharing one 330 Ω, Q`leds` tied to RST when `loop`. */
+  const chaser = (leds = 3, loop = true, extra: NetPart[] = []): Netlist => ({
+    parts: [
+      cellNet(9), res('R1', 'p', 'd', 1000), res('R2', 'd', 't', 20000), cap('C', 't', 'n', 10e-6),
+      timer555('U', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+      counter('N', { gnd: 'n', vcc: 'p', clk: 'o', ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`q${i}`, `q${i}`])), ...(loop ? { rst: `q${leds}` } : {}) }),
+      ...Array.from({ length: leds }, (_, i): NetPart => ({ id: `L${i}`, kind: 'led', nodes: { a: `q${i}`, b: 'k' }, params: { color: 'red' } })),
+      res('RL', 'k', 'n', 330),
+      ...extra,
+    ],
+  })
+  const editedDoc: CircuitDoc = { parts: [part('x', 'resistor', { ohms: 100 })], wires: [] }
+  const frame = (net: Netlist, result: SolveResult, t: number, doc: CircuitDoc = editedDoc): Observation =>
+    ({ doc, health: {}, net, result, launched: false, reading: null, t })
+  const fresh = () => { const t = createDiscoveryTracker(); t.open({ parts: [], wires: [] }); return t }
+  function runReal(t: ReturnType<typeof createDiscoveryTracker>, net: Netlist, seconds: number, opts: { found?: ReadonlySet<DiscoveryId>; doc?: CircuitDoc; jumpEvery?: number } = {}): DiscoveryId[] {
+    const tr = new Transient(net)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < Math.round(seconds / 0.033); k++) {
+      const r = tr.advance(0.033)
+      out.push(...t.see({ ...frame(net, r.result, r.t, opts.doc), flicker: r.flicker }, opts.found ?? none))
+      if (opts.jumpEvery && k % opts.jumpEvery === opts.jumpEvery - 1) out.push(...t.see({ ...frame(net, r.result, r.t, opts.doc), jumped: true }, opts.found ?? none))
+    }
+    return out
+  }
+
+  it('is earned once when three LEDs on a counter each light alone twice', () => {
+    const earned = runReal(fresh(), chaser(3), 8)
+    expect(earned.filter((id) => id === 'count')).toEqual(['count'])
+  })
+
+  it('is earned by the w4-p7 chaser too (five LEDs, Q5 to RST)', () => {
+    expect(runReal(fresh(), chaser(5), 10)).toContain('count')
+  })
+
+  it('is not earned with only two LEDs, when already found, or with RST held high', () => {
+    expect(runReal(fresh(), chaser(2), 10)).not.toContain('count')
+    expect(runReal(fresh(), chaser(3), 10, { found: new Set<DiscoveryId>(['count']) })).not.toContain('count')
+    const held: Netlist = { parts: chaser(3, false).parts.map((p) => (p.id === 'N' ? { ...p, nodes: { ...p.nodes, rst: 'p' } } : p)) }
+    expect(runReal(fresh(), held, 10)).not.toContain('count')
+  })
+
+  it('needs an edit: a loaded chaser the kid never touched does not earn it', () => {
+    expect(runReal(fresh(), chaser(3), 10, { doc: { parts: [], wires: [] } })).not.toContain('count')
+  })
+
+  it('a jump every second (fast-forward) restarts it, so it is never earned', () => {
+    expect(runReal(fresh(), chaser(3), 12, { jumpEvery: 30 })).not.toContain('count')
+  })
+
+  it('a button that clocks a counter earns it: presses are not a new circuit', () => {
+    const counted = (closed: boolean): Netlist => ({
+      parts: [
+        cellNet(9), { id: 'S', kind: 'button', nodes: { a: 'p', b: 'c' }, params: { closed } },
+        counter('N', { gnd: 'n', vcc: 'p', clk: 'c', q0: 'q0', q1: 'q1', q2: 'q2' }),
+        ...[0, 1, 2].map((i): NetPart => ({ id: `L${i}`, kind: 'led', nodes: { a: `q${i}`, b: 'k' }, params: { color: 'red' } })),
+        res('RL', 'k', 'n', 330),
+      ],
+    })
+    const t = fresh()
+    const tr = new Transient(counted(false))
+    const out: DiscoveryId[] = []
+    const show = (net: Netlist, seconds: number) => {
+      tr.setNetlist(net)
+      for (let k = 0; k < Math.round(seconds / 0.033); k++) { const r = tr.advance(0.033); out.push(...t.see({ ...frame(net, r.result, r.t), flicker: r.flicker }, none)) }
+    }
+    show(counted(false), 0.5)
+    for (let n = 0; n < 8; n++) { show(counted(true), 0.3); show(counted(false), 0.5) }
+    expect(out).toContain('count')
+  })
+
+  it('is not earned by three buttons each lighting its own LED in turn, beside a counter that is unwired or powered', () => {
+    for (const pins of [{}, { gnd: 'n', vcc: 'p' }]) {
+      const buttons = (pressed: number | null): Netlist => ({
+        parts: [
+          cellNet(9), counter('N', pins),
+          ...[0, 1, 2].flatMap((i): NetPart[] => [
+            { id: `S${i}`, kind: 'button', nodes: { a: 'p', b: `s${i}` }, params: { closed: pressed === i } },
+            res(`R${i}`, `s${i}`, `l${i}`, 330), { id: `L${i}`, kind: 'led', nodes: { a: `l${i}`, b: 'n' }, params: { color: 'red' } },
+          ]),
+        ],
+      })
+      const t = fresh()
+      const tr = new Transient(buttons(null))
+      const out: DiscoveryId[] = []
+      const show = (net: Netlist, seconds: number) => {
+        tr.setNetlist(net)
+        for (let k = 0; k < Math.round(seconds / 0.033); k++) { const r = tr.advance(0.033); out.push(...t.see({ ...frame(net, r.result, r.t), flicker: r.flicker }, none)) }
+      }
+      for (let lap = 0; lap < 4; lap++) for (const i of [0, 1, 2]) { show(buttons(i), 0.3); show(buttons(null), 0.3) }
+      expect(out, JSON.stringify(pins)).not.toContain('count')
+    }
+  })
+
+  it('is not earned by LEDs taking turns with no counter', () => {
+    // Scripted results: three LEDs (beside a capacitor, so the circuit is a time circuit) light alone in turn, three laps.
+    const net: Netlist = {
+      parts: [cellNet(9), cap('C', 'p', 'n', 10e-6), ...[0, 1, 2].map((i): NetPart => ({ id: `L${i}`, kind: 'led', nodes: { a: 'p', b: 'n' }, params: { color: 'red' } }))],
+    }
+    // The counter's count (its `out`) follows the lit LED, as a real chaser's does.
+    const only = (lit: number): SolveResult => ({
+      ok: true, iterations: 1, nodes: {}, islands: {},
+      parts: { ...Object.fromEntries(net.parts.map((p) => [p.id, { current: p.id === `L${lit}` ? 0.02 : 0, voltage: 0 }])), N: { current: 0, voltage: 9, out: lit } },
+    }) as unknown as SolveResult
+    const t = fresh()
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 90; k++) out.push(...t.see(frame(net, only(Math.floor(k / 10) % 3), k * 0.033), none))
+    expect(out).not.toContain('count')
+    // The same frames with a counter in the netlist, stepping with the lights, do earn it: the counter is the only difference.
+    const withChip: Netlist = { parts: [...net.parts, counter('N', { gnd: 'n', vcc: 'p' })] }
+    const t2 = fresh()
+    const out2: DiscoveryId[] = []
+    for (let k = 0; k < 90; k++) out2.push(...t2.see(frame(withChip, only(Math.floor(k / 10) % 3), k * 0.033), none))
+    expect(out2).toContain('count')
+  })
+})
+
+describe('reversed beside a counter', () => {
+  it('LEDs on Q pins sharing one resistor (an off LED reads reversed volts) do not earn reversed', () => {
+    for (const leds of [2, 3]) expect(run(empty, countBench(leds)).flat(), `${leds} LEDs`).not.toContain('reversed')
+  })
+  it('an LED really backwards on a Q pin (its cathode on the lit Q0) still earns it', () => {
+    const backwards = w3(
+      [bat(9), part('n', 'counter4017'), part('l', 'led', { color: 'red' }), part('rl', 'resistor', { ohms: 330 })],
+      [['bat:a', 'n:vcc'], ['bat:b', 'n:gnd'], ['n:rst', 'bat:b'], ['n:q0', 'l:b'], ['l:a', 'rl:a'], ['rl:b', 'bat:b']],
+    )
+    expect(run(empty, backwards).flat()).toContain('reversed')
   })
 })

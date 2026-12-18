@@ -7,7 +7,7 @@ import { WORLD_3 } from '../../content/world-3'
 import { WORLD_4 } from '../../content/world-4'
 import { ALL_PROJECTS, WORLDS, findProject, nextProject } from '../../content/worlds'
 import { FREE_PLAY_TRAY } from '../../content/parts'
-import { evaluate } from '../../lib/checks'
+import { evaluate, findChecks } from '../../lib/checks'
 import type { CircuitDoc } from '../../lib/circuit/doc'
 import { SOLUTIONS, bat, btn, healthy, led, loop, part, poppedHealth, res, sw, lamp, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, controlFanOut, knob, motor, parallel, rheo, switchedMotor } from './fixtures/world2-docs'
@@ -15,7 +15,7 @@ import { SOLUTIONS_3, METERING_3, lampLoop, readMeter, setParams, magnetAt, nigh
 import { GUIDED_BUILDS_4, HINT_PATHS_4, afterLastHint4, edit4 } from './fixtures/world4-hints'
 import { PART_DEFS } from '../../lib/circuit/parts'
 import esLocale from '../../locales/es.json'
-import { CAP_FARADS, KNOB_OHMS } from '../../engine/models'
+import { CAP_FARADS, COUNTER_OUTPUTS, KNOB_OHMS } from '../../engine/models'
 import { HINT_PATHS_3, LAST_HINT_EDITS_3, afterLastHint3, dangers3, edit3, weakMotor, GUIDED_BUILDS_3 } from './fixtures/world3-hints'
 import { GUIDED_BUILDS, HINT_PATHS, LAST_HINT_EDITS, OLD_WORDING_DEAD_ENDS, W2_P1_AFTER_HINT_2, afterLastHint, beforeLastHint, dangers, edit } from './fixtures/world2-hints'
 
@@ -177,6 +177,10 @@ describe('World 1 content', () => {
     })
   })
 
+  it('CheckSchema accepts a sequence check with a positive integer min only', () => {
+    expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 3 }).success).toBe(true)
+    expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 0 }).success).toBe(false)
+  })
   it('CheckSchema rejects malformed checks', () => {
     expect(CheckSchema.safeParse({ type: 'lit', kind: 'battery' }).success).toBe(false)
     expect(CheckSchema.safeParse({ type: 'allOf', checks: [{ type: 'nope' }] }).success).toBe(false)
@@ -763,12 +767,12 @@ const byId4 = (id: string) => WORLD_4.find((p) => p.id === id)!
 const sentences = (s: string) => s.split(/(?<=[.!?])\s+/).filter(Boolean)
 
 describe('World 4 content', () => {
-  it('has five projects with unique ids, world 4, ordered 1..5', () => {
-    expect(WORLD_4.map((p) => p.id)).toEqual(['w4-p1', 'w4-p2', 'w4-p3', 'w4-p4', 'w4-p5'])
-    expect(WORLD_4.map((p) => p.order)).toEqual([1, 2, 3, 4, 5])
+  it('has seven projects with unique ids, world 4, ordered 1..7', () => {
+    expect(WORLD_4.map((p) => p.id)).toEqual(['w4-p1', 'w4-p2', 'w4-p3', 'w4-p4', 'w4-p5', 'w4-p6', 'w4-p7'])
+    expect(WORLD_4.map((p) => p.order)).toEqual([1, 2, 3, 4, 5, 6, 7])
     for (const p of WORLD_4) expect(p.world).toBe(4)
-    expect(WORLD_4.map((p) => p.title.es)).toEqual(['El capacitor', 'Luz intermitente', 'La sirena', 'El metrónomo', 'El temporizador'])
-    expect(WORLD_4.map((p) => p.title.en)).toEqual(['The capacitor', 'Blinking light', 'The siren', 'The metronome', 'The timer'])
+    expect(WORLD_4.map((p) => p.title.es)).toEqual(['El capacitor', 'Luz intermitente', 'La sirena', 'El metrónomo', 'El temporizador', 'El contador', 'Luces que corren'])
+    expect(WORLD_4.map((p) => p.title.en)).toEqual(['The capacitor', 'Blinking light', 'The siren', 'The metronome', 'The timer', 'The counter', 'Chasing lights'])
   })
 
   it('uses the brief challenges', () => {
@@ -778,6 +782,24 @@ describe('World 4 content', () => {
     expect(ch('w4-p3')).toEqual({ type: 'blinks', kind: 'buzzer', min: 1.7, max: 2.6 })
     expect(ch('w4-p4')).toEqual({ type: 'blinks', kind: 'led', min: 1.6, max: 2.6 })
     expect(ch('w4-p5')).toEqual({ type: 'holds', kind: 'led', min: 3, max: 6 })
+    expect(ch('w4-p6')).toEqual({ type: 'sequence', kind: 'led', min: 3 })
+    expect(ch('w4-p7')).toEqual({ type: 'sequence', kind: 'led', min: 5 })
+  })
+
+  it('never asks a sequence of more LEDs than the tray’s circuit can hold, or than a counter has outputs', () => {
+    // A tray offers a kind (as many as the kid takes), so the LEDs a sequence can count are the ones its circuit places: the
+    // guided build for a step, the build after the last hint for the challenge. A `min` above that could never pass.
+    for (const p of ALL_PROJECTS) {
+      const goals = [...p.guided.map((g, i) => ({ c: g.check, where: `step ${i}`, tray: p.tray, build: GUIDED_BUILDS_4[p.id] })), { c: p.challenge.check, where: 'challenge', tray: p.challenge.tray, build: () => afterLastHint4(p.id) }]
+      for (const { c, where, tray, build } of goals) {
+        for (const seq of findChecks(c, 'sequence')) {
+          expect(p.world, `${p.id} ${where}`).toBe(4)
+          expect(seq.min, `${p.id} ${where}`).toBeLessThanOrEqual(COUNTER_OUTPUTS)
+          expect(tray.some((i) => i.kind === seq.kind), `${p.id} ${where}`).toBe(true)
+          expect(build!().parts.filter((x) => x.kind === seq.kind).length, `${p.id} ${where}`).toBeGreaterThanOrEqual(seq.min)
+        }
+      }
+    }
   })
 
   it('ends each guided build with a time check, in the bands the text says', () => {
@@ -790,23 +812,41 @@ describe('World 4 content', () => {
       { type: 'blinks', kind: 'led', min: 2.25, max: 3.75 },
     ])
     expect(lastGuided(byId4('w4-p5')).type).toBe('holds')
+    // The light leaves Q0 and comes back: one LED, lit alone twice.
+    expect(lastGuided(byId4('w4-p6'))).toEqual({ type: 'sequence', kind: 'led', min: 1 })
+    expect(lastGuided(byId4('w4-p7'))).toEqual({ type: 'sequence', kind: 'led', min: 1 })
   })
 
   it('offers a 9 V battery and only parts a World 4 project needs, every 555 project included', () => {
     for (const p of WORLD_4) {
       for (const tray of [p.tray, p.challenge.tray]) {
-        if (p.id === 'w4-p1') continue
+        // w4-p1 has no chip yet, w4-p6 clocks its counter with a button.
+        if (p.id === 'w4-p1' || p.id === 'w4-p6') continue
         expect(tray.some((i) => i.kind === 'timer555'), p.id).toBe(true)
+        expect(tray.some((i) => i.kind === 'capacitor'), p.id).toBe(true)
       }
       for (const tray of [p.tray, p.challenge.tray]) {
         expect(tray.filter((i) => i.kind === 'battery').map((i) => i.params?.voltage), p.id).toEqual([9])
-        expect(tray.some((i) => i.kind === 'capacitor'), p.id).toBe(true)
       }
     }
+    expect(byId4('w4-p1').tray.some((i) => i.kind === 'capacitor')).toBe(true)
+    for (const id of ['w4-p6', 'w4-p7']) {
+      for (const tray of [byId4(id).tray, byId4(id).challenge.tray]) expect(tray.some((i) => i.kind === 'counter4017'), id).toBe(true)
+    }
+    // w4-p6: the button is its clock, and one 330 Ω serves every LED.
+    // Its RST pin is wired to the − (a real chip's floating RST misbehaves), in both languages.
+    expect(byId4('w4-p6').guided[1]!.text.es).toContain('La pata RST también va al −.')
+    expect(byId4('w4-p6').guided[1]!.text.en).toContain('The RST pin goes to the − too.')
+    expect(GUIDED_BUILDS_4['w4-p6']!().wires.some((w) => [w.from, w.to].sort().join() === 'bat:b,n:rst')).toBe(true)
+    expect(byId4('w4-p6').challenge.tray.map((i) => i.kind).sort()).toEqual(['battery', 'button', 'counter4017', 'led', 'resistor'])
+    expect(byId4('w4-p6').challenge.tray.find((i) => i.kind === 'resistor')!.params).toEqual({ ohms: 330 })
+    // w4-p7: the 555 clock's parts, with the capacitor already at 10 µF.
+    expect(byId4('w4-p7').challenge.tray.filter((i) => i.kind === 'resistor').map((i) => i.params?.ohms)).toEqual([330, 1000, 10000])
+    expect(byId4('w4-p7').challenge.tray.find((i) => i.kind === 'capacitor')!.params).toEqual({ farads: 10e-6 })
   })
 
   it('names the 555 pins by number and name in the guided steps and hints, in both languages', () => {
-    for (const p of WORLD_4.filter((x) => x.id !== 'w4-p1')) {
+    for (const p of WORLD_4.filter((x) => x.id !== 'w4-p1' && x.id !== 'w4-p6')) {
       const es = [...p.guided.map((s) => s.text.es), ...p.challenge.hints.map((h) => h.es)].join(' ')
       const en = [...p.guided.map((s) => s.text.en), ...p.challenge.hints.map((h) => h.en)].join(' ')
       expect(es, p.id).toMatch(/[Pp]ata \d, [A-Z]{3,4}/)
@@ -933,7 +973,7 @@ describe('worlds', () => {
     expect(WORLDS[3]!.tone).toEqual({ wire: 'var(--amber)', header: 'border-amber text-amber' })
     expect(WORLDS[3]!.tools).toEqual({ meter: true, units: true })
     expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2, ...WORLD_3, ...WORLD_4].map((p) => p.id))
-    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(22)
+    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(24)
   })
 
   it('finds projects by id', () => {
@@ -950,14 +990,16 @@ describe('worlds', () => {
     expect(nextProject('w3-p5')?.id).toBe('w3-p6')
     expect(nextProject('w3-p6')?.id).toBe('w4-p1')
     expect(nextProject('w4-p4')?.id).toBe('w4-p5')
-    expect(nextProject('w4-p5')).toBeUndefined()
+    expect(nextProject('w4-p5')?.id).toBe('w4-p6')
+    expect(nextProject('w4-p6')?.id).toBe('w4-p7')
+    expect(nextProject('w4-p7')).toBeUndefined()
     expect(nextProject('nope')).toBeUndefined()
   })
 })
 
 describe('free play tray', () => {
   it('offers every part, both knobs included', () => {
-    expect(FREE_PLAY_TRAY).toHaveLength(24)
+    expect(FREE_PLAY_TRAY).toHaveLength(25)
     expect(knobOhms(FREE_PLAY_TRAY)).toEqual([50, 1000])
     for (const k of ['buzzer', 'motor'] as const) expect(FREE_PLAY_TRAY.filter((i) => i.kind === k)).toHaveLength(1)
     for (const p of ALL_PROJECTS) {

@@ -11,8 +11,8 @@ const tabs = (w: W) => w.findAll('[data-tray-group]')
 const kinds = (w: W) => w.findAll('[data-tray-item]').map((b) => b.attributes('data-tray-item'))
 
 describe('Tray groups', () => {
-  it('Taller libre has 24 items', () => {
-    expect(FREE_PLAY_TRAY).toHaveLength(24)
+  it('Taller libre has 25 items', () => {
+    expect(FREE_PLAY_TRAY).toHaveLength(25)
     expect(PART_DEFS.battery.group).toBe('power')
   })
 

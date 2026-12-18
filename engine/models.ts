@@ -30,10 +30,12 @@ export const TIMER_RATED_V = 16 // volts: above this a 555 is overloaded
 export const TIMER_REVERSE_V = 0.5 // volts of reverse supply a 555 tolerates
 export const TIMER_MAX_OUT_A = 0.2 // amps the OUT pin may carry
 export const TIMER_BIAS_OHMS = 1e9 // ohms: a weak pull that keeps an unwired TRIG high and an unwired THR low, so a loose chip idles
+export const COUNTER_OUTPUTS = 6 // the counter chip's outputs q0 to q5: its count runs 0 to 5, then wraps to 0
 /** Latch flips inside one frame (about 33 ms, 16 steps) from which a call is a flicker, not a blink: a visible 0.5 to 6.5 Hz blinker
  * flips at most twice in a frame, while a ghost too fast to see (aliasing into a slow blink at 30 frames a second) flips five or more times. */
 export const FLICKER_FLIPS = 3
 export const TRANSIENT_STEP_S = 0.002 // seconds of simulated time per step
+export const FAST_FORWARD_S = 1e4 // seconds in one fast-forward step: a backward-Euler step this long lands a capacitor circuit near where it settles
 export const GMIN = 1e-12 // siemens from every node to its island reference
 // The NPN transistor: Ebers-Moll transport model, the same numbers as the ngspice reference (scripts/ngspice-ref.mjs).
 export const NPN_IS = 1e-14 // amps: junction saturation current

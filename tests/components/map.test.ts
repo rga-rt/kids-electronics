@@ -85,7 +85,7 @@ describe('world map', () => {
     vi.restoreAllMocks()
   })
 
-  it('shows the four worlds: 22 nodes in path order, each under its world header, numbered per world', async () => {
+  it('shows the four worlds: 24 nodes in path order, each under its world header, numbered per world', async () => {
     const w = await render({})
     const nodes = w.findAll('[data-node]')
     expect(nodes.map((n) => n.attributes('data-node'))).toEqual(ALL_PROJECTS.map((p) => p.id))
@@ -94,6 +94,7 @@ describe('world map', () => {
     expect(w.find('[data-node="w2-p6"] [data-disc]').text()).toBe('6')
     expect(w.find('[data-node="w3-p1"] [data-disc]').text()).toBe('1')
     expect(w.find('[data-node="w4-p5"] [data-disc]').text()).toBe('5')
+    expect(w.find('[data-node="w4-p7"] [data-disc]').text()).toBe('7')
     // Headers and nodes come in reading order, so a screen reader hears each world before its projects.
     const order = w.findAll('[data-world-header], [data-node]').map((e) => e.attributes('data-node') ?? e.text())
     expect(order[0]).toBe('Mundo 1: El circuito')
@@ -105,7 +106,7 @@ describe('world map', () => {
   it('recommends w1-p2 when w1-p1 has 3 stars, and every node is a link', async () => {
     const w = await render({ 'w1-p1': done(3) })
     const nodes = w.findAll('[data-node]')
-    expect(nodes).toHaveLength(22)
+    expect(nodes).toHaveLength(24)
     for (const n of nodes) {
       expect(n.element.tagName).toBe('A')
       expect(n.attributes('href')).toBe(`/proyecto/${n.attributes('data-node')}`)
@@ -152,7 +153,7 @@ describe('world map', () => {
     const join = w.findAll('[data-join-wire]')
     expect(join).toHaveLength(3)
     const lit = w.findAll('[data-lit-segment]')
-    expect(lit).toHaveLength(21)
+    expect(lit).toHaveLength(23)
     // World 1, the join, World 2, the join, World 3, the join, World 4: five colours (the joins share one).
     expect(new Set([lit[0]!, lit[4]!, lit[5]!, lit[10]!, lit[11]!, lit[17]!].map((s) => s.attributes('stroke')))).toEqual(new Set(['var(--cyan)', 'var(--lilac)', 'var(--magenta)', 'var(--lime)', 'var(--amber)']))
     expect(lit[4]!.attributes('data-join-wire')).toBeDefined()
@@ -204,7 +205,7 @@ describe('world map', () => {
   })
 
   it('finishing the very last project sends no pulse', async () => {
-    const w = await render({}, { justCompleted: 'w4-p5' })
+    const w = await render({}, { justCompleted: 'w4-p7' })
     expect(w.find('[data-path-pulse]').exists()).toBe(false)
   })
 
@@ -217,12 +218,12 @@ describe('world map', () => {
     expect(w.findAll('.spark, .bounce')).toHaveLength(0)
   })
 
-  it('a narrow screen gets the tall layout: 22 nodes, each at its own height', async () => {
+  it('a narrow screen gets the tall layout: 24 nodes, each at its own height', async () => {
     narrowScreen()
     const w = await render({})
     const nodes = w.findAll('[data-node]')
-    expect(nodes).toHaveLength(22)
-    const l = mapLayout(true, [5, 6, 6, 5])
+    expect(nodes).toHaveLength(24)
+    const l = mapLayout(true, [5, 6, 6, 7])
     expect(w.find('svg[data-map-wires]').attributes('viewBox')).toBe(`0 0 ${l.w} ${l.h}`)
     const tops = nodes.map((n) => parseFloat((n.element as HTMLElement).style.top))
     for (let i = 1; i < tops.length; i++) expect(((tops[i]! - tops[i - 1]!) / 100) * l.h).toBeGreaterThanOrEqual(199.9)

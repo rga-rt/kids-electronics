@@ -30,6 +30,13 @@ export const timer555 = (id: string, pins: Partial<Record<'gnd' | 'trig' | 'out'
   nodes: Object.fromEntries(['gnd', 'trig', 'out', 'thr', 'dis', 'vcc'].map((pin) => [pin, pins[pin as keyof typeof pins] ?? `${id}.${pin}`])),
   params: {},
 })
+/** A 4017 counter chip; `pins` maps its pin names to nodes, and a pin left out gets a node of its own (unwired). */
+export const counter = (id: string, pins: Partial<Record<'gnd' | 'vcc' | 'clk' | 'rst' | 'q0' | 'q1' | 'q2' | 'q3' | 'q4' | 'q5', string>>): NetPart => ({
+  id,
+  kind: 'counter4017',
+  nodes: Object.fromEntries(['gnd', 'vcc', 'clk', 'rst', 'q0', 'q1', 'q2', 'q3', 'q4', 'q5'].map((pin) => [pin, pins[pin as keyof typeof pins] ?? `${id}.${pin}`])),
+  params: {},
+})
 /** Battery -> `ohms` resistor -> capacitor -> battery: the plain RC charger of the time-engine tests. */
 export const rcNet = (ohms = 1000): Netlist => ({ parts: [bat(), res('R', 'p', 'x', ohms), cap('C', 'x', 'n')] })
 const sw = (id: string, kind: 'switch' | 'button', a: string, b: string, closed: boolean): NetPart => ({

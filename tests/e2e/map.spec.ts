@@ -5,7 +5,7 @@ test.use({ hasTouch: true, locale: 'es-MX' })
 
 async function openMap(page: Page) {
   await onboard(page)
-  await expect(page.locator('[data-node]')).toHaveCount(22)
+  await expect(page.locator('[data-node]')).toHaveCount(24)
   await page.evaluate(() => document.fonts.ready.then(() => undefined))
 }
 
@@ -49,20 +49,20 @@ for (const [width, height] of [[1024, 600], [900, 600]] as const) {
       expect(b.y + b.height <= before.y || b.y >= before.y + before.height || b.x + b.width <= before.x || b.x >= before.x + before.width).toBe(true)
     }
     await expectWorld4(page)
-    const w4 = page.locator('[data-node="w4-p5"]')
+    const w4 = page.locator('[data-node="w4-p7"]')
     await w4.scrollIntoViewIfNeeded()
     await w4.tap()
-    await expect(page).toHaveURL(/\/proyecto\/w4-p5$/)
+    await expect(page).toHaveURL(/\/proyecto\/w4-p7$/)
   })
 }
 
-/** World 4: the fourth, amber header is there, and the five nodes are big enough to hit. */
+/** World 4: the fourth, amber header is there, and the seven nodes are big enough to hit. */
 async function expectWorld4(page: Page) {
   const headers = page.locator('[data-world-header]')
   await expect(headers).toHaveCount(4)
   await expect(headers.nth(3)).toHaveClass(/border-amber/)
   await expect(headers.nth(3)).toHaveClass(/text-amber/)
-  for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 7; i++) {
     const node = page.locator(`[data-node="w4-p${i}"]`)
     await node.scrollIntoViewIfNeeded()
     const b = (await node.boundingBox())!

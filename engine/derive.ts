@@ -3,8 +3,8 @@ import { BUZZER_ON_V, CAP_RATED_V, CAP_REVERSE_V, BUZZER_SPAN_V, LAMP_NOMINAL_W,
 
 // lit: the 0..1 activity level of an output (a light's glow, a buzzer's loudness, a motor's speed).
 // spin: which way a motor turns, 1 when V(a) > V(b); 0 when still. launchReady: enough volts to launch its propeller.
-export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean; charge?: number; out?: boolean }
-// charge: how full a capacitor is, 0..1 (set for capacitors only). out: whether a 555's OUT pin is high (555 chips only).
+export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean; charge?: number; out?: boolean; active?: number }
+// charge: how full a capacitor is, 0..1 (set for capacitors only). out: whether a 555's OUT pin is high (555 chips only). active: which output of a counter chip is on, 0..5 (counter chips only).
 
 export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, knobMaxW: 2, batteryHotA: 2, transistorMaxW: 2, transistorMaxBaseA: 0.05 }
 
@@ -30,6 +30,10 @@ const DOT_BASE_SPEED = 40
 const DOT_EXTRA_SPEED = 400
 
 export const UNLIT: Readonly<PartVisual> = Object.freeze({ lit: 0, overloaded: false, hot: false, spin: 0, launchReady: false })
+
+/** A 555 or counter chip is overloaded by too many volts on the supply, a little too much the wrong way round, or too much current out of its output. `current` is the chip's own drain plus what leaves the output, so the output current is what is left after taking the drain (supply / TIMER_DRAIN_OHMS) away. */
+const chipOverloaded = (r: PartResult): boolean =>
+  r.voltage > TIMER_RATED_V || r.voltage < -TIMER_REVERSE_V || Math.abs(r.current - r.voltage / TIMER_DRAIN_OHMS) > TIMER_MAX_OUT_A
 
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x))
 
@@ -75,13 +79,10 @@ export function derive(part: NetPart, r: PartResult): PartVisual {
     case 'capacitor':
       // Too many volts across it, or more than a little the wrong way round.
       return { ...UNLIT, charge: clamp01(r.charge ?? 0), overloaded: r.voltage > CAP_RATED_V || r.voltage < -CAP_REVERSE_V }
-    case 'timer555': {
-      // `current` is the chip's own drain plus what leaves OUT (timer555 `result`), so the OUT current is what is left
-      // after taking the drain (supply / TIMER_DRAIN_OHMS) away.
-      const outA = r.current - r.voltage / TIMER_DRAIN_OHMS
-      // Too many volts on the supply, a little too much the wrong way round, or too much current through OUT.
-      return { ...UNLIT, out: r.out === 1, overloaded: r.voltage > TIMER_RATED_V || r.voltage < -TIMER_REVERSE_V || Math.abs(outA) > TIMER_MAX_OUT_A }
-    }
+    case 'timer555':
+      return { ...UNLIT, out: r.out === 1, overloaded: chipOverloaded(r) }
+    case 'counter4017':
+      return { ...UNLIT, active: r.out ?? 0, overloaded: chipOverloaded(r) }
     case 'battery':
       return { ...UNLIT, hot: absI > RATINGS.batteryHotA }
     default:

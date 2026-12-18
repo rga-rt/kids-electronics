@@ -189,13 +189,29 @@ describe('backup codec', () => {
 
     it('an old code that does not know clock still decodes to the same earned set, and clock round-trips beside the old ids', () => {
       expect(Object.keys(ok(GOLDEN_FULL).badges).sort()).toEqual(['meter', 'pop'])
-      const old = DISCOVERY_IDS.filter((id) => id !== 'clock')
+      const old = DISCOVERY_IDS.slice(0, DISCOVERY_IDS.indexOf('clock'))
       expect(old).toHaveLength(12)
       const badges = Object.fromEntries(DISCOVERY_IDS.map((id, i) => [id, 5 + i]))
       expect(ok(encodeBackup(profile, { profileId: ID, projects: {}, badges })).badges).toEqual(badges)
       const withClock = ok(encodeBackup(profile, { ...fullIn, badges: { ...fullIn.badges, clock: 9 } }))
       expect(withClock.badges).toEqual({ ...fullData.badges, clock: 9 })
       expect(withClock.projects).toEqual(fullData.projects)
+    })
+
+    // Made before 2c (13 discoveries, the last one `clock`) with all 13 earned and w4-p5 at 3 stars.
+    const GOLDEN_13 = 'CHISPA1-AE8CS-6KB26-C6N9M-TXKCK-H5VQA-T3FYY-C8E6D-4HPG4-6RFB9-U2E4F-6CMSP-7ER83-MFC8H-2CHSW-PPYQ3-DVZWS-6XR7D-7GFK4-MTUD7-3KX6X-G879C-V5JJE-ZAK8V-N4NMB-HVZ8A-ZV3W6-XSBG8-BF8AR-Q4GKD-PSST2-ZAVJE-KNQMA-Y5USU-WZD6M-CKAGY-TMDRW-MMHRE-8VSVF-F33FR-4HX76'
+    it('a code with all 13 discoveries from before 2c decodes with count unearned, and all 14 round-trip', () => {
+      const old = DISCOVERY_IDS.filter((id) => id !== 'count')
+      expect(old).toHaveLength(13)
+      const data = ok(GOLDEN_13)
+      expect(data.badges).toEqual(Object.fromEntries(old.map((id, i) => [id, 1_790_000_000_000 + i * 1000])))
+      expect('count' in data.badges).toBe(false)
+      expect(data.projects).toEqual({ 'w4-p5': { stars: 3, hintsUsed: 0 } })
+      const all = Object.fromEntries(DISCOVERY_IDS.map((id, i) => [id, 7 + i]))
+      expect(Object.keys(all)).toHaveLength(14)
+      const back = ok(encodeBackup(profile, { profileId: ID, projects: { 'w4-p6': { stars: 2, completedAt: 1, hintsUsed: 1 }, 'w4-p7': { stars: 3, completedAt: 1, hintsUsed: 0 } }, badges: all }))
+      expect(back.badges).toEqual(all)
+      expect(back.projects).toEqual({ 'w4-p6': { stars: 2, hintsUsed: 1 }, 'w4-p7': { stars: 3, hintsUsed: 0 } })
     })
 
     it('encodes that data to exactly the golden codes', () => {

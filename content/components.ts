@@ -213,6 +213,25 @@ export const COMPONENT_CARDS: Record<PlaceableKind, ComponentCard> = {
       en: 'It can take up to 16 V. With the battery backwards, it breaks.',
     },
   },
+  counter4017: {
+    name: { es: 'Contador', en: 'Counter chip' },
+    what: {
+      es: 'El contador cuenta los pulsos que le llegan y enciende una salida distinta cada vez.',
+      en: 'A counter chip counts the pulses it gets and lights a different output each time.',
+    },
+    does: {
+      es: 'Cada pulso en CLK enciende la salida siguiente, de Q0 a Q5. RST vuelve a empezar. Necesita 9 V.',
+      en: 'Each pulse on CLK lights the next output, from Q0 to Q5. RST starts over. It needs 9 V.',
+    },
+    try: {
+      es: 'Prueba: pon un 555 que mande pulsos a CLK y un LED con su resistencia en cada salida.',
+      en: 'Try: let a 555 send pulses to CLK and put an LED with its resistor on each output.',
+    },
+    unitsNote: {
+      es: 'Aguanta hasta 16 V. Con la pila al revés se estropea.',
+      en: 'It can take up to 16 V. With the battery backwards, it breaks.',
+    },
+  },
   ldr: {
     name: { es: 'Sensor de luz', en: 'Light sensor' },
     what: { es: 'Un sensor de luz es una resistencia que cambia con la luz que recibe.', en: 'A light sensor is a resistor that changes with the light it gets.' },

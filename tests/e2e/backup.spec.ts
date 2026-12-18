@@ -73,7 +73,7 @@ const mapShows = async (page: Page) => {
   await loaded(page, 'Sofi')
   expect(await stars(page, 'w1-p1')).toBe('3')
   expect(await stars(page, 'w1-p2')).toBe('2')
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('1 / 13')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('1 / 14')
 }
 
 test('the code from /respaldo, pasted on /restaurar in a fresh browser, brings back the name, age, stars and badge, and that kid is the one in play', async ({ page, browser, baseURL }) => {
@@ -165,7 +165,7 @@ test('restoring into a browser that already has that kid with MORE stars keeps t
   expect(await stars(page, 'w1-p1')).toBe('3')
   expect(await stars(page, 'w1-p2')).toBe('3')
   expect(await stars(page, 'w1-p3')).toBe('2')
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('2 / 13')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('2 / 14')
   await page.reload()
   await loaded(page, 'Sofi')
   expect(await stars(page, 'w1-p2')).toBe('3')
@@ -177,7 +177,7 @@ test('restoring into a browser that already has that kid with MORE stars keeps t
   await loaded(page, 'Leo')
   expect(await stars(page, 'w1-p1')).toBe('1')
   expect(await stars(page, 'w1-p2')).toBe('0')
-  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 13')
+  await expect(page.locator('[data-action="discoveries"]')).toContainText('0 / 14')
 })
 
 test('the picker and the welcome screen both lead to the restore screen', async ({ page }) => {
@@ -227,7 +227,8 @@ async function layout(page: Page, route: string, tag: string) {
   // Fully on screen once scrolled to: the whole block inside the visible part of main, and inside the window.
   for (const sel of route === '/respaldo' ? ['[data-backup-code]', '[data-qr]', '[data-backup="copy"]'] : ['[data-restore="field"]', '[data-restore="preview"]', '[data-restore="go"]']) {
     const el = page.locator(sel).first()
-    await el.scrollIntoViewIfNeeded()
+    // The nearest edge, as a kid scrolling to it would: a block that only just pokes out of the window comes fully in.
+    await el.evaluate((e) => e.scrollIntoView({ block: 'nearest' }))
     const b = (await el.boundingBox())!
     const mb = (await main.boundingBox())!
     expect(inside(b, mb), `${tag} ${sel} ${JSON.stringify(b)} fully inside main ${JSON.stringify(mb)} once scrolled to`).toBe(true)

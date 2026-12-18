@@ -5,7 +5,7 @@ import { derive, LIT_MIN, type OutputKind } from '../engine/derive'
 import { SPIN_V } from '../engine/models'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, PartParams, PartResult, SolveResult } from '../engine/types'
-import { toNetlist } from './circuit/doc'
+import { isMomentary, toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
 import type { Check, TimeCheck } from '../content/schema'
 import type { Reading } from './meter'
@@ -58,6 +58,20 @@ const level = (part: NetPart, r: PartResult | undefined): number => (r ? derive(
 export function outputLevels(net: Netlist, kind: OutputKind, result: SolveResult | null | undefined): number[] {
   return result?.ok ? net.parts.filter((p) => p.kind === kind).map((p) => level(p, result.parts[p.id])) : []
 }
+/** What a chaser's counters show this frame: every counter chip's count, joined ('' with none, or no usable result). */
+export function counterTick(net: Netlist, result: SolveResult | null | undefined): string {
+  const ok = result?.ok ? result : null
+  return net.parts.filter((p) => p.kind === 'counter4017').map((p) => String(ok?.parts[p.id]?.out ?? '')).join(',')
+}
+
+/**
+ * What a time watch is keyed by: the netlist as JSON, so any change starts the measurement over. With `ignorePresses`, the
+ * pressed state of momentary parts (button, touch pad) is left out, so pressing them is not a change.
+ */
+export function netKey(net: Netlist, ignorePresses = false): string {
+  if (!ignorePresses || !net.parts.some((p) => isMomentary(p.kind))) return JSON.stringify(net)
+  return JSON.stringify({ ...net, parts: net.parts.map((p) => (isMomentary(p.kind) ? { ...p, params: { ...p.params, closed: undefined } } : p)) })
+}
 /** The volts V(+) − V(−) across a motor. */
 const volts = (_: NetPart, r: PartResult | undefined): number => r?.voltage ?? 0
 const launchReady = (part: NetPart, r: PartResult | undefined): boolean => r !== undefined && derive(part, r).launchReady
@@ -84,9 +98,13 @@ function onThenOff(on: () => number[] | null, off: () => number[] | null, count:
 function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
   const res = solved(net, known)
   if (!res.ok) return false
+  let onQ: ((node: string) => boolean) | undefined
   for (const led of net.parts.filter((p) => p.kind === 'led')) {
     const v = res.parts[led.id]?.voltage ?? 0
     if (v >= REVERSE_V) continue
+    // An LED whose anode sits on a counter's output is off, not backwards: a lit output beside it on a shared resistor pushes its
+    // cathode up while its own output holds the anode low. One with its cathode on an output is still checked.
+    if ((onQ ??= onCounterOutput(net))(led.nodes.a!)) continue
     const probe: Netlist = {
       parts: net.parts.map((p) => (p.id === led.id ? { ...p, kind: 'resistor' as const, params: { ohms: PROBE_OHMS } } : p)),
     }
@@ -94,6 +112,28 @@ function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
     if (pr.ok && (pr.parts[led.id]?.current ?? 0) < -PROBE_MIN_A) return true
   }
   return false
+}
+
+/**
+ * Is a node joined (through wires) to a counter chip's output, Q0 to Q5? In a netlist every terminal is its own node and wires
+ * are parts that join two nodes, so the groups are found here.
+ */
+function onCounterOutput(net: Netlist): (node: string) => boolean {
+  const chips = net.parts.filter((p) => p.kind === 'counter4017')
+  if (!chips.length) return () => false
+  const up = new Map<string, string>()
+  const root = (n: string): string => {
+    let r = n
+    while (up.has(r)) r = up.get(r)!
+    return r
+  }
+  for (const w of net.parts) {
+    if (w.kind !== 'wire') continue
+    const a = root(w.nodes.a!), b = root(w.nodes.b!)
+    if (a !== b) up.set(a, b)
+  }
+  const qs = new Set(chips.flatMap((p) => Object.entries(p.nodes).filter(([pin]) => pin.startsWith('q')).map(([, node]) => root(node))))
+  return (node) => qs.has(root(node))
 }
 
 /** Is this one multimeter reading the one a `measured` check asks for? Either probe order counts. */
@@ -107,7 +147,7 @@ const NO_TIME = (): boolean => false
  * toNetlist(doc, health) (the simulation's latest answer for the current circuit): it then saves re-solving
  * that same circuit. Results that aren't ok are ignored, and the circuit is solved here instead.
  * `readings` are what the kid has measured with the multimeter for the current goal (only `measured` looks at them).
- * `time` answers the checks that need simulated time (blinks, holds); without it they are false.
+ * `time` answers the checks that need simulated time (blinks, holds, sequence); without it they are false.
  */
 export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = [], time: (c: TimeCheck) => boolean = NO_TIME): boolean {
   switch (check.type) {
@@ -173,6 +213,7 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
 
     case 'blinks':
     case 'holds':
+    case 'sequence':
       return time(check)
 
     case 'allOf':

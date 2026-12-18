@@ -1,4 +1,4 @@
-import { FLICKER_FLIPS, TRANSIENT_STEP_S } from './models'
+import { FAST_FORWARD_S, FLICKER_FLIPS, TRANSIENT_STEP_S } from './models'
 import { MODELS } from './parts'
 import { stepNet } from './solve'
 import { buildTopology, type Topology } from './topology'
@@ -9,6 +9,12 @@ export const MAX_ADVANCE_S = 0.05
 
 /** A part's state that moves less than this in a call (volts, for a capacitor) counts as standing still. */
 const SETTLED_EPS = 1e-6
+
+/**
+ * The most FAST_FORWARD_S steps one `fastForward` takes. Each step leaves (τ / FAST_FORWARD_S) of the gap to the settled
+ * value, so one is not always enough for 1 µV: a 1 s RC from 0 V is still 0.9 mV short after one, 0.1 µV after two.
+ */
+const FAST_FORWARD_STEPS = 8
 
 /** The largest change of any stored value between two states (Infinity when the parts or a non-number value differ). */
 function stateShift(a: Record<string, unknown>, b: Record<string, unknown>): number {
@@ -44,6 +50,9 @@ export function hasReactive(net: Netlist): boolean {
   return partsOf(net).some(isReactive)
 }
 
+/** Tells whether a discrete part's stored value changed in a way that counts as a flip. */
+type FlipTest = (a: unknown, b: unknown) => boolean
+
 /** The clock and the per-part state of a circuit that changes over time. */
 export class Transient {
   private net: Netlist
@@ -54,7 +63,7 @@ export class Transient {
   private last: SolveResult | null = null // the result for the current state, while nothing has changed
   private warm: Record<string, number> | undefined
   private still = false
-  private latches: string[] | null = null // the ids of `net`'s latch parts, built on first use and dropped with the topology
+  private latches: [string, FlipTest][] | null = null // the ids of `net`'s discrete parts, each with how to tell a flip, built on first use and dropped with the topology
   private topology: Topology | null = null // the topology of `net`, built on the first step and dropped when the netlist changes
 
   constructor(net: Netlist, initial?: Record<string, number>) {
@@ -107,7 +116,7 @@ export class Transient {
    * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
    * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
    * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.
-   * `flicker` is true when the discrete parts (a 555's latch) flipped FLICKER_FLIPS times or more inside this call: too fast
+   * `flicker` is true when the discrete parts (a 555's latch, a counter's count going up) flipped FLICKER_FLIPS times or more inside this call: too fast
    * to be seen as a blink. A failed call, or one with no whole step, is never a flicker.
    */
   advance(dtSeconds: number): { result: SolveResult; t: number; flicker: boolean } {
@@ -132,7 +141,7 @@ export class Transient {
         failed = true
         break
       }
-      for (const id of latches) if (id in this.state && step.state[id] !== this.state[id]) flips++
+      for (const [id, flipped] of latches) if (id in this.state && flipped(this.state[id], step.state[id])) flips++
       this.state = step.state
       this.warm = step.result.nodes
       done++
@@ -155,8 +164,46 @@ export class Transient {
     return { result, t: this.t, flicker: !failed && flips >= FLICKER_FLIPS }
   }
 
-  /** The ids of the parts whose state is a latch. */
-  private latchIds(): string[] {
-    return partsOf(this.net).filter(isReactive).filter((p) => MODELS[p.kind].reactive?.discrete).map((p) => String(p.id))
+  /**
+   * Jumps the circuit to where it settles: FAST_FORWARD_S backward-Euler steps from the current state (warm-started),
+   * until no stored value moves by 1 µV or FAST_FORWARD_STEPS are taken. `t` and the step count do not move: a jump is
+   * no time. Returns null and changes nothing when the circuit has a discrete part (a 555, a counter: they tick by
+   * themselves), has no reactive part, is already settled, or a step fails. On success the new state is kept, its result
+   * becomes `last`, and the carried part of a step is cleared. `still` records whether the jump reached the settled state.
+   */
+  fastForward(): { result: SolveResult; t: number } | null {
+    if (this.still || !hasReactive(this.net)) return null
+    if ((this.latches ??= this.latchIds()).length > 0) return null
+    let state = this.state
+    let warm = this.warm
+    let result: SolveResult | null = null
+    let shift = Infinity
+    try {
+      const topology = (this.topology ??= buildTopology(this.net))
+      for (let k = 0; k < FAST_FORWARD_STEPS && shift >= SETTLED_EPS; k++) {
+        const step = stepNet(this.net, FAST_FORWARD_S, state, warm, topology)
+        if (!step.result.ok) return null
+        shift = stateShift(state, step.state)
+        state = step.state
+        warm = step.result.nodes
+        result = step.result
+      }
+    } catch {
+      return null
+    }
+    this.state = state
+    this.warm = warm
+    this.last = result
+    this.remainder = 0
+    this.still = shift < SETTLED_EPS
+    return { result: result!, t: this.t }
+  }
+
+  /** The ids of the parts whose state is discrete (a latch, a count), each with its flip test: `!==` for `discrete: true`, else the part's own. */
+  private latchIds(): [string, FlipTest][] {
+    return partsOf(this.net).filter(isReactive).flatMap((p): [string, FlipTest][] => {
+      const d = MODELS[p.kind].reactive?.discrete
+      return d ? [[String(p.id), d === true ? (a, b) => a !== b : d]] : []
+    })
   }
 }

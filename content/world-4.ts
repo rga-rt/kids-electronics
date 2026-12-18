@@ -6,6 +6,12 @@
 //   w4-p3  330 Ω, 330 Ω, 470 µF warble at 3 Hz; a 1 kΩ first resistor gives 1.8 Hz (1.7 to 2.6).
 //   w4-p4  330 Ω, a 1 kΩ knob, 1000 µF: knob in the middle 1 Hz, near its left end 3 Hz, a little further 2 Hz (1.6 to 2.6); the very end is avoided.
 //   w4-p5  10 kΩ + 100 µF hold about 0.8 s after a quick press; four 10 kΩ in a row about 4 s, one 10 kΩ + 470 µF about 5 s (3 to 6).
+//   w4-p6  no clock but the button: from count 0, eight presses take three LEDs on Q0 to Q2 round twice (Q3 to Q5 are dark steps). RST goes to
+//          the − (left unwired it still counts, as the model reads it low).
+//   w4-p7  1 kΩ, three 10 kΩ in a row, 10 µF clock the counter at 2.3 Hz (1.5 to 4): five LEDs each lit alone twice in about
+//          5 s. Two 10 kΩ give 3.4 Hz, 100 µF 0.23 Hz (passes, but takes about 45 s), 1 µF about 21 Hz, which flickers and
+//          never passes. Without Q5 on RST it still passes: Q5 has no LED, so one step a lap is dark. A reset from Q3 or Q4 (a
+//          3- or 4-LED chaser) is no flicker either: any return to 0 is no flip.
 import type { Project } from './schema'
 import type { TrayItem } from '../lib/circuit/doc'
 
@@ -19,8 +25,10 @@ const resistor10k: TrayItem = { kind: 'resistor', params: { ohms: 10000 } }
 const buzzer: TrayItem = { kind: 'buzzer', params: {} }
 const knob: TrayItem = { kind: 'knob', params: { ohms: 1000 } }
 const chip: TrayItem = { kind: 'timer555', params: {} }
+const counter: TrayItem = { kind: 'counter4017', params: {} }
 // A capacitor leaves the tray at the size its project needs (w4-p1 and w4-p4 1000 µF, w4-p3 470 µF), so no step waits on a tap of the
 // size button. w4-p2 and w4-p5 start at 100 µF and the challenge hints tell to tap for another size, which their checks wait for.
+const cap10: TrayItem = { kind: 'capacitor', params: { farads: 10e-6 } }
 const cap100: TrayItem = { kind: 'capacitor', params: { farads: 100e-6 } }
 const cap470: TrayItem = { kind: 'capacitor', params: { farads: 470e-6 } }
 const cap1000: TrayItem = { kind: 'capacitor', params: { farads: 1000e-6 } }
@@ -366,6 +374,147 @@ export const WORLD_4: Project[] = [
     learned: {
       es: 'Un 555 con un botón es un temporizador. La resistencia y el capacitor deciden cuánto dura la luz.',
       en: 'A 555 with a button is a timer. The resistor and the capacitor decide how long the light lasts.',
+    },
+  },
+  {
+    id: 'w4-p6',
+    world: 4,
+    order: 6,
+    title: { es: 'El contador', en: 'The counter' },
+    intro: {
+      es: 'El contador es un chip que cuenta. Cada vez que recibe un pulso, prende la pata siguiente.',
+      en: 'The counter is a chip that counts. Every time it gets a pulse, it switches on its next pin.',
+    },
+    tray: [battery9, counter, button, resistor330, led],
+    guided: [
+      {
+        text: {
+          es: 'Trae el contador. Tiene patas para la pila, una pata CLK para contar, una RST para volver a cero y salidas de Q0 a Q5.',
+          en: 'Bring the counter. It has pins for the battery, a CLK pin to count, an RST pin to go back to zero, and outputs Q0 to Q5.',
+        },
+        check: { type: 'hasPart', kind: 'counter4017' },
+        highlight: 'counter4017',
+      },
+      {
+        text: {
+          es: 'Pila de 9 V: + a la pata VCC y − a la pata GND. La pata RST también va al −. Pata Q0 a un LED, una resistencia de 330 Ω y el −.',
+          en: '9 V battery: + to the VCC pin and − to the GND pin. The RST pin goes to the − too. Q0 pin to an LED, a 330 Ω resistor and the −.',
+        },
+        check: { type: 'lit', kind: 'led' },
+        highlight: 'led',
+      },
+      {
+        text: {
+          es: 'Botón de la pata VCC a la pata CLK. Apriétalo seis veces: la luz se va y vuelve a la pata Q0.',
+          en: 'Button from the VCC pin to the CLK pin. Press it six times: the light goes away and comes back to Q0.',
+        },
+        check: { type: 'sequence', kind: 'led', min: 1 },
+        highlight: 'button',
+      },
+    ],
+    challenge: {
+      goal: {
+        es: 'Que la luz camine por tres LEDs, uno a la vez, cada vez que aprietas el botón.',
+        en: 'Make the light walk along three LEDs, one at a time, each time you press the button.',
+      },
+      tray: [battery9, counter, button, resistor330, led],
+      check: { type: 'sequence', kind: 'led', min: 3 },
+      hints: [
+        {
+          es: '{name}, cada vez que aprietas el botón, el contador pasa a la pata siguiente. Con un LED en cada pata, verás la luz caminar.',
+          en: '{name}, every time you press the button, the counter moves on to its next pin. With an LED on each pin, you’ll see the light walk.',
+        },
+        {
+          es: 'Los LEDs pueden compartir la resistencia de 330 Ω, porque el contador prende una sola pata a la vez.',
+          en: 'The LEDs can share the 330 Ω resistor, because the counter switches on only one pin at a time.',
+        },
+        {
+          es: 'Pon un LED en la pata Q1 y otro en la Q2, con sus patas − en la resistencia de 330 Ω. Aprieta el botón hasta que cada LED se prenda dos veces.',
+          en: 'Put an LED on the Q1 pin and another on Q2, with their − legs on the 330 Ω resistor. Press the button until each LED has lit up twice.',
+        },
+      ],
+    },
+    learned: {
+      es: 'Un contador recuerda cuántos pulsos recibió y prende una salida distinta para cada número.',
+      en: 'A counter remembers how many pulses it got, and switches on a different output for each number.',
+    },
+  },
+  {
+    id: 'w4-p7',
+    world: 4,
+    order: 7,
+    title: { es: 'Luces que corren', en: 'Chasing lights' },
+    intro: {
+      es: 'Si el 555 le da pulsos al contador, la luz corre sola de un LED al siguiente. ¡Como las luces de una fiesta!',
+      en: 'If the 555 sends pulses to the counter, the light runs by itself from one LED to the next. Just like party lights!',
+    },
+    tray: [battery9, counter, chip, resistor330, resistor1k, resistor10k, cap10, led],
+    guided: [
+      {
+        text: {
+          es: 'Trae el contador y el 555. El 555 hará de reloj y el contador moverá la luz.',
+          en: 'Bring the counter and the 555. The 555 will be the clock, and the counter will move the light.',
+        },
+        check: { type: 'allOf', checks: [{ type: 'hasPart', kind: 'counter4017' }, { type: 'hasPart', kind: 'timer555' }] },
+        highlight: 'counter4017',
+      },
+      {
+        text: {
+          es: 'Pila de 9 V: + a la pata VCC del contador y − a su pata GND. Pata Q0 a un LED, una resistencia de 330 Ω y el −.',
+          en: '9 V battery: + to the counter’s VCC pin and − to its GND pin. Q0 pin to an LED, a 330 Ω resistor and the −.',
+        },
+        check: { type: 'lit', kind: 'led' },
+        highlight: 'led',
+      },
+      {
+        text: {
+          es: 'Ahora el reloj, como en la luz intermitente. Pata 8, VCC, del 555 al + y pata 1, GND, al −. Resistencia de 1 kΩ del + a la pata 7, DIS.',
+          en: 'Now the clock, like the blinking light. The 555’s pin 8, VCC, to the + and pin 1, GND, to the −. 1 kΩ resistor from the + to pin 7, DIS.',
+        },
+        check: { type: 'hasPart', kind: 'resistor', count: 2 },
+        highlight: 'timer555',
+      },
+      {
+        text: {
+          es: 'Tres resistencias de 10 kΩ en fila, de la pata 7 a las patas 6, THR, y 2, TRIG. Capacitor de 10 µF de la pata 6 al −.',
+          en: 'Three 10 kΩ resistors in a row, from pin 7 to pins 6, THR, and 2, TRIG. 10 µF capacitor from pin 6 to the −.',
+        },
+        check: { type: 'allOf', checks: [{ type: 'hasPart', kind: 'resistor', count: 5 }, { type: 'hasPart', kind: 'capacitor' }] },
+        highlight: 'capacitor',
+      },
+      {
+        text: {
+          es: 'Pata 3, OUT, del 555 a la pata CLK del contador. ¡Mira cómo la luz se va y vuelve sola!',
+          en: 'The 555’s pin 3, OUT, to the counter’s CLK pin. Watch the light go away and come back by itself!',
+        },
+        check: { type: 'sequence', kind: 'led', min: 1 },
+      },
+    ],
+    challenge: {
+      goal: {
+        es: 'Cinco luces que corren solas, una detrás de otra, sin que toques nada.',
+        en: 'Five lights that chase each other by themselves, one after another, without you touching anything.',
+      },
+      tray: [battery9, counter, chip, resistor330, resistor1k, resistor10k, cap10, led],
+      check: { type: 'sequence', kind: 'led', min: 5 },
+      hints: [
+        {
+          es: '{name}, el 555 le da un pulso al contador en cada parpadeo. Con un LED en cada salida, la luz corre de una a otra.',
+          en: '{name}, the 555 gives the counter a pulse on every blink. With an LED on each output, the light runs from one to the next.',
+        },
+        {
+          es: 'Cuando la pata RST recibe el +, el contador vuelve a cero. ¿Qué pata podría avisarle justo después de la última luz?',
+          en: 'When the RST pin gets the +, the counter goes back to zero. Which pin could tell it, right after the last light?',
+        },
+        {
+          es: 'Pon un LED en cada pata de Q1 a Q4, con su pata − en la resistencia de 330 Ω. Une la pata Q5 con la pata RST.',
+          en: 'Put an LED on each pin from Q1 to Q4, with its − leg on the 330 Ω resistor. Join the Q5 pin to the RST pin.',
+        },
+      ],
+    },
+    learned: {
+      es: 'El 555 marca el ritmo y el contador cuenta los pulsos. Juntos hacen luces que corren solas.',
+      en: 'The 555 keeps the beat and the counter counts the pulses. Together they make lights that run by themselves.',
     },
   },
 ]
