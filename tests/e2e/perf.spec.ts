@@ -297,3 +297,23 @@ test(`the same with a running 555 astable in the circuit (its latch flips inside
   expect(fallback.median).toBeLessThan(16)
   expect(worker.median).toBeLessThan(16)
 })
+
+test(`the same with a 555 clocking a counter with 5 LEDs and a shared resistor (its count changes inside the frames), at ${THROTTLE}x CPU throttle (median)`, async ({ page }) => {
+  const { fallback, worker } = await measureFrames(page, 'perf50counter')
+  // The chain is really running: the 555 has been seen high and low and the counter has lit at least two different LEDs.
+  const seen = await page.evaluate(async () => {
+    const lit = new Set<string>()
+    const outs = new Set<string>()
+    const end = performance.now() + 4000
+    while (performance.now() < end && (lit.size < 2 || outs.size < 2)) {
+      outs.add(document.querySelector('[data-part-id="chip"]')!.getAttribute('data-out')!)
+      for (let i = 0; i < 5; i++) if (Number(document.querySelector(`[data-part-id="q${i}"]`)!.getAttribute('data-lit')) > 0.1) lit.add(`q${i}`)
+      await new Promise((r) => setTimeout(r, 30))
+    }
+    return { outs: [...outs].sort(), lit: lit.size }
+  })
+  expect(seen.outs).toEqual(['high', 'low'])
+  expect(seen.lit).toBeGreaterThanOrEqual(2)
+  expect(fallback.median).toBeLessThan(16)
+  expect(worker.median).toBeLessThan(16)
+})

@@ -113,6 +113,47 @@ function perf50TimerDoc(): CircuitDoc {
   }
   return { parts, wires }
 }
+// ?fixture=perf50counter: 50 parts with two capacitors, a running 555 clocking a counter (1 kΩ + three 10 kΩ + 10 µF, about 2.3 Hz)
+// with 5 LEDs on Q0 to Q4 and Q5 on RST, one shared 330 Ω, a resistor + 470 µF branch and 15 resistor+LED branches plus one LED on the 470 µF branch. Same `window.__timeFrameBench`.
+const perf50counter = route.query.fixture === 'perf50counter'
+function perf50CounterDoc(): CircuitDoc {
+  const parts: PlacedPart[] = [
+    { id: 'bat', kind: 'battery', x: 60, y: 300, rotation: 0, params: { voltage: 9 } },
+    { id: 'lamp', kind: 'lamp', x: 400, y: 60, rotation: 0, params: {} },
+    { id: 'lamp2', kind: 'lamp', x: 600, y: 60, rotation: 0, params: {} },
+    { id: 'rx', kind: 'resistor', x: 800, y: 60, rotation: 0, params: { ohms: 1000 } },
+    { id: 'chip', kind: 'timer555', x: 300, y: 160, rotation: 0, params: {} },
+    { id: 'cnt', kind: 'counter4017', x: 700, y: 200, rotation: 0, params: {} },
+    { id: 'r1', kind: 'resistor', x: 480, y: 120, rotation: 0, params: { ohms: 1000 } },
+    ...[2, 3, 4].map((n, i): PlacedPart => ({ id: `r${n}`, kind: 'resistor', x: 480, y: 170 + i * 40, rotation: 0, params: { ohms: 10000 } })),
+    { id: 'ct', kind: 'capacitor', x: 560, y: 160, rotation: 0, params: { farads: 10e-6 } },
+    { id: 'rl', kind: 'resistor', x: 900, y: 300, rotation: 0, params: { ohms: 330 } },
+    ...[0, 1, 2, 3, 4].map((i): PlacedPart => ({ id: `q${i}`, kind: 'led', x: 800 + i * 40, y: 240, rotation: 0, params: { color: 'red' } })),
+    { id: 'rr', kind: 'resistor', x: 900, y: 140, rotation: 0, params: { ohms: 1000 } },
+    { id: 'cap1', kind: 'capacitor', x: 980, y: 140, rotation: 0, params: { farads: 470e-6 } },
+  ]
+  const wires: Wire[] = []
+  const wire = (from: Wire['from'], to: Wire['to']) => wires.push({ id: `w${wires.length}`, from, to })
+  wire('bat:a', 'lamp:a'); wire('lamp:b', 'lamp2:a'); wire('lamp2:b', 'bat:b')
+  wire('bat:a', 'rx:a'); wire('rx:b', 'bat:b')
+  wire('bat:a', 'chip:vcc'); wire('bat:b', 'chip:gnd')
+  wire('bat:a', 'r1:a'); wire('r1:b', 'chip:dis'); wire('chip:dis', 'r2:a'); wire('r2:b', 'r3:a'); wire('r3:b', 'r4:a')
+  wire('r4:b', 'chip:thr'); wire('chip:thr', 'chip:trig'); wire('chip:thr', 'ct:a'); wire('ct:b', 'bat:b')
+  wire('bat:a', 'cnt:vcc'); wire('bat:b', 'cnt:gnd'); wire('chip:out', 'cnt:clk'); wire('cnt:q5', 'cnt:rst')
+  wire('rl:b', 'bat:b')
+  for (let i = 0; i < 5; i++) { wire(`cnt:q${i}` as Wire['from'], `q${i}:a`); wire(`q${i}:b`, 'rl:a') }
+  wire('bat:a', 'rr:a'); wire('rr:b', 'cap1:a'); wire('cap1:b', 'bat:b')
+  for (let i = 0; i < 15; i++) {
+    const x = 160 + (i % 8) * 110
+    const y = 340 + Math.floor(i / 8) * 150
+    parts.push({ id: `fr${i}`, kind: 'resistor', x, y, rotation: 0, params: { ohms: 680 } })
+    parts.push({ id: `fl${i}`, kind: 'led', x, y: y + 70, rotation: 0, params: { color: 'red' } })
+    wire('bat:a', `fr${i}:a`); wire(`fr${i}:b`, `fl${i}:a`); wire(`fl${i}:b`, 'bat:b')
+  }
+  parts.push({ id: 'fl15', kind: 'led', x: 1000, y: 340, rotation: 0, params: { color: 'red' } })
+  wire('rr:b', 'fl15:a'); wire('fl15:b', 'bat:b')
+  return { parts, wires }
+}
 // ?fixture=perf50knobs: 50 parts with 4 knobs, 2 motors and 2 buzzers (plus battery, switch and 20 resistor+LED
 // branches) for the knob-turning perf gate. Knobs k0 and k1 drive the motors, k2 a buzzer and k3 an LED;
 // nothing overloads and no motor launches with k0 between 0.3 and 0.7.
@@ -219,7 +260,7 @@ function outputsDoc(): CircuitDoc {
     ],
   }
 }
-store.loadDoc(perf50timer ? perf50TimerDoc() : perf50cap ? perf50CapDoc() : perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
+store.loadDoc(perf50counter ? perf50CounterDoc() : perf50timer ? perf50TimerDoc() : perf50cap ? perf50CapDoc() : perf50light ? perf50LightDoc() : perf50knobs ? perf50KnobsDoc() : perf50 ? perf50Doc() : outputsDemo ? outputsDoc() : knobDemo ? knobDoc() : lampDemo ? {
   parts: [
     { id: 'bat', kind: 'battery', x: 260, y: 300, rotation: 0, params: { voltage: 3 } },
     { id: 'lamp', kind: 'lamp', x: 700, y: 300, rotation: 0, params: {} },
@@ -248,7 +289,7 @@ store.loadDoc(perf50timer ? perf50TimerDoc() : perf50cap ? perf50CapDoc() : perf
   ],
 })
 if (typeof route.query.select === 'string') store.selectedId = route.query.select
-if ((perf50cap || perf50timer) && typeof window !== 'undefined') {
+if ((perf50cap || perf50timer || perf50counter) && typeof window !== 'undefined') {
   ;(window as unknown as { __timeFrameBench: (ms: number, n: number) => number[] }).__timeFrameBench = (ms, n) => {
     const tr = new Transient(JSON.parse(JSON.stringify(store.netlist)))
     tr.advance(0.05)
