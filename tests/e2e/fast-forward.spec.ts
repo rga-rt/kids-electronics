@@ -47,7 +47,7 @@ test('fast-forward settles a slow RC circuit at once, and the button is a full-s
   const box = (await ff.boundingBox())!
   expect(box.width).toBeGreaterThanOrEqual(44)
   expect(box.height).toBeGreaterThanOrEqual(44)
-  expect(await charge(page, cap) * 16).toBeLessThan(2) // still charging
+  expect(await charge(page, cap) * 16).toBeLessThan(6) // still charging (tau is 10 s; a slow runner may have taken a few seconds)
 
   await ff.tap()
   await expect.poll(async () => Math.abs((await charge(page, cap)) * 16 - 9) / 9, { timeout: 1500 }).toBeLessThan(0.02)

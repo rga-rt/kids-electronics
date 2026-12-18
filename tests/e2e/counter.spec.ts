@@ -200,10 +200,11 @@ test.describe('phone', () => {
     test('with a clocked circuit and the meter panel open, the fast-forward hint and the panel do not overlap', async ({ page }) => {
       const cdp = await page.context().newCDPSession(page)
       await openTaller(page)
-      await dropFromTray(page, cdp, 'capacitor', 0.5, 0.7)
-      await dropFromTray(page, cdp, 'timer555', 0.5, 0.45)
+      // Meter first (as the other phone specs do): a tap right after a drop can land mid-gesture and be lost.
       await page.locator('[data-action="meter"]').tap()
       await expect(page.locator('[data-meter-panel]')).toBeVisible()
+      await dropFromTray(page, cdp, 'capacitor', 0.5, 0.7)
+      await dropFromTray(page, cdp, 'timer555', 0.5, 0.45)
       const hint = page.locator('[data-fast-forward-hint]')
       await expect(hint).toBeVisible()
       const h = (await hint.boundingBox())!
