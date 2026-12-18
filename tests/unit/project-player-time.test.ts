@@ -7,7 +7,7 @@ import { Transient } from '../../engine/transient'
 import type { Check, Project } from '../../content/schema'
 import type { NetPart, Netlist, SolveResult } from '../../engine/types'
 import { fakeStore } from './fixtures/fake-player-store'
-import { bat, cap, res, timer555 } from '../engine/fixtures'
+import { bat, cap, counter, res, timer555 } from '../engine/fixtures'
 
 const p1 = WORLD_1.find((p) => p.id === 'w1-p1')!
 const withCheck = (check: Check): Project => ({ ...p1, guided: [{ ...p1.guided[0]!, check }, ...p1.guided.slice(1)] })
@@ -200,6 +200,58 @@ describe('time checks against the real engine', () => {
       for (let k = 0; k < 600; k++) { const r = tr2.advance(0.033); ghost.player.onResult(r.result, net, r.t) }
       expect(ghost.seen.at(-1)).toBe(true)
     }
+  })
+
+  /** A 555 at about 3.4 Hz (1 kΩ, 20 kΩ, 10 µF) clocking a counter, LEDs on Q0 to Q2 sharing one 330 Ω, Q3 tied to RST. */
+  const chaser3: Netlist = {
+    parts: [
+      bat(9), res('R1', 'p', 'd', 1000), res('R2', 'd', 't', 20000), cap('C', 't', 'n', 10e-6),
+      timer555('U', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+      counter('N', { gnd: 'n', vcc: 'p', clk: 'o', rst: 'q3', q0: 'q0', q1: 'q1', q2: 'q2', q3: 'q3' }),
+      led('L0', 'q0', 'k'), led('L1', 'q1', 'k'), led('L2', 'q2', 'k'), res('RL', 'k', 'n', 330),
+    ],
+  }
+
+  it('a 555 clocking a counter passes sequence through the player, and a jump every second keeps it from passing', () => {
+    const run = (jumpEvery: number | null) => {
+      const { player, seen } = setup({ type: 'sequence', kind: 'led', min: 3 })
+      const tr = new Transient(chaser3)
+      let passedAt: number | null = null
+      for (let k = 0; k < 360 && passedAt === null; k++) {
+        const r = tr.advance(0.033)
+        player.onResult(r.result, chaser3, r.t, r.flicker)
+        if (jumpEvery !== null && k % jumpEvery === jumpEvery - 1) player.onResult(r.result, chaser3, r.t, false, true)
+        if (seen.at(-1)) passedAt = r.t
+      }
+      return passedAt
+    }
+    const at = run(null)
+    expect(at).not.toBeNull()
+    expect(at!).toBeLessThan(5) // the 555's first cycle is the long one
+    expect(run(30)).toBeNull() // 12 s with a jump every 30 frames (about 1 s): two laps of three never fit
+  })
+
+  it('presses of a button that clocks a counter do not restart a sequence watch', () => {
+    const counted = (closed: boolean, rst: string | undefined = undefined): Netlist => ({
+      parts: [
+        bat(9), { id: 'S', kind: 'button', nodes: { a: 'p', b: 'c' }, params: { closed } },
+        counter('N', { gnd: 'n', vcc: 'p', clk: 'c', q0: 'q0', q1: 'q1', q2: 'q2', ...(rst ? { rst } : {}) }),
+        led('L0', 'q0', 'k'), led('L1', 'q1', 'k'), led('L2', 'q2', 'k'), res('RL', 'k', 'n', 330),
+      ],
+    })
+    const play = (rst?: string) => {
+      const { player, seen } = setup({ type: 'sequence', kind: 'led', min: 3 })
+      const tr = new Transient(counted(false, rst))
+      const show = (net: Netlist, seconds: number) => {
+        tr.setNetlist(net)
+        for (let k = 0; k < Math.round(seconds / 0.033); k++) { const r = tr.advance(0.033); player.onResult(r.result, net, r.t, r.flicker) }
+      }
+      show(counted(false, rst), 0.5)
+      for (let n = 0; n < 8; n++) { show(counted(true, rst), 0.3); show(counted(false, rst), 0.5) }
+      return seen.at(-1)
+    }
+    expect(play()).toBe(true) // eight presses: Q0, Q1, Q2 each lit alone twice
+    expect(play('p')).toBe(false) // RST tied to VCC: it never leaves Q0
   })
 
   it('the released 555 monostable passes holds 4..6', () => {

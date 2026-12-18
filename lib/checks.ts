@@ -5,7 +5,7 @@ import { derive, LIT_MIN, type OutputKind } from '../engine/derive'
 import { SPIN_V } from '../engine/models'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, PartParams, PartResult, SolveResult } from '../engine/types'
-import { toNetlist } from './circuit/doc'
+import { isMomentary, toNetlist } from './circuit/doc'
 import type { CircuitDoc } from './circuit/doc'
 import type { Check, TimeCheck } from '../content/schema'
 import type { Reading } from './meter'
@@ -57,6 +57,17 @@ const level = (part: NetPart, r: PartResult | undefined): number => (r ? derive(
 /** The levels of every output of `kind` in `net`, in netlist order; none when the circuit has no good result. */
 export function outputLevels(net: Netlist, kind: OutputKind, result: SolveResult | null | undefined): number[] {
   return result?.ok ? net.parts.filter((p) => p.kind === kind).map((p) => level(p, result.parts[p.id])) : []
+}
+/** Does a press of a button or touch pad leave this check's measurement running? Only a chaser's: a button that clocks a counter is the run itself. */
+export const keepsPresses = (c: TimeCheck): boolean => c.type === 'sequence'
+
+/**
+ * What a time watch is keyed by: the netlist as JSON, so any change starts the measurement over. With `ignorePresses`, the
+ * pressed state of momentary parts (button, touch pad) is left out, so pressing them is not a change.
+ */
+export function netKey(net: Netlist, ignorePresses = false): string {
+  if (!ignorePresses || !net.parts.some((p) => isMomentary(p.kind))) return JSON.stringify(net)
+  return JSON.stringify({ ...net, parts: net.parts.map((p) => (isMomentary(p.kind) ? { ...p, params: { ...p.params, closed: undefined } } : p)) })
 }
 /** The volts V(+) − V(−) across a motor. */
 const volts = (_: NetPart, r: PartResult | undefined): number => r?.voltage ?? 0

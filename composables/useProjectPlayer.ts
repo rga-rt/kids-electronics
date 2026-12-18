@@ -2,7 +2,7 @@
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
-import { evaluate as defaultEvaluate, findChecks, outputLevels, readingMeets, walkChecks } from '../lib/checks'
+import { evaluate as defaultEvaluate, findChecks, keepsPresses, netKey, outputLevels, readingMeets, walkChecks } from '../lib/checks'
 import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
 import { isActive, type OutputKind } from '../engine/derive'
@@ -131,15 +131,15 @@ export function createProjectPlayer(opts: PlayerOptions) {
   const weak = onceTimer(NUDGE_MS)
   /** What the kid has measured with the multimeter for the current goal. */
   let readings: Reading[] = []
-  // Checks that need time: one watch per time check of the current goal, reset on every netlist change.
-  const watches = new Map<TimeCheck, TimeWatch>()
-  let watchedKey = ''
-  /** The netlist object `watchedKey` was taken from. */
+  // Checks that need time: one watch per time check of the current goal, reset on every netlist change (a chaser's
+  // not on a press: see `keepsPresses`). Each remembers the key of the netlist it is measuring.
+  const watches = new Map<TimeCheck, { watch: TimeWatch; key: string }>()
+  /** The netlist object the watches were last keyed by. */
   let keyedNet: Netlist | null = null
   const watchOf = (c: TimeCheck): TimeWatch => {
     let w = watches.get(c)
-    if (!w) watches.set(c, (w = createTimeWatch(c)))
-    return w
+    if (!w) watches.set(c, (w = { watch: createTimeWatch(c), key: '' }))
+    return w.watch
   }
   const timeChecks = (): TimeCheck[] => walkChecks(goal.value).filter((c): c is TimeCheck => c.type === 'blinks' || c.type === 'holds' || c.type === 'sequence')
   const timePassed = (c: TimeCheck) => watchOf(c).passed()
@@ -181,7 +181,6 @@ export function createProjectPlayer(opts: PlayerOptions) {
     nudge.reset()
     weak.reset()
     watches.clear() // rebuilt on demand by `watchOf`
-    watchedKey = ''
     keyedNet = null
   }
 
@@ -288,18 +287,25 @@ export function createProjectPlayer(opts: PlayerOptions) {
     const checks = timeChecks()
     if (!checks.length) return
     const answered = net ?? store.netlist
-    // Frames arrive ~30 times a second with the same netlist object: key it once per object.
+    // Frames arrive ~30 times a second with the same netlist object: key it once per object (and per kind of key).
     const raw = toRaw(answered)
     if (raw !== keyedNet) {
       keyedNet = raw
-      const key = JSON.stringify(raw)
-      if (key !== watchedKey) {
-        watches.clear() // the circuit changed: every measurement starts over (`watchOf` rebuilds them)
-        watchedKey = key
+      const keys = new Map<boolean, string>() // with presses, and without
+      for (const c of checks) {
+        watchOf(c)
+        const w = watches.get(c)!
+        const ignore = keepsPresses(c)
+        let key = keys.get(ignore)
+        if (key === undefined) keys.set(ignore, (key = netKey(raw, ignore)))
+        if (key !== w.key) {
+          w.watch.reset() // the circuit changed: the measurement starts over
+          w.key = key
+        }
       }
     }
     if (jumped) {
-      for (const w of watches.values()) w.reset()
+      for (const w of watches.values()) w.watch.reset()
       return
     }
     if (t === undefined) return
