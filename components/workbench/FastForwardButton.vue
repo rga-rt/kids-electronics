@@ -21,7 +21,7 @@ const hintId = useId()
       <svg viewBox="0 0 24 24" class="size-6" fill="currentColor" aria-hidden="true"><path d="M4 5l8 7-8 7z" /><path d="M12 5l8 7-8 7z" /></svg>
       <span class="max-[599px]:sr-only">{{ $t('fastForward.button') }}</span>
     </button>
-    <p v-if="state === 'disabled-clocked'" :id="hintId" data-fast-forward-hint class="max-w-56 rounded-xl bg-panel px-3 py-1 text-right text-sm font-bold text-white">
+    <p v-if="state === 'disabled-clocked'" :id="hintId" data-fast-forward-hint class="max-w-56 max-[599px]:max-w-[34%] rounded-xl bg-panel px-3 py-1 text-right text-sm font-bold text-white">
       {{ $t('fastForward.clocked') }}
     </p>
   </div>
