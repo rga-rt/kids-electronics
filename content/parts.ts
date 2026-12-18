@@ -27,4 +27,5 @@ export const FREE_PLAY_TRAY: TrayItem[] = [
   { kind: 'touch', params: {} },
   { kind: 'capacitor', params: { farads: 100e-6 } },
   { kind: 'timer555', params: {} },
+  { kind: 'counter4017', params: {} },
 ]

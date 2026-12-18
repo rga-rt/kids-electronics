@@ -86,7 +86,7 @@ describe('Taller libre', { timeout: 20_000 }, () => {
     // The address names the open circuit, so a reload comes back to it.
     await until(() => useRouter().currentRoute.value.query.c === list[0]!.id)
     expect(useRouter().currentRoute.value.query.c).toBe(list[0]!.id)
-    expect(FREE_PLAY_TRAY).toHaveLength(24)
+    expect(FREE_PLAY_TRAY).toHaveLength(25)
     expect(w.findAll('[data-tray-group]')).toHaveLength(4)
     expect(w.findAll('[data-tray-item]')).toHaveLength(3) // the first group: the batteries
     expect(w.text()).toContain('Mi circuito 1')

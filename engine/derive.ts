@@ -3,8 +3,8 @@ import { BUZZER_ON_V, CAP_RATED_V, CAP_REVERSE_V, BUZZER_SPAN_V, LAMP_NOMINAL_W,
 
 // lit: the 0..1 activity level of an output (a light's glow, a buzzer's loudness, a motor's speed).
 // spin: which way a motor turns, 1 when V(a) > V(b); 0 when still. launchReady: enough volts to launch its propeller.
-export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean; charge?: number; out?: boolean }
-// charge: how full a capacitor is, 0..1 (set for capacitors only). out: whether a 555's OUT pin is high (555 chips only).
+export interface PartVisual { lit: number; overloaded: boolean; hot: boolean; spin: -1 | 0 | 1; launchReady: boolean; charge?: number; out?: boolean; active?: number }
+// charge: how full a capacitor is, 0..1 (set for capacitors only). out: whether a 555's OUT pin is high (555 chips only). active: which output of a counter chip is on, 0..5 (counter chips only).
 
 export const RATINGS = { ledMaxA: 0.030, lampMaxW: 1.8, resistorMaxW: 0.25, knobMaxW: 2, batteryHotA: 2, transistorMaxW: 2, transistorMaxBaseA: 0.05 }
 
@@ -85,7 +85,7 @@ export function derive(part: NetPart, r: PartResult): PartVisual {
     case 'counter4017': {
       // `current` is the chip's own drain plus what the lit output sources (counter4017 `result`).
       const outA = r.current - r.voltage / TIMER_DRAIN_OHMS
-      return { ...UNLIT, overloaded: r.voltage > TIMER_RATED_V || r.voltage < -TIMER_REVERSE_V || Math.abs(outA) > TIMER_MAX_OUT_A }
+      return { ...UNLIT, active: r.out ?? 0, overloaded: r.voltage > TIMER_RATED_V || r.voltage < -TIMER_REVERSE_V || Math.abs(outA) > TIMER_MAX_OUT_A }
     }
     case 'battery':
       return { ...UNLIT, hot: absI > RATINGS.batteryHotA }

@@ -17,6 +17,7 @@ type Pair = [TerminalId, TerminalId]
 
 export const cap = (farads: number, id = 'c') => part(id, 'capacitor', { farads })
 export const chip = (id = 'u') => part(id, 'timer555')
+export const counter = (id = 'c') => part(id, 'counter4017')
 export const knobPart = (position: number, id = 'k') => part(id, 'knob', { ohms: 1000, position })
 export const setParams = (doc: CircuitDoc, id: string, params: Record<string, unknown>): CircuitDoc => ({
   ...doc, parts: doc.parts.map((p) => (p.id === id ? { ...p, params: { ...p.params, ...params } } : p)),

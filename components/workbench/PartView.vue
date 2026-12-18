@@ -17,6 +17,8 @@ const props = defineProps<{
   charge?: number
   /** Whether a 555's OUT pin is high (555 chips only). */
   out?: boolean
+  /** Which output of a counter chip is on, 0..5 (counter chips only). */
+  active?: number
   state: 'ok' | 'overloaded' | 'popped' | 'hot'
   lifted?: boolean
   settling?: boolean
@@ -35,6 +37,7 @@ const props = defineProps<{
 
 const chargeAttr = computed(() => (props.charge === undefined ? undefined : props.charge.toFixed(2)))
 const outAttr = computed(() => (props.part.kind === 'timer555' ? (props.out ? 'high' : 'low') : undefined))
+const activeAttr = computed(() => (props.part.kind === 'counter4017' ? String(props.active ?? 0) : undefined))
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
 const transform = computed(() => `translate(${props.part.x} ${props.part.y}) rotate(${props.part.rotation})`)
 const size = computed(() => PART_DEFS[props.part.kind].size)
@@ -55,6 +58,7 @@ const artProps = computed(() => {
     : kind === 'buzzer' ? { reduced: props.reduced }
     : props.charge !== undefined ? { charge: props.charge }
     : kind === 'timer555' ? { out: props.out === true }
+    : kind === 'counter4017' ? { active: props.active ?? 0 }
     : {}
   return { lit: props.lit, closed: params.closed === true || props.caught === true, ...artExtras(kind, params), ...live }
 })
@@ -89,6 +93,7 @@ watch(() => props.state, (now, was) => { if (now === 'popped' && was !== 'popped
     :data-lit="litAttr"
     :data-charge="chargeAttr"
     :data-out="outAttr"
+    :data-active="activeAttr"
     :data-state="state"
     :data-position="position"
     :data-light="light"

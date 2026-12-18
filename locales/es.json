@@ -18,7 +18,8 @@
     "reed": "Interruptor de láminas",
     "magnet": "Imán",
     "capacitor": "Capacitor",
-    "timer555": "Temporizador 555"
+    "timer555": "Temporizador 555",
+    "counter4017": "Contador"
   },
   "terminal": {
     "label": "Terminal {pole} de {part}",
@@ -35,7 +36,17 @@
     "timer555Out": "pata 3, OUT, la salida",
     "timer555Thr": "pata 6, THR, termina el ciclo cuando sube",
     "timer555Dis": "pata 7, DIS, vacía el capacitor",
-    "timer555Vcc": "pata 8, VCC, el lado más (9 V)"
+    "timer555Vcc": "pata 8, VCC, el lado más (9 V)",
+    "counter4017Gnd": "pata GND, el lado menos",
+    "counter4017Vcc": "pata VCC, el lado más (9 V)",
+    "counter4017Clk": "pata CLK, cuenta cuando sube",
+    "counter4017Rst": "pata RST, vuelve a cero",
+    "counter4017Q0": "pata Q0, la salida 0",
+    "counter4017Q1": "pata Q1, la salida 1",
+    "counter4017Q2": "pata Q2, la salida 2",
+    "counter4017Q3": "pata Q3, la salida 3",
+    "counter4017Q4": "pata Q4, la salida 4",
+    "counter4017Q5": "pata Q5, la salida 5"
   },
   "workbench": {
     "knobSlider": "Posición de la perilla",

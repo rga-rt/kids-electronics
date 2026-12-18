@@ -18,7 +18,8 @@
     "reed": "Reed switch",
     "magnet": "Magnet",
     "capacitor": "Capacitor",
-    "timer555": "555 timer"
+    "timer555": "555 timer",
+    "counter4017": "Counter chip"
   },
   "terminal": {
     "label": "{part} terminal {pole}",
@@ -35,7 +36,17 @@
     "timer555Out": "pin 3, OUT, the output",
     "timer555Thr": "pin 6, THR, ends the cycle when it rises",
     "timer555Dis": "pin 7, DIS, empties the capacitor",
-    "timer555Vcc": "pin 8, VCC, the plus side (9 V)"
+    "timer555Vcc": "pin 8, VCC, the plus side (9 V)",
+    "counter4017Gnd": "pin GND, the minus side",
+    "counter4017Vcc": "pin VCC, the plus side (9 V)",
+    "counter4017Clk": "pin CLK, counts when it rises",
+    "counter4017Rst": "pin RST, goes back to zero",
+    "counter4017Q0": "pin Q0, output 0",
+    "counter4017Q1": "pin Q1, output 1",
+    "counter4017Q2": "pin Q2, output 2",
+    "counter4017Q3": "pin Q3, output 3",
+    "counter4017Q4": "pin Q4, output 4",
+    "counter4017Q5": "pin Q5, output 5"
   },
   "workbench": {
     "knobSlider": "Knob position",

@@ -73,6 +73,20 @@ export const PART_DEFS: Record<PlaceableKind, PartDef> = {
     pins: { gnd: { dx: -60, dy: 68 }, trig: { dx: -60, dy: -68 }, out: { dx: 60, dy: 68 }, thr: { dx: -60, dy: 0 }, dis: { dx: 60, dy: 0 }, vcc: { dx: 60, dy: -68 } },
     names: { gnd: 'timer555Gnd', trig: 'timer555Trig', out: 'timer555Out', thr: 'timer555Thr', dis: 'timer555Dis', vcc: 'timer555Vcc' },
   },
+  // The counter chip: gnd vcc clk rst along the top row, q0 to q5 along the bottom, every pin 68 units from the next (44 px at the smallest bench scale, 0.65).
+  // Pins are listed in the engine's order.
+  counter4017: {
+    group: 'parts',
+    size: { w: 372, h: 160 },
+    pins: {
+      gnd: { dx: -102, dy: -60 }, vcc: { dx: -34, dy: -60 }, clk: { dx: 34, dy: -60 }, rst: { dx: 102, dy: -60 },
+      q0: { dx: -170, dy: 60 }, q1: { dx: -102, dy: 60 }, q2: { dx: -34, dy: 60 }, q3: { dx: 34, dy: 60 }, q4: { dx: 102, dy: 60 }, q5: { dx: 170, dy: 60 },
+    },
+    names: {
+      gnd: 'counter4017Gnd', vcc: 'counter4017Vcc', clk: 'counter4017Clk', rst: 'counter4017Rst',
+      q0: 'counter4017Q0', q1: 'counter4017Q1', q2: 'counter4017Q2', q3: 'counter4017Q3', q4: 'counter4017Q4', q5: 'counter4017Q5',
+    },
+  },
   // Square: the sensor on top with a pin each side, a track for the light under it.
   ldr: { group: 'parts', size: { w: 88, h: 88 }, pins: { a: { dx: -44, dy: -12 }, b: { dx: 44, dy: -12 } }, slide: 'light' },
 }
