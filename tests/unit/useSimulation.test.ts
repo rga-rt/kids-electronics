@@ -449,3 +449,56 @@ describe('main-thread fallback: a settled circuit idles', () => {
     expect(clock.scheduled).toBe(false)
   })
 })
+
+describe('fast-forward through the bridge', () => {
+  it('fastForward() posts the message', () => {
+    const all: ToWorker[] = []
+    const sim = createSimulation(m => all.push(m))
+    sim.request(rcNet())
+    sim.fastForward()
+    expect(all.at(-1)).toEqual({ type: 'fastForward' })
+  })
+
+  it('surfaces jumped for the jumped frame only, never as flicker; time is the frame\'s own', () => {
+    const sim = createSimulation(() => {})
+    expect(sim.jumped.value).toBe(false)
+    sim.request(rcNet())
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.04 })
+    sim.receive({ type: 'frame', seq: 1, result: rC, t: 0.04, jumped: true })
+    expect(sim.jumped.value).toBe(true)
+    expect(sim.flicker.value).toBe(false)
+    expect(sim.result.value).toEqual(rC)
+    expect(sim.time.value).toBe(0.04)
+    sim.receive({ type: 'frame', seq: 1, result: rC, t: 0.08 })
+    expect(sim.jumped.value).toBe(false)
+    // A plain result clears it too.
+    sim.receive({ type: 'frame', seq: 1, result: rC, t: 0.08, jumped: true })
+    sim.request(netA)
+    sim.receive({ type: 'result', seq: 2, result: rA })
+    expect(sim.jumped.value).toBe(false)
+  })
+
+  it('a jumped frame of a stale run is dropped (R12)', () => {
+    const sim = createSimulation(() => {})
+    sim.request(rcNet(1000))
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.04 })
+    sim.request(rcNet(2000))
+    sim.receive({ type: 'frame', seq: 2, result: rC, t: 0.08 })
+    sim.receive({ type: 'frame', seq: 1, result: rA, t: 0.08, jumped: true })
+    expect(sim.jumped.value).toBe(false)
+    expect(sim.result.value).toEqual(rC)
+  })
+
+  it('after fail() the main-thread loop jumps and flags it', () => {
+    const clock = manual()
+    const sim = createSimulation(() => {}, undefined, clock)
+    sim.fail()
+    sim.request(rcNet())
+    clock.frame(33)
+    const t0 = sim.time.value
+    sim.fastForward()
+    expect(sim.jumped.value).toBe(true)
+    expect(volts(sim.result.value)).toBeGreaterThan(8.99)
+    expect(sim.time.value).toBe(t0)
+  })
+})

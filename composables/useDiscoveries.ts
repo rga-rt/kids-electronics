@@ -18,6 +18,8 @@ export interface DiscoverySources {
   time?: () => number
   /** Whether the frame of `result` flickered (useSimulation's flicker). */
   flicker?: () => boolean
+  /** Whether the frame of `result` was a fast-forward jump (useSimulation's jumped). */
+  jumped?: () => boolean
   /** Nothing runs while this is false (guided and challenge phases never award). */
   enabled: () => boolean
 }
@@ -46,7 +48,7 @@ export function useDiscoveries(src: DiscoverySources) {
     if (keyedKey !== store.netlistKey) return
     const kid = profiles.activeId
     const ids = tracker.see(
-      { doc: store.doc, health: store.health, net, result, launched: src.launched().size > 0, reading: src.reading(), t: src.time?.(), flicker: src.flicker?.() },
+      { doc: store.doc, health: store.health, net, result, launched: src.launched().size > 0, reading: src.reading(), t: src.time?.(), flicker: src.flicker?.(), jumped: src.jumped?.() },
       profiles.found,
     )
     for (const id of ids) {

@@ -232,3 +232,59 @@ describe('flicker on the frames', () => {
     expect(rcOnly.frames().every((f) => f.flicker === undefined)).toBe(true)
   })
 })
+
+describe('fast-forward', () => {
+  it('answers with one frame marked jumped, on the live run seq, without moving t', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    r.loop.handle({ type: 'run', seq: 2, netlist: rcNet(2000) })
+    r.advance(FRAME_MS)
+    const before = r.frames().length
+    const t0 = r.frames().at(-1)!.t
+    r.loop.handle({ type: 'fastForward' })
+    expect(r.frames()).toHaveLength(before + 1)
+    const f = r.frames().at(-1)!
+    expect(f).toMatchObject({ seq: 2, jumped: true, t: t0 })
+    expect(f.flicker).toBeUndefined()
+    expect(Math.abs(vc(f) - 9)).toBeLessThan(1e-6)
+    // The clock carries on from the jumped state, which is settled: one more frame and the loop idles.
+    r.advance(FRAME_MS)
+    expect(r.frames().at(-1)!.jumped).toBeUndefined()
+    expect(r.live).toBe(0)
+  })
+
+  it('posts nothing with no run, with a 555, or once settled', () => {
+    const none = rig()
+    none.loop.handle({ type: 'fastForward' })
+    expect(none.out).toEqual([])
+    const chip = rig()
+    chip.loop.handle({ type: 'run', seq: 1, netlist: { parts: [...rc.parts, timer555('U', { gnd: 'n', vcc: 'p' })] } })
+    const n = chip.out.length
+    chip.loop.handle({ type: 'fastForward' })
+    expect(chip.out).toHaveLength(n)
+    const twice = rig()
+    twice.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    twice.loop.handle({ type: 'fastForward' })
+    const m = twice.out.length
+    twice.loop.handle({ type: 'fastForward' })
+    expect(twice.out).toHaveLength(m)
+  })
+
+  it('a stopped loop (a plain solve arrived) posts nothing', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    r.loop.stop()
+    const n = r.out.length
+    r.loop.handle({ type: 'fastForward' })
+    expect(r.out).toHaveLength(n)
+  })
+
+  it('a paused loop still answers the jump once and stays stopped', () => {
+    const r = rig()
+    r.loop.handle({ type: 'run', seq: 1, netlist: rc })
+    r.loop.handle({ type: 'pause' })
+    r.loop.handle({ type: 'fastForward' })
+    expect(r.frames().at(-1)!.jumped).toBe(true)
+    expect(r.running).toBe(false)
+  })
+})

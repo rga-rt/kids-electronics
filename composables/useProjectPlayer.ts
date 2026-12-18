@@ -280,8 +280,11 @@ export function createProjectPlayer(opts: PlayerOptions) {
     }
   }
 
-  /** Reset the time watches when the circuit changed, then feed them this result's output levels (computed once per kind). */
-  function feedWatches(result: SolveResult | null, net: Netlist | null, t: number | undefined, flicker = false) {
+  /**
+   * Reset the time watches when the circuit changed, then feed them this result's output levels (computed once per kind).
+   * A `jumped` frame (fast-forward) is no time: every watch starts over and the frame is not fed.
+   */
+  function feedWatches(result: SolveResult | null, net: Netlist | null, t: number | undefined, flicker = false, jumped = false) {
     const checks = timeChecks()
     if (!checks.length) return
     const answered = net ?? store.netlist
@@ -294,6 +297,10 @@ export function createProjectPlayer(opts: PlayerOptions) {
         watches.clear() // the circuit changed: every measurement starts over (`watchOf` rebuilds them)
         watchedKey = key
       }
+    }
+    if (jumped) {
+      for (const w of watches.values()) w.reset()
+      return
     }
     if (t === undefined) return
     const good = result?.ok ? result : null
@@ -308,10 +315,10 @@ export function createProjectPlayer(opts: PlayerOptions) {
   }
 
   /** Feed every new simulation result (and, when known, the netlist it answers): fires firstLight and re-checks the goal. */
-  function onResult(result: SolveResult | null, net: Netlist | null = null, t?: number, flicker = false) {
+  function onResult(result: SolveResult | null, net: Netlist | null = null, t?: number, flicker = false, jumped = false) {
     lastResult = result
     lastNet = net
-    feedWatches(result, net, t, flicker)
+    feedWatches(result, net, t, flicker, jumped)
     if (!sawLight && result?.ok && phase.value !== 'intro') {
       if (store.netlist.parts.some((p) => isActive(p, result))) {
         sawLight = true

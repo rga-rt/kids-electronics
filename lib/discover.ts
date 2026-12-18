@@ -20,6 +20,8 @@ export interface Observation {
   t?: number
   /** The frame was a flicker (a 555 flipping too fast to see): it is no blink. */
   flicker?: boolean
+  /** The frame was a fast-forward jump: no time passed, so the clock watches start over. */
+  jumped?: boolean
 }
 
 /** The outputs whose blinking by itself earns `clock`. */
@@ -192,6 +194,7 @@ export function createDiscoveryTracker() {
       const key = clockTimed ? JSON.stringify(o.net) : ''
       if (key !== clockKey) { for (const w of clockWatches) w.reset(); clockKey = key }
     }
+    if (o.jumped) { for (const w of clockWatches) w.reset(); return false }
     if (!clockTimed || o.t === undefined) return false
     const good = o.result?.ok ? o.result : null
     CLOCK_KINDS.forEach((kind, i) => {

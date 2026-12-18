@@ -274,6 +274,19 @@ describe('the clock discovery', () => {
     expect(out).toEqual([])
   })
 
+  it('a jump every second (fast-forward) restarts the count, so it is never earned', () => {
+    const t = fresh()
+    const net = astable()
+    const tr = new Transient(net)
+    const out: DiscoveryId[] = []
+    for (let k = 0; k < 4000; k++) {
+      const r = tr.advance(0.002)
+      out.push(...t.see(frame(net, r.result, r.t), none))
+      if (k % 500 === 499) out.push(...t.see({ ...frame(net, r.result, r.t), jumped: true }, none))
+    }
+    expect(out).toEqual([])
+  })
+
   it('does not fire before enough time has passed', () => {
     expect(runReal(fresh(), astable(), 1.5)).toEqual([])
   })

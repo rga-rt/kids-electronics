@@ -112,6 +112,47 @@ describe('time checks in the player', () => {
   })
 })
 
+describe('a fast-forward jump resets the time watches', () => {
+  beforeEach(() => { vi.useFakeTimers() })
+  afterEach(() => { vi.useRealTimers() })
+
+  /** LED on from 0 to 1.4 s (10 ms frames), a frame at 1.4 s that may be a jump, then on until 1.6 s and off. */
+  const hold = (jump: boolean) => {
+    const { player, seen } = setup({ type: 'holds', kind: 'led', min: 1.5, max: 3 })
+    const net = ledNet(0)
+    for (let k = 0; k <= 140; k++) player.onResult(ok(net, true), net, k / 100)
+    player.onResult(ok(net, true), net, 1.4, false, jump)
+    for (let k = 141; k <= 170; k++) player.onResult(ok(net, k <= 160), net, k / 100)
+    return seen.at(-1)
+  }
+  it('a holds check 1.4 s into 1.5 s does not pass through a jump', () => {
+    expect(hold(false)).toBe(true)
+    expect(hold(true)).toBe(false)
+  })
+
+  const leds3 = (): Netlist => ({
+    parts: [bat(3), res('R', 'p', 'x', 330), led('L0', 'x', 'n'), led('L1', 'x', 'n'), led('L2', 'x', 'n')],
+  })
+  const only = (net: Netlist, lit: number): SolveResult => ({
+    ok: true, iterations: 1, nodes: {}, islands: {},
+    parts: Object.fromEntries(net.parts.map((p) => [p.id, { current: p.id === `L${lit}` ? 0.02 : 0, voltage: 0 }])),
+  }) as unknown as SolveResult
+  /** The LEDs light in turn 0,1,2,0,1 (a frame each, 0.1 s apart), then a frame that may be a jump, then LED 2. */
+  const chase = (jump: boolean) => {
+    const { player, seen } = setup({ type: 'sequence', kind: 'led', min: 3 })
+    const net = leds3()
+    const order = [0, 1, 2, 0, 1]
+    order.forEach((i, k) => player.onResult(only(net, i), net, k / 10))
+    player.onResult(only(net, 1), net, 0.4, false, jump)
+    player.onResult(only(net, 2), net, 0.5)
+    return seen.at(-1)
+  }
+  it('a sequence watch forgets its laps on a jump', () => {
+    expect(chase(false)).toBe(true)
+    expect(chase(true)).toBe(false)
+  })
+})
+
 describe('time checks against the real engine', () => {
   beforeEach(() => { vi.useFakeTimers() })
   afterEach(() => { vi.useRealTimers() })

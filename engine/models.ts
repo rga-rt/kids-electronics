@@ -35,6 +35,7 @@ export const COUNTER_OUTPUTS = 6 // the counter chip's outputs q0 to q5: its cou
  * flips at most twice in a frame, while a ghost too fast to see (aliasing into a slow blink at 30 frames a second) flips five or more times. */
 export const FLICKER_FLIPS = 3
 export const TRANSIENT_STEP_S = 0.002 // seconds of simulated time per step
+export const FAST_FORWARD_S = 1e4 // seconds in one fast-forward step: a backward-Euler step this long lands a capacitor circuit near where it settles
 export const GMIN = 1e-12 // siemens from every node to its island reference
 // The NPN transistor: Ebers-Moll transport model, the same numbers as the ngspice reference (scripts/ngspice-ref.mjs).
 export const NPN_IS = 1e-14 // amps: junction saturation current
