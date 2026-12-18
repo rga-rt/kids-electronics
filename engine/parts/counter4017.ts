@@ -18,6 +18,8 @@ function decode(s: unknown): { count: number; clock: boolean; armed: boolean } {
 }
 
 const pack = (count: number, clock: boolean): State => count * 2 + (clock ? 1 : 0)
+/** The output pins' names, Q0 to Q5, made once. */
+const Q_PINS = Array.from({ length: COUNTER_OUTPUTS }, (_, n) => `q${n}`)
 
 /**
  * Stamps the chip for a given count: a 10 Ω from output qN to VCC when count = N, else to GND. CLK and RST carry a 1 GΩ bias to
@@ -29,7 +31,7 @@ function stampChip(p: NetPart, s: Stamper, count: number): void {
   s.g(vcc, gnd, 1 / TIMER_DRAIN_OHMS)
   s.g(pinNode(p, 'clk'), gnd, 1 / TIMER_BIAS_OHMS)
   s.g(pinNode(p, 'rst'), gnd, 1 / TIMER_BIAS_OHMS)
-  for (let n = 0; n < COUNTER_OUTPUTS; n++) s.g(pinNode(p, `q${n}`), n === count ? vcc : gnd, 1 / TIMER_OUT_OHMS)
+  for (let n = 0; n < COUNTER_OUTPUTS; n++) s.g(pinNode(p, Q_PINS[n]!), n === count ? vcc : gnd, 1 / TIMER_OUT_OHMS)
 }
 
 const reactive: ReactiveHook<State> = {
@@ -38,6 +40,7 @@ const reactive: ReactiveHook<State> = {
   // counting it would make every lap of a slow chaser (n-1 -> n -> 0 beside the 555's own flip) read as flicker. A clock too fast
   // to see still flickers: the counts up to n are flips.
   discrete: (a, b) => {
+    if (a === b) return false
     const from = decode(a).count, to = decode(b).count
     return from !== to && to !== 0
   },
@@ -64,7 +67,7 @@ const reactive: ReactiveHook<State> = {
     const { count } = decode(state)
     const vcc = v(pinNode(p, 'vcc'))
     const voltage = vcc - v(pinNode(p, 'gnd'))
-    const outCurrent = (vcc - v(pinNode(p, `q${count}`))) / TIMER_OUT_OHMS
+    const outCurrent = (vcc - v(pinNode(p, Q_PINS[count]!))) / TIMER_OUT_OHMS
     const current = voltage / TIMER_DRAIN_OHMS + outCurrent
     return { current, voltage, power: Math.abs(voltage * current), out: count }
   },
