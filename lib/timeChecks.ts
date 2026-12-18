@@ -17,9 +17,11 @@ export const HOLD_GRACE_S = 0.05
 export interface TimeWatch {
   /**
    * `levels`: the 0..1 level of every unpopped output of the check's kind, in netlist order. `flicker`: the frame's latch
-   * flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either.
+   * flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either. `tick` (only a `sequence` uses
+   * it): the circuit's counters' outputs joined, '' with none. Given, a new turn counts only if the tick moved since the last one,
+   * so LEDs a kid swaps by hand are no chaser.
    */
-  feed(levels: number[], t: number, ok: boolean, flicker?: boolean): void
+  feed(levels: number[], t: number, ok: boolean, flicker?: boolean, tick?: string): void
   /** Forget everything: the circuit changed and the measurement starts over. */
   reset(): void
   /** Has any one output satisfied the check since the last reset? Latched until then. */
@@ -95,17 +97,29 @@ function sequenceWatch(check: Extract<TimeCheck, { type: 'sequence' }>): TimeWat
   let laps: number[] = []
   let done = false
   let lastT = -Infinity
-  const clear = () => { on = []; solo = null; laps = [] }
+  // With a tick: has it changed since the last counted turn (not "differs from it": a full lap brings it back), and was any turn counted.
+  let lastTick: string | undefined
+  let moved = false
+  let turned = false
+  const clear = () => { on = []; solo = null; laps = []; lastTick = undefined; moved = false; turned = false }
   return {
-    feed(levels, t, ok, flicker = false) {
+    feed(levels, t, ok, flicker = false, tick) {
       if (!ok || t < lastT || done) return
       lastT = t
       if (flicker) return clear()
-      if (levels.length !== on.length) { on = levels.map(() => false); laps = levels.map(() => 0); solo = null }
+      if (tick !== undefined) {
+        if (lastTick !== undefined && tick !== lastTick) moved = true
+        lastTick = tick
+      }
+      if (levels.length !== on.length) { on = levels.map(() => false); laps = levels.map(() => 0); solo = null; turned = false }
       on = levels.map((l, i) => (l > LEVEL_ON ? true : l < LEVEL_OFF ? false : on[i]!))
       const lit = on.flatMap((o, i) => (o ? [i] : []))
       const only = lit.length === 1 && levels.every((l, i) => i === lit[0] || l < LEVEL_OFF) ? lit[0]! : null
-      if (only !== null && only !== solo) laps[only]!++
+      if (only !== null && only !== solo && (tick === undefined || !turned || moved)) {
+        laps[only]!++
+        turned = true
+        moved = false
+      }
       solo = only
       done = laps.filter((n) => n >= 2).length >= check.min
     },

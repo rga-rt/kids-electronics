@@ -5,7 +5,7 @@ import { derive, isActive, isLightKind } from '../engine/derive'
 import type { PartHealth } from '../engine/health'
 import type { Netlist, NetPart, SolveResult } from '../engine/types'
 import type { DiscoveryId } from '../content/discoveries'
-import { evaluate, netKey, outputLevels } from './checks'
+import { counterTick, evaluate, netKey, outputLevels } from './checks'
 import { createTimeWatch } from './timeChecks'
 import type { CircuitDoc } from './circuit/doc'
 import type { Reading } from './meter'
@@ -222,7 +222,7 @@ export function createDiscoveryTracker() {
     if (o.jumped) { countWatch.reset(); return false }
     if (!counted || o.t === undefined) return false
     const good = o.result?.ok ? o.result : null
-    countWatch.feed(outputLevels(o.net, 'led', good), o.t, good !== null, o.flicker === true)
+    countWatch.feed(outputLevels(o.net, 'led', good), o.t, good !== null, o.flicker === true, counterTick(o.net, good))
     return countWatch.passed()
   }
 

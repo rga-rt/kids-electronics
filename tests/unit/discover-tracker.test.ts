@@ -433,20 +433,44 @@ describe('the count discovery', () => {
     expect(out).toContain('count')
   })
 
+  it('is not earned by three buttons each lighting its own LED in turn, beside a counter that is unwired or powered', () => {
+    for (const pins of [{}, { gnd: 'n', vcc: 'p' }]) {
+      const buttons = (pressed: number | null): Netlist => ({
+        parts: [
+          cellNet(9), counter('N', pins),
+          ...[0, 1, 2].flatMap((i): NetPart[] => [
+            { id: `S${i}`, kind: 'button', nodes: { a: 'p', b: `s${i}` }, params: { closed: pressed === i } },
+            res(`R${i}`, `s${i}`, `l${i}`, 330), { id: `L${i}`, kind: 'led', nodes: { a: `l${i}`, b: 'n' }, params: { color: 'red' } },
+          ]),
+        ],
+      })
+      const t = fresh()
+      const tr = new Transient(buttons(null))
+      const out: DiscoveryId[] = []
+      const show = (net: Netlist, seconds: number) => {
+        tr.setNetlist(net)
+        for (let k = 0; k < Math.round(seconds / 0.033); k++) { const r = tr.advance(0.033); out.push(...t.see({ ...frame(net, r.result, r.t), flicker: r.flicker }, none)) }
+      }
+      for (let lap = 0; lap < 4; lap++) for (const i of [0, 1, 2]) { show(buttons(i), 0.3); show(buttons(null), 0.3) }
+      expect(out, JSON.stringify(pins)).not.toContain('count')
+    }
+  })
+
   it('is not earned by LEDs taking turns with no counter', () => {
     // Scripted results: three LEDs (beside a capacitor, so the circuit is a time circuit) light alone in turn, three laps.
     const net: Netlist = {
       parts: [cellNet(9), cap('C', 'p', 'n', 10e-6), ...[0, 1, 2].map((i): NetPart => ({ id: `L${i}`, kind: 'led', nodes: { a: 'p', b: 'n' }, params: { color: 'red' } }))],
     }
+    // The counter's count (its `out`) follows the lit LED, as a real chaser's does.
     const only = (lit: number): SolveResult => ({
       ok: true, iterations: 1, nodes: {}, islands: {},
-      parts: Object.fromEntries(net.parts.map((p) => [p.id, { current: p.id === `L${lit}` ? 0.02 : 0, voltage: 0 }])),
+      parts: { ...Object.fromEntries(net.parts.map((p) => [p.id, { current: p.id === `L${lit}` ? 0.02 : 0, voltage: 0 }])), N: { current: 0, voltage: 9, out: lit } },
     }) as unknown as SolveResult
     const t = fresh()
     const out: DiscoveryId[] = []
     for (let k = 0; k < 90; k++) out.push(...t.see(frame(net, only(Math.floor(k / 10) % 3), k * 0.033), none))
     expect(out).not.toContain('count')
-    // The same frames with a counter in the netlist do earn it: the counter is the only difference.
+    // The same frames with a counter in the netlist, stepping with the lights, do earn it: the counter is the only difference.
     const withChip: Netlist = { parts: [...net.parts, counter('N', { gnd: 'n', vcc: 'p' })] }
     const t2 = fresh()
     const out2: DiscoveryId[] = []

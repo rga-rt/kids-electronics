@@ -294,6 +294,40 @@ describe('sequence', () => {
   })
 })
 
+describe('sequence with a counter tick', () => {
+  /** Feeds chase frames with a tick: `tick(k)` is the counters' outputs joined, as the player passes it. */
+  const runTick = (w: ReturnType<typeof createTimeWatch>, frame: (k: number) => number[], tick: (k: number) => string, frames: number) => {
+    for (let k = 0; k < frames; k++) w.feed(frame(k), k * STEP, true, false, tick(k))
+  }
+  it('LEDs taking turns while the tick never moves count one lap only: no pass (three buttons pressed in turn)', () => {
+    const w = createTimeWatch(seq())
+    runTick(w, chase(), () => '0', 1200)
+    expect(w.passed()).toBe(false)
+    // An empty tick (no counter on the bench) is the same.
+    const none = createTimeWatch(seq())
+    runTick(none, chase(), () => '', 1200)
+    expect(none.passed()).toBe(false)
+  })
+  it('a tick that moves with each turn passes, even though a full lap brings the tick back to the same value', () => {
+    const w = createTimeWatch(seq())
+    runTick(w, chase(), (k) => String(Math.floor(k / 50) % 3), 50 * 3 * 2 + 1)
+    expect(w.passed()).toBe(true)
+  })
+  it('a dark step between turns (an output with no LED) still counts as the counter moving', () => {
+    // Counter 0..3: LEDs on 0..2, step 3 dark. The tick moves every 50 frames.
+    const w = createTimeWatch(seq())
+    const step = (k: number) => Math.floor(k / 50) % 4
+    runTick(w, (k) => [0, 1, 2].map((i) => (step(k) === i ? 1 : 0)), (k) => String(step(k)), 50 * 4 * 2 + 1)
+    expect(w.passed()).toBe(true)
+  })
+  it('a sole-lit change with no tick move in between is not a lap (a button swapping LEDs beside a running counter that has not stepped)', () => {
+    const w = createTimeWatch(seq(2))
+    // The tick moves only once, early; afterwards the LEDs swap by themselves many times.
+    runTick(w, chase(2), (k) => (k < 10 ? '0' : '1'), 1200)
+    expect(w.passed()).toBe(false)
+  })
+})
+
 describe('schema', () => {
   it('accepts sequence with a positive integer min', () => {
     expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 3 }).success).toBe(true)

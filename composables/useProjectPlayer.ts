@@ -2,7 +2,7 @@
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
-import { evaluate as defaultEvaluate, findChecks, keepsPresses, netKey, outputLevels, readingMeets, walkChecks } from '../lib/checks'
+import { counterTick, evaluate as defaultEvaluate, findChecks, keepsPresses, netKey, outputLevels, readingMeets, walkChecks } from '../lib/checks'
 import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
 import { isActive, type OutputKind } from '../engine/derive'
@@ -312,11 +312,14 @@ export function createProjectPlayer(opts: PlayerOptions) {
     const good = result?.ok ? result : null
     const ok = good !== null
     const levels = new Map<OutputKind, number[]>()
+    // A chaser counts a turn only when a counter has stepped (see `TimeWatch.feed`).
+    let tick: string | undefined
     for (const c of checks) {
       if (!levels.has(c.kind)) {
         levels.set(c.kind, outputLevels(answered, c.kind, good))
       }
-      watchOf(c).feed(levels.get(c.kind)!, t, ok, flicker)
+      if (c.type === 'sequence') tick ??= counterTick(answered, good)
+      watchOf(c).feed(levels.get(c.kind)!, t, ok, flicker, c.type === 'sequence' ? tick : undefined)
     }
   }
 

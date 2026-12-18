@@ -10,7 +10,7 @@ import { derive } from '../../../engine/derive'
 import type { Netlist, SolveResult } from '../../../engine/types'
 import type { TimeCheck } from '../../../content/schema'
 import { createTimeWatch } from '../../../lib/timeChecks'
-import { keepsPresses, netKey } from '../../../lib/checks'
+import { counterTick, keepsPresses, netKey } from '../../../lib/checks'
 import { bat, led, part } from './world1-docs'
 import { buzzer } from './world2-docs'
 import { ohms, w3 } from './world3-docs'
@@ -178,7 +178,7 @@ export const RUNS: Record<string, (doc: CircuitDoc) => Run> = {
 
 /**
  * Runs the circuits in turn on one clock and feeds a fresh `createTimeWatch`, reset at every circuit change as the player
- * does (a chaser's watch not on a press, see `keepsPresses`).
+ * does (a chaser's watch not on a press, see `keepsPresses`), and a chaser's watch the counters' tick, as the player does.
  */
 export async function judgeRun(check: TimeCheck, run: Run): Promise<boolean> {
   const watch = createTimeWatch(check)
@@ -191,7 +191,7 @@ export async function judgeRun(check: TimeCheck, run: Run): Promise<boolean> {
       if (now !== key) { watch.reset(); key = now }
     }
     const levels = result.ok ? net.parts.filter((p) => p.kind === check.kind).map((p) => (result.parts[p.id] ? derive(p, result.parts[p.id]!).lit : 0)) : []
-    watch.feed(levels, t, result.ok, flicker)
+    watch.feed(levels, t, result.ok, flicker, check.type === 'sequence' ? counterTick(net, result) : undefined)
   })
   let passed = false
   for (const [doc, seconds] of run) {

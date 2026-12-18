@@ -58,6 +58,11 @@ const level = (part: NetPart, r: PartResult | undefined): number => (r ? derive(
 export function outputLevels(net: Netlist, kind: OutputKind, result: SolveResult | null | undefined): number[] {
   return result?.ok ? net.parts.filter((p) => p.kind === kind).map((p) => level(p, result.parts[p.id])) : []
 }
+/** What a chaser's counters show this frame: every counter chip's count, joined ('' with none, or no usable result). */
+export function counterTick(net: Netlist, result: SolveResult | null | undefined): string {
+  const ok = result?.ok ? result : null
+  return net.parts.filter((p) => p.kind === 'counter4017').map((p) => String(ok?.parts[p.id]?.out ?? '')).join(',')
+}
 /** Does a press of a button or touch pad leave this check's measurement running? Only a chaser's: a button that clocks a counter is the run itself. */
 export const keepsPresses = (c: TimeCheck): boolean => c.type === 'sequence'
 

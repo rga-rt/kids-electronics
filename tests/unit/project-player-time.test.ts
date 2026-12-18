@@ -130,12 +130,13 @@ describe('a fast-forward jump resets the time watches', () => {
     expect(hold(true)).toBe(false)
   })
 
+  // In the player a sequence needs a counter that steps (its `out`, the tick): the scripted counter follows the lit LED.
   const leds3 = (): Netlist => ({
-    parts: [bat(3), res('R', 'p', 'x', 330), led('L0', 'x', 'n'), led('L1', 'x', 'n'), led('L2', 'x', 'n')],
+    parts: [bat(3), res('R', 'p', 'x', 330), led('L0', 'x', 'n'), led('L1', 'x', 'n'), led('L2', 'x', 'n'), counter('N', {})],
   })
   const only = (net: Netlist, lit: number): SolveResult => ({
     ok: true, iterations: 1, nodes: {}, islands: {},
-    parts: Object.fromEntries(net.parts.map((p) => [p.id, { current: p.id === `L${lit}` ? 0.02 : 0, voltage: 0 }])),
+    parts: { ...Object.fromEntries(net.parts.map((p) => [p.id, { current: p.id === `L${lit}` ? 0.02 : 0, voltage: 0 }])), N: { current: 0, voltage: 3, out: lit } },
   }) as unknown as SolveResult
   /** The LEDs light in turn 0,1,2,0,1 (a frame each, 0.1 s apart), then a frame that may be a jump, then LED 2. */
   const chase = (jump: boolean) => {
@@ -150,6 +151,12 @@ describe('a fast-forward jump resets the time watches', () => {
   it('a sequence watch forgets its laps on a jump', () => {
     expect(chase(false)).toBe(true)
     expect(chase(true)).toBe(false)
+  })
+  it('in the player, LEDs taking turns with no counter stepping are no sequence', () => {
+    const { player, seen } = setup({ type: 'sequence', kind: 'led', min: 3 })
+    const net: Netlist = { parts: leds3().parts.filter((p) => p.id !== 'N') }
+    for (let k = 0; k < 12; k++) player.onResult(only(net, k % 3), net, k / 10)
+    expect(seen.at(-1)).toBe(false)
   })
 })
 
@@ -252,6 +259,26 @@ describe('time checks against the real engine', () => {
     }
     expect(play()).toBe(true) // eight presses: Q0, Q1, Q2 each lit alone twice
     expect(play('p')).toBe(false) // RST tied to VCC: it never leaves Q0
+  })
+
+  it('three buttons each lighting its own LED, pressed in turn, never pass a sequence, even with a counter on the bench', () => {
+    const buttons = (pressed: number | null): Netlist => ({
+      parts: [
+        bat(9), counter('N', { gnd: 'n', vcc: 'p' }),
+        ...[0, 1, 2].flatMap((i): NetPart[] => [
+          { id: `S${i}`, kind: 'button', nodes: { a: 'p', b: `s${i}` }, params: { closed: pressed === i } },
+          res(`R${i}`, `s${i}`, `l${i}`, 330), led(`L${i}`, `l${i}`, 'n'),
+        ]),
+      ],
+    })
+    const { player, seen } = setup({ type: 'sequence', kind: 'led', min: 3 })
+    const tr = new Transient(buttons(null))
+    const show = (net: Netlist, seconds: number) => {
+      tr.setNetlist(net)
+      for (let k = 0; k < Math.round(seconds / 0.033); k++) { const r = tr.advance(0.033); player.onResult(r.result, net, r.t, r.flicker) }
+    }
+    for (let lap = 0; lap < 4; lap++) for (const i of [0, 1, 2]) { show(buttons(i), 0.3); show(buttons(null), 0.3) }
+    expect(seen.at(-1)).toBe(false)
   })
 
   it('the released 555 monostable passes holds 4..6', () => {
