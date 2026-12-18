@@ -10,10 +10,10 @@ import type { NetPart } from '../types'
 type State = number
 const UNARMED: State = -1
 
-/** Decodes a stored state; anything that is not UNARMED or an integer in range (a corrupt save, say) is count 0, clock low. */
+/** Decodes a stored state; anything that is not UNARMED or an integer in range (a corrupt save, say) is count 0 and unarmed, like power-up, so it cannot count a phantom edge. */
 function decode(s: unknown): { count: number; clock: boolean; armed: boolean } {
   if (s === UNARMED) return { count: 0, clock: false, armed: false }
-  if (typeof s !== 'number' || !Number.isInteger(s) || s < 0 || s >= COUNTER_OUTPUTS * 2) return { count: 0, clock: false, armed: true }
+  if (typeof s !== 'number' || !Number.isInteger(s) || s < 0 || s >= COUNTER_OUTPUTS * 2) return { count: 0, clock: false, armed: false }
   return { count: Math.floor(s / 2), clock: s % 2 === 1, armed: true }
 }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Transient } from '../../engine/transient'
+import { counter4017 } from '../../engine/parts/counter4017'
 import { stepNet } from '../../engine/solve'
 import type { NetPart, Netlist } from '../../engine/types'
 import { bat, counter, res, timer555 } from './fixtures'
@@ -82,13 +83,26 @@ describe('4017 counter', () => {
     const net = rig(true)
     const r = stepNet(net, H, { U: bad }).result
     expect(r.ok && r.parts.U.out).toBe(0)
+    // CLK is high: a corrupt state must not count a phantom edge on the steps that follow
+    let state = { U: bad } as Record<string, unknown>
+    for (let k = 0; k < 3; k++) {
+      const step = stepNet(net, H, state)
+      expect(step.result.ok && step.result.parts.U.out).toBe(0)
+      state = step.state
+    }
     if (typeof bad === 'number') {
       const tr = new Transient(net, { U: bad })
-      expect(countOf(tr)).toBe(0)
+      for (let k = 0; k < 3; k++) expect(countOf(tr)).toBe(0)
     }
   })
 
   it('a count change is a flip, a clock memory change alone is not', () => {
+    // The flip test itself: a clock-memory change alone (0 -> 1) is no flip, a count change is, and so is leaving UNARMED for a count.
+    const discrete = counter4017.reactive!.discrete as (a: unknown, b: unknown) => boolean
+    expect(discrete(0, 1)).toBe(false)
+    expect(discrete(0, 2)).toBe(true)
+    expect(discrete(-1, 0)).toBe(false)
+    expect(discrete(-1, 3)).toBe(true)
     // A steady high clock: the clock memory changes once, the count never.
     const steady = new Transient(rig(true))
     steady.advance(H)
