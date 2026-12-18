@@ -37,7 +37,7 @@ const props = defineProps<{
 
 const chargeAttr = computed(() => (props.charge === undefined ? undefined : props.charge.toFixed(2)))
 const outAttr = computed(() => (props.part.kind === 'timer555' ? (props.out ? 'high' : 'low') : undefined))
-const activeAttr = computed(() => (props.part.kind === 'counter4017' ? String(props.active ?? 0) : undefined))
+const activeAttr = computed(() => (props.active !== undefined ? String(props.active) : undefined))
 const litAttr = computed(() => Number(props.lit.toFixed(2)).toString())
 const transform = computed(() => `translate(${props.part.x} ${props.part.y}) rotate(${props.part.rotation})`)
 const size = computed(() => PART_DEFS[props.part.kind].size)
@@ -58,7 +58,7 @@ const artProps = computed(() => {
     : kind === 'buzzer' ? { reduced: props.reduced }
     : props.charge !== undefined ? { charge: props.charge }
     : kind === 'timer555' ? { out: props.out === true }
-    : kind === 'counter4017' ? { active: props.active ?? 0 }
+    : props.active !== undefined ? { active: props.active }
     : {}
   return { lit: props.lit, closed: params.closed === true || props.caught === true, ...artExtras(kind, params), ...live }
 })

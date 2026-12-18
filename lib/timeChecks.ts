@@ -15,6 +15,8 @@ export const BLINK_CYCLES = 3
 export const HOLD_GRACE_S = 0.05
 
 export interface TimeWatch {
+  /** Does a press of a button or touch pad leave the measurement running? Only a chaser's does: a button that clocks a counter is the run itself. See `netKey`. */
+  readonly ignoresPresses: boolean
   /**
    * `levels`: the 0..1 level of every unpopped output of the check's kind, in netlist order. `flicker`: the frame's latch
    * flipped too often to be seen (engine FLICKER_FLIPS): it is not a blink and not a pause either. `tick` (only a `sequence` uses
@@ -103,6 +105,7 @@ function sequenceWatch(check: Extract<TimeCheck, { type: 'sequence' }>): TimeWat
   let turned = false
   const clear = () => { on = []; solo = null; laps = []; lastTick = undefined; moved = false; turned = false }
   return {
+    ignoresPresses: true,
     feed(levels, t, ok, flicker = false, tick) {
       if (!ok || t < lastT || done) return
       lastT = t
@@ -135,6 +138,7 @@ export function createTimeWatch(check: TimeCheck): TimeWatch {
   let done = false
   const make = (): Judge => (check.type === 'blinks' ? blinkJudge(check) : holdJudge(check))
   return {
+    ignoresPresses: false,
     feed(levels, t, ok, flicker = false) {
       if (!ok || t < lastT || done) return
       lastT = t

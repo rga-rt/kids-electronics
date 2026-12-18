@@ -2,7 +2,7 @@
 // "done" is not a lock: the kid keeps building with every World 1 part (free play); nothing is checked.
 // Pure logic over a workbench-like store and plain timers, so it is unit-testable with fake timers.
 import { computed, getCurrentScope, onScopeDispose, ref, toRaw, watch } from 'vue'
-import { counterTick, evaluate as defaultEvaluate, findChecks, keepsPresses, netKey, outputLevels, readingMeets, walkChecks } from '../lib/checks'
+import { counterTick, evaluate as defaultEvaluate, findChecks, netKey, outputLevels, readingMeets, walkChecks } from '../lib/checks'
 import { lookAt, testsIn, type TestCheck, type TestState } from '../lib/controlTest'
 import { FREE_PLAY_TRAY } from '../content/parts'
 import { isActive, type OutputKind } from '../engine/derive'
@@ -132,7 +132,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
   /** What the kid has measured with the multimeter for the current goal. */
   let readings: Reading[] = []
   // Checks that need time: one watch per time check of the current goal, reset on every netlist change (a chaser's
-  // not on a press: see `keepsPresses`). Each remembers the key of the netlist it is measuring.
+  // not on a press: see `TimeWatch.ignoresPresses`). Each remembers the key of the netlist it is measuring.
   const watches = new Map<TimeCheck, { watch: TimeWatch; key: string }>()
   /** The netlist object the watches were last keyed by. */
   let keyedNet: Netlist | null = null
@@ -291,13 +291,11 @@ export function createProjectPlayer(opts: PlayerOptions) {
     const raw = toRaw(answered)
     if (raw !== keyedNet) {
       keyedNet = raw
-      const keys = new Map<boolean, string>() // with presses, and without
+      let withPresses: string | undefined, withoutPresses: string | undefined // the key, made on first use
       for (const c of checks) {
         watchOf(c)
         const w = watches.get(c)!
-        const ignore = keepsPresses(c)
-        let key = keys.get(ignore)
-        if (key === undefined) keys.set(ignore, (key = netKey(raw, ignore)))
+        const key = w.watch.ignoresPresses ? (withoutPresses ??= netKey(raw, true)) : (withPresses ??= netKey(raw, false))
         if (key !== w.key) {
           w.watch.reset() // the circuit changed: the measurement starts over
           w.key = key
@@ -313,13 +311,12 @@ export function createProjectPlayer(opts: PlayerOptions) {
     const ok = good !== null
     const levels = new Map<OutputKind, number[]>()
     // A chaser counts a turn only when a counter has stepped (see `TimeWatch.feed`).
-    let tick: string | undefined
+    const tick = checks.some((c) => c.type === 'sequence') ? counterTick(answered, good) : undefined
     for (const c of checks) {
       if (!levels.has(c.kind)) {
         levels.set(c.kind, outputLevels(answered, c.kind, good))
       }
-      if (c.type === 'sequence') tick ??= counterTick(answered, good)
-      watchOf(c).feed(levels.get(c.kind)!, t, ok, flicker, c.type === 'sequence' ? tick : undefined)
+      watchOf(c).feed(levels.get(c.kind)!, t, ok, flicker, tick)
     }
   }
 

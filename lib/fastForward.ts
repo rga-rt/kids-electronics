@@ -1,3 +1,4 @@
+import { MODELS } from '../engine/parts'
 import type { Netlist } from '~/engine/types'
 
 export type FastForwardState = 'hidden' | 'disabled-clocked' | 'ready'
@@ -7,7 +8,7 @@ export type FastForwardState = 'hidden' | 'disabled-clocked' | 'ready'
  * time (jumping would skip beats), ready otherwise. A settled circuit is not told apart: pressing then is a harmless no-op.
  */
 export function fastForwardState(net: Netlist | null): FastForwardState {
-  const kinds = net?.parts.map((p) => p.kind) ?? []
-  if (!kinds.includes('capacitor')) return 'hidden'
-  return kinds.includes('timer555') || kinds.includes('counter4017') ? 'disabled-clocked' : 'ready'
+  const parts = net?.parts ?? []
+  if (!parts.some((p) => p.kind === 'capacitor')) return 'hidden'
+  return parts.some((p) => MODELS[p.kind]?.reactive?.discrete) ? 'disabled-clocked' : 'ready'
 }

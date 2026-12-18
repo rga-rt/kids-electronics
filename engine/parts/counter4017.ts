@@ -10,9 +10,8 @@ import type { NetPart } from '../types'
 type State = number
 const UNARMED: State = -1
 
-/** Decodes a stored state; anything that is not UNARMED or an integer in range (a corrupt save, say) is count 0 and unarmed, like power-up, so it cannot count a phantom edge. */
+/** Decodes a stored state; UNARMED, or anything that is not an integer in range (a corrupt save, say), is count 0 and unarmed, like power-up, so it cannot count a phantom edge. */
 function decode(s: unknown): { count: number; clock: boolean; armed: boolean } {
-  if (s === UNARMED) return { count: 0, clock: false, armed: false }
   if (typeof s !== 'number' || !Number.isInteger(s) || s < 0 || s >= COUNTER_OUTPUTS * 2) return { count: 0, clock: false, armed: false }
   return { count: Math.floor(s / 2), clock: s % 2 === 1, armed: true }
 }
@@ -75,7 +74,7 @@ const reactive: ReactiveHook<State> = {
 
 /** The 4017 counter chip: pins gnd, vcc, clk, rst, q0 to q5. A behavioural model: the count and the last clock level are its state. */
 export const counter4017: PartModel = {
-  pins: ['gnd', 'vcc', 'clk', 'rst', 'q0', 'q1', 'q2', 'q3', 'q4', 'q5'],
+  pins: ['gnd', 'vcc', 'clk', 'rst', ...Q_PINS],
   linear(p, s) {
     stampChip(p, s, 0)
   },

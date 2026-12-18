@@ -63,8 +63,6 @@ export function counterTick(net: Netlist, result: SolveResult | null | undefined
   const ok = result?.ok ? result : null
   return net.parts.filter((p) => p.kind === 'counter4017').map((p) => String(ok?.parts[p.id]?.out ?? '')).join(',')
 }
-/** Does a press of a button or touch pad leave this check's measurement running? Only a chaser's: a button that clocks a counter is the run itself. */
-export const keepsPresses = (c: TimeCheck): boolean => c.type === 'sequence'
 
 /**
  * What a time watch is keyed by: the netlist as JSON, so any change starts the measurement over. With `ignorePresses`, the
@@ -100,13 +98,13 @@ function onThenOff(on: () => number[] | null, off: () => number[] | null, count:
 function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
   const res = solved(net, known)
   if (!res.ok) return false
-  const onQ = onCounterOutput(net)
+  let onQ: ((node: string) => boolean) | undefined
   for (const led of net.parts.filter((p) => p.kind === 'led')) {
     const v = res.parts[led.id]?.voltage ?? 0
     if (v >= REVERSE_V) continue
     // An LED whose anode sits on a counter's output is off, not backwards: a lit output beside it on a shared resistor pushes its
     // cathode up while its own output holds the anode low. One with its cathode on an output is still checked.
-    if (onQ(led.nodes.a!)) continue
+    if ((onQ ??= onCounterOutput(net))(led.nodes.a!)) continue
     const probe: Netlist = {
       parts: net.parts.map((p) => (p.id === led.id ? { ...p, kind: 'resistor' as const, params: { ohms: PROBE_OHMS } } : p)),
     }

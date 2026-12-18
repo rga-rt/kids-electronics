@@ -50,6 +50,9 @@ export function hasReactive(net: Netlist): boolean {
   return partsOf(net).some(isReactive)
 }
 
+/** Tells whether a discrete part's stored value changed in a way that counts as a flip. */
+type FlipTest = (a: unknown, b: unknown) => boolean
+
 /** The clock and the per-part state of a circuit that changes over time. */
 export class Transient {
   private net: Netlist
@@ -60,7 +63,7 @@ export class Transient {
   private last: SolveResult | null = null // the result for the current state, while nothing has changed
   private warm: Record<string, number> | undefined
   private still = false
-  private latches: [string, (a: unknown, b: unknown) => boolean][] | null = null // the ids of `net`'s discrete parts, each with how to tell a flip, built on first use and dropped with the topology
+  private latches: [string, FlipTest][] | null = null // the ids of `net`'s discrete parts, each with how to tell a flip, built on first use and dropped with the topology
   private topology: Topology | null = null // the topology of `net`, built on the first step and dropped when the netlist changes
 
   constructor(net: Netlist, initial?: Record<string, number>) {
@@ -166,7 +169,7 @@ export class Transient {
    * until no stored value moves by 1 µV or FAST_FORWARD_STEPS are taken. `t` and the step count do not move: a jump is
    * no time. Returns null and changes nothing when the circuit has a discrete part (a 555, a counter: they tick by
    * themselves), has no reactive part, is already settled, or a step fails. On success the new state is kept, its result
-   * becomes `last`, the carried part of a step is dropped, and `settled` says whether the jump reached the settled state.
+   * becomes `last`, and the carried part of a step is cleared. `still` records whether the jump reached the settled state.
    */
   fastForward(): { result: SolveResult; t: number } | null {
     if (this.still || !hasReactive(this.net)) return null
@@ -197,12 +200,10 @@ export class Transient {
   }
 
   /** The ids of the parts whose state is discrete (a latch, a count), each with its flip test: `!==` for `discrete: true`, else the part's own. */
-  private latchIds(): [string, (a: unknown, b: unknown) => boolean][] {
-    const out: [string, (a: unknown, b: unknown) => boolean][] = []
-    for (const p of partsOf(this.net).filter(isReactive)) {
-      const d = MODELS[p.kind].reactive?.discrete as true | ((a: unknown, b: unknown) => boolean) | undefined
-      if (d) out.push([String(p.id), d === true ? (a, b) => a !== b : d])
-    }
-    return out
+  private latchIds(): [string, FlipTest][] {
+    return partsOf(this.net).filter(isReactive).flatMap((p): [string, FlipTest][] => {
+      const d = MODELS[p.kind].reactive?.discrete
+      return d ? [[String(p.id), d === true ? (a, b) => a !== b : d]] : []
+    })
   }
 }

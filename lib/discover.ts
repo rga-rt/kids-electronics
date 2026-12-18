@@ -216,7 +216,7 @@ export function createDiscoveryTracker() {
     if (o.net !== countNet) {
       countNet = o.net
       counted = o.net.parts.some((p) => p.kind === 'counter4017')
-      const key = counted ? netKey(o.net, true) : ''
+      const key = counted ? netKey(o.net, countWatch.ignoresPresses) : ''
       if (key !== countKey) { countWatch.reset(); countKey = key }
     }
     if (o.jumped) { countWatch.reset(); return false }
