@@ -6,7 +6,7 @@
 //   w4-p3  330 Ω, 330 Ω, 470 µF warble at 3 Hz; a 1 kΩ first resistor gives 1.8 Hz (1.7 to 2.6).
 //   w4-p4  330 Ω, a 1 kΩ knob, 1000 µF: knob in the middle 1 Hz, near its left end 3 Hz, a little further 2 Hz (1.6 to 2.6); the very end is avoided.
 //   w4-p5  10 kΩ + 100 µF hold about 0.8 s after a quick press; four 10 kΩ in a row about 4 s, one 10 kΩ + 470 µF about 5 s (3 to 6).
-//   w4-p6  no clock but the button: eight presses take three LEDs on Q0 to Q2 round twice (Q3 to Q5 are dark steps). RST goes to
+//   w4-p6  no clock but the button: from count 0, eight presses take three LEDs on Q0 to Q2 round twice (Q3 to Q5 are dark steps). RST goes to
 //          the − (left unwired it still counts, as the model reads it low).
 //   w4-p7  1 kΩ, three 10 kΩ in a row, 10 µF clock the counter at 2.3 Hz (1.5 to 4): five LEDs each lit alone twice in about
 //          5 s. Two 10 kΩ give 3.4 Hz, 100 µF 0.23 Hz (passes, but takes about 45 s), 1 µF about 21 Hz, which flickers and
@@ -429,8 +429,8 @@ export const WORLD_4: Project[] = [
           en: 'The LEDs can share the 330 Ω resistor, because the counter switches on only one pin at a time.',
         },
         {
-          es: 'Pon un LED en la pata Q1 y otro en la Q2, con sus patas − en la resistencia de 330 Ω. Aprieta el botón ocho veces.',
-          en: 'Put an LED on the Q1 pin and another on Q2, with their − legs on the 330 Ω resistor. Press the button eight times.',
+          es: 'Pon un LED en la pata Q1 y otro en la Q2, con sus patas − en la resistencia de 330 Ω. Aprieta el botón hasta que cada LED se prenda dos veces.',
+          en: 'Put an LED on the Q1 pin and another on Q2, with their − legs on the 330 Ω resistor. Press the button until each LED has lit up twice.',
         },
       ],
     },

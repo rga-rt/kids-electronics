@@ -94,7 +94,7 @@ export const LAST_HINT_EDITS_4: Record<string, { quote: string; edit: Edit4 }> =
     edit: rowEdit(4),
   },
   'w4-p6': {
-    quote: 'Pon un LED en la pata Q1 y otro en la Q2, con sus patas − en la resistencia de 330 Ω. Aprieta el botón ocho veces.',
+    quote: 'Pon un LED en la pata Q1 y otro en la Q2, con sus patas − en la resistencia de 330 Ω. Aprieta el botón hasta que cada LED se prenda dos veces.',
     edit: moreLeds(1, 2),
   },
   'w4-p7': {
