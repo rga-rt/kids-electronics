@@ -33,12 +33,13 @@ function stampChip(p: NetPart, s: Stamper, count: number): void {
 }
 
 const reactive: ReactiveHook<State> = {
-  // Only a change of the count is a flip: the clock memory changes on every edge and must not look like flicker. The drop from
-  // the last output back to 0 is no flip either: with Q5 wired to RST that output is high for one step, which nobody sees, and
-  // counting it would make every lap of a slow chaser (4 -> 5 -> 0 beside the 555's own flip) read as flicker.
+  // Only a change of the count to something other than 0 is a flip. The clock memory changes on every edge and must not look like
+  // flicker. A return to 0 is no flip either: with a Qn wired to RST that output is high for one step, which nobody sees, and
+  // counting it would make every lap of a slow chaser (n-1 -> n -> 0 beside the 555's own flip) read as flicker. A clock too fast
+  // to see still flickers: the counts up to n are flips.
   discrete: (a, b) => {
     const from = decode(a).count, to = decode(b).count
-    return from !== to && !(from === COUNTER_OUTPUTS - 1 && to === 0)
+    return from !== to && to !== 0
   },
   init: () => UNARMED,
   stamp(p, s, _h, state) {

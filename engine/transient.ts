@@ -113,7 +113,7 @@ export class Transient {
    * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
    * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
    * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.
-   * `flicker` is true when the discrete parts (a 555's latch, a counter's count) flipped FLICKER_FLIPS times or more inside this call: too fast
+   * `flicker` is true when the discrete parts (a 555's latch, a counter's count going up) flipped FLICKER_FLIPS times or more inside this call: too fast
    * to be seen as a blink. A failed call, or one with no whole step, is never a flicker.
    */
   advance(dtSeconds: number): { result: SolveResult; t: number; flicker: boolean } {

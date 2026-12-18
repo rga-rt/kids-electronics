@@ -122,27 +122,47 @@ describe('4017 counter', () => {
     expect(flicker).toBeGreaterThan(8)
   })
 
-  it('the drop from Q5 back to 0 is no flip, so a Q5-to-RST loop on a slow clock never reads as flicker', () => {
+  it('any return to 0 is no flip, so a chaser reset from Q3, Q4 or Q5 on a slow clock never reads as flicker', () => {
     const discrete = counter4017.reactive!.discrete as (a: unknown, b: unknown) => boolean
     expect(discrete(5 * 2, 0)).toBe(false)
     expect(discrete(5 * 2 + 1, 1)).toBe(false)
+    expect(discrete(3 * 2, 0)).toBe(false)
+    expect(discrete(4 * 2 + 1, 1)).toBe(false)
     expect(discrete(4 * 2, 5 * 2)).toBe(true)
-    expect(discrete(3 * 2, 0)).toBe(true)
-    // A 555 at about 3.4 Hz (1 kΩ, 20 kΩ, 10 µF) clocks a counter whose Q5 resets it: each lap goes 4 -> 5 -> 0 in two steps,
-    // in the same frame as the 555's own flip. That is three changes, but only two can be seen.
-    const tr = new Transient({
+    expect(discrete(0, 2)).toBe(true)
+    // The w4-p7 clock (1 kΩ, three 10 kΩ in a row, 10 µF, about 2.3 Hz) on a counter whose Qn resets it: each lap goes n-1 -> n -> 0
+    // in two steps, in the same frame as the 555's own flip. That is three changes, but only two can be seen.
+    for (const rst of ['q3', 'q4', 'q5', undefined]) {
+      const tr = new Transient({
+        parts: [
+          bat(9),
+          res('R1', 'p', 'd', 1000),
+          res('R2', 'd', 't', 30000),
+          cap('C', 't', 'n', 10e-6),
+          timer555('T', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+          counter('U', { gnd: 'n', vcc: 'p', clk: 'o', ...(rst ? { rst } : {}) }),
+        ],
+      })
+      let flicker = 0
+      for (let k = 0; k < 300; k++) if (tr.advance(0.033).flicker) flicker++
+      expect(flicker, `RST on ${rst ?? 'nothing'}`).toBe(0)
+    }
+  })
+
+  it('a too-fast clock on a counter that a reset wraps still flickers', () => {
+    // A cap-less 555 flips OUT every step; Q3 on RST wraps the count 0 -> 1 -> 2 -> 3 -> 0 many times a frame.
+    const fast = new Transient({
       parts: [
         bat(9),
         res('R1', 'p', 'd', 1000),
-        res('R2', 'd', 't', 20000),
-        cap('C', 't', 'n', 10e-6),
+        res('R2', 'd', 't', 10000),
         timer555('T', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
-        counter('U', { gnd: 'n', vcc: 'p', clk: 'o', rst: 'q5' }),
+        counter('U', { gnd: 'n', vcc: 'p', clk: 'o', rst: 'q3' }),
       ],
     })
     let flicker = 0
-    for (let k = 0; k < 300; k++) if (tr.advance(0.033).flicker) flicker++
-    expect(flicker).toBe(0)
+    for (let k = 0; k < 10; k++) if (fast.advance(0.033).flicker) flicker++
+    expect(flicker).toBeGreaterThan(8)
   })
 
   it('stepNet is bit-stable: the same state twice gives identical results', () => {

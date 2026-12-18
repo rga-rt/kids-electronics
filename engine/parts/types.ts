@@ -22,7 +22,7 @@ export interface ReactiveHook<S> {
   /**
    * The state is discrete, not a continuous quantity: a change of it is a flip, and flips are counted (a capacitor's volts never are).
    * `true` counts any change (a 555's latch, 0 or 1); a function says whether two states count as a flip, for a state that
-   * carries memory which is not itself a flip (a counter's clock level).
+   * carries memory which is not itself a flip (a counter's clock level, and its return to 0 after a one-step reset).
    */
   discrete?: true | ((a: S, b: S) => boolean)
   init(p: NetPart): S
