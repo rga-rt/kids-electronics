@@ -107,7 +107,7 @@ const NO_TIME = (): boolean => false
  * toNetlist(doc, health) (the simulation's latest answer for the current circuit): it then saves re-solving
  * that same circuit. Results that aren't ok are ignored, and the circuit is solved here instead.
  * `readings` are what the kid has measured with the multimeter for the current goal (only `measured` looks at them).
- * `time` answers the checks that need simulated time (blinks, holds); without it they are false.
+ * `time` answers the checks that need simulated time (blinks, holds, sequence); without it they are false.
  */
 export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, PartHealth>, result?: SolveResult | null, readings: readonly Reading[] = [], time: (c: TimeCheck) => boolean = NO_TIME): boolean {
   switch (check.type) {
@@ -173,6 +173,7 @@ export function evaluate(check: Check, doc: CircuitDoc, health: Record<string, P
 
     case 'blinks':
     case 'holds':
+    case 'sequence':
       return time(check)
 
     case 'allOf':

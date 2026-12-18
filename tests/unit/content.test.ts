@@ -177,6 +177,10 @@ describe('World 1 content', () => {
     })
   })
 
+  it('CheckSchema accepts a sequence check with a positive integer min only', () => {
+    expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 3 }).success).toBe(true)
+    expect(CheckSchema.safeParse({ type: 'sequence', kind: 'led', min: 0 }).success).toBe(false)
+  })
   it('CheckSchema rejects malformed checks', () => {
     expect(CheckSchema.safeParse({ type: 'lit', kind: 'battery' }).success).toBe(false)
     expect(CheckSchema.safeParse({ type: 'allOf', checks: [{ type: 'nope' }] }).success).toBe(false)

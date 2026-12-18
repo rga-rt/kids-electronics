@@ -1,4 +1,4 @@
-// Goal checks that need time (blinks, holds): small state machines fed the simulated levels of the outputs.
+// Goal checks that need time (blinks, holds, sequence): small state machines fed the simulated levels of the outputs.
 // Pure and engine-free: the player computes the levels and feeds them in; scripted levels test it.
 import type { TimeCheck } from '../content/schema'
 
@@ -88,7 +88,34 @@ function holdJudge(check: Extract<TimeCheck, { type: 'holds' }>): Judge & { fail
   return j
 }
 
+/** A chaser: each of at least `min` outputs, by turns, is the only one lit, at least twice. Judged over all outputs together. */
+function sequenceWatch(check: Extract<TimeCheck, { type: 'sequence' }>): TimeWatch {
+  let on: boolean[] = []
+  let solo: number | null = null
+  let laps: number[] = []
+  let done = false
+  let lastT = -Infinity
+  const clear = () => { on = []; solo = null; laps = [] }
+  return {
+    feed(levels, t, ok, flicker = false) {
+      if (!ok || t < lastT || done) return
+      lastT = t
+      if (flicker) return clear()
+      if (levels.length !== on.length) { on = levels.map(() => false); laps = levels.map(() => 0); solo = null }
+      on = levels.map((l, i) => (l > LEVEL_ON ? true : l < LEVEL_OFF ? false : on[i]!))
+      const lit = on.flatMap((o, i) => (o ? [i] : []))
+      const only = lit.length === 1 && levels.every((l, i) => i === lit[0] || l < LEVEL_OFF) ? lit[0]! : null
+      if (only !== null && only !== solo) laps[only]!++
+      solo = only
+      done = laps.filter((n) => n >= 2).length >= check.min
+    },
+    reset() { clear(); done = false; lastT = -Infinity },
+    passed: () => done,
+  }
+}
+
 export function createTimeWatch(check: TimeCheck): TimeWatch {
+  if (check.type === 'sequence') return sequenceWatch(check)
   let judges: Judge[] = []
   let lastT = -Infinity
   let done = false

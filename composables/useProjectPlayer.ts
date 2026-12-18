@@ -141,7 +141,7 @@ export function createProjectPlayer(opts: PlayerOptions) {
     if (!w) watches.set(c, (w = createTimeWatch(c)))
     return w
   }
-  const timeChecks = (): TimeCheck[] => walkChecks(goal.value).filter((c): c is TimeCheck => c.type === 'blinks' || c.type === 'holds')
+  const timeChecks = (): TimeCheck[] => walkChecks(goal.value).filter((c): c is TimeCheck => c.type === 'blinks' || c.type === 'holds' || c.type === 'sequence')
   const timePassed = (c: TimeCheck) => watchOf(c).passed()
 
   const goal = computed<Check | null>(() => {

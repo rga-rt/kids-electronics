@@ -37,6 +37,7 @@ export type Localized = { es: string; en: string }
  *   rate over the last three cycles, in Hz, lies in [min, max] (no bound when omitted). The first, shorter cycle of an astable is not counted.
  * - holds: the output of `kind` is on at the last change (or turns on within 50 ms) and then turns off by itself
  *   between `min` and `max` simulated seconds after it. Only the first on-episode counts.
+ * - sequence: at least `min` unpopped outputs of `kind` each become the only lit one (all others off) at least twice, by themselves.
  * - allOf: every sub-check passes.
  */
 export type Check =
@@ -52,10 +53,11 @@ export type Check =
   | { type: 'measured'; quantity: 'volts' | 'amps'; min: number; max: number }
   | { type: 'blinks'; kind: OutputKind; min?: number; max?: number }
   | { type: 'holds'; kind: OutputKind; min: number; max: number }
+  | { type: 'sequence'; kind: OutputKind; min: number }
   | { type: 'allOf'; checks: Check[] }
 
 /** The checks that need simulated time: lib/timeChecks.ts watches them. */
-export type TimeCheck = Extract<Check, { type: 'blinks' | 'holds' }>
+export type TimeCheck = Extract<Check, { type: 'blinks' | 'holds' | 'sequence' }>
 
 export interface GuidedStep { text: Localized; check: Check; highlight?: PlaceableKind }
 
@@ -121,6 +123,7 @@ export const CheckSchema: z.ZodType<Check> = z.lazy(() =>
       .refine((c) => c.min === undefined || c.max === undefined || c.min <= c.max, 'min must not exceed max'),
     z.object({ type: z.literal('holds'), kind: OutputKindSchema, min: z.number().positive(), max: z.number().positive() }).strict()
       .refine((c) => c.min <= c.max, 'min must not exceed max'),
+    z.object({ type: z.literal('sequence'), kind: OutputKindSchema, min: z.number().int().positive() }).strict(),
     z.object({ type: z.literal('allOf'), checks: z.array(CheckSchema).min(1) }).strict(),
   ]),
 )
