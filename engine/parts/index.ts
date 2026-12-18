@@ -2,6 +2,7 @@ import type { PartKind } from '../types'
 import { battery } from './battery'
 import { buzzer } from './buzzer'
 import { capacitor } from './capacitor'
+import { counter4017 } from './counter4017'
 import { contact, lamp, resistor, touch, wire } from './conductance'
 import { ldr } from './ldr'
 import { led } from './led'
@@ -32,4 +33,5 @@ export const MODELS: Record<PartKind, PartModel> = {
   magnet,
   capacitor,
   timer555,
+  counter4017,
 }

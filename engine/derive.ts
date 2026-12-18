@@ -1,5 +1,5 @@
 import type { NetPart, PartResult, SolveResult } from './types'
-import { BUZZER_ON_V, CAP_RATED_V, CAP_REVERSE_V, BUZZER_SPAN_V, LAMP_NOMINAL_W, LAUNCH_V, LED_NOMINAL_A, MOTOR_FULL_V, MOTOR_MAX_V, TIMER_DRAIN_OHMS, TIMER_MAX_OUT_A, TIMER_RATED_V, TIMER_REVERSE_V } from './models'
+import { BUZZER_ON_V, CAP_RATED_V, CAP_REVERSE_V, BUZZER_SPAN_V, LAMP_NOMINAL_W, LAUNCH_V, LED_NOMINAL_A, MOTOR_FULL_V, MOTOR_MAX_V, COUNTER_OUTPUTS, TIMER_DRAIN_OHMS, TIMER_MAX_OUT_A, TIMER_RATED_V, TIMER_REVERSE_V } from './models'
 
 // lit: the 0..1 activity level of an output (a light's glow, a buzzer's loudness, a motor's speed).
 // spin: which way a motor turns, 1 when V(a) > V(b); 0 when still. launchReady: enough volts to launch its propeller.
@@ -81,6 +81,11 @@ export function derive(part: NetPart, r: PartResult): PartVisual {
       const outA = r.current - r.voltage / TIMER_DRAIN_OHMS
       // Too many volts on the supply, a little too much the wrong way round, or too much current through OUT.
       return { ...UNLIT, out: r.out === 1, overloaded: r.voltage > TIMER_RATED_V || r.voltage < -TIMER_REVERSE_V || Math.abs(outA) > TIMER_MAX_OUT_A }
+    }
+    case 'counter4017': {
+      // `current` is the chip's own drain plus what the lit output sources (counter4017 `result`).
+      const outA = r.current - r.voltage / TIMER_DRAIN_OHMS
+      return { ...UNLIT, overloaded: r.voltage > TIMER_RATED_V || r.voltage < -TIMER_REVERSE_V || Math.abs(outA) > TIMER_MAX_OUT_A }
     }
     case 'battery':
       return { ...UNLIT, hot: absI > RATINGS.batteryHotA }

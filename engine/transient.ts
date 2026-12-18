@@ -54,7 +54,7 @@ export class Transient {
   private last: SolveResult | null = null // the result for the current state, while nothing has changed
   private warm: Record<string, number> | undefined
   private still = false
-  private latches: string[] | null = null // the ids of `net`'s latch parts, built on first use and dropped with the topology
+  private latches: [string, (a: unknown, b: unknown) => boolean][] | null = null // the ids of `net`'s discrete parts, each with how to tell a flip, built on first use and dropped with the topology
   private topology: Topology | null = null // the topology of `net`, built on the first step and dropped when the netlist changes
 
   constructor(net: Netlist, initial?: Record<string, number>) {
@@ -107,7 +107,7 @@ export class Transient {
    * A failing step (also one that throws, e.g. an unknown kind) stops the call: state and `t` stay at the last good
    * step, the `ok:false` result is returned, and it is kept as `last`, so a sub-step advance shows the same failure
    * until `setNetlist` or `discharge` (which can change the outcome) clear it and the next advance retries.
-   * `flicker` is true when the discrete parts (a 555's latch) flipped FLICKER_FLIPS times or more inside this call: too fast
+   * `flicker` is true when the discrete parts (a 555's latch, a counter's count) flipped FLICKER_FLIPS times or more inside this call: too fast
    * to be seen as a blink. A failed call, or one with no whole step, is never a flicker.
    */
   advance(dtSeconds: number): { result: SolveResult; t: number; flicker: boolean } {
@@ -132,7 +132,7 @@ export class Transient {
         failed = true
         break
       }
-      for (const id of latches) if (id in this.state && step.state[id] !== this.state[id]) flips++
+      for (const [id, flipped] of latches) if (id in this.state && flipped(this.state[id], step.state[id])) flips++
       this.state = step.state
       this.warm = step.result.nodes
       done++
@@ -155,8 +155,13 @@ export class Transient {
     return { result, t: this.t, flicker: !failed && flips >= FLICKER_FLIPS }
   }
 
-  /** The ids of the parts whose state is a latch. */
-  private latchIds(): string[] {
-    return partsOf(this.net).filter(isReactive).filter((p) => MODELS[p.kind].reactive?.discrete).map((p) => String(p.id))
+  /** The ids of the parts whose state is discrete (a latch, a count), each with its flip test: `!==` for `discrete: true`, else the part's own. */
+  private latchIds(): [string, (a: unknown, b: unknown) => boolean][] {
+    const out: [string, (a: unknown, b: unknown) => boolean][] = []
+    for (const p of partsOf(this.net).filter(isReactive)) {
+      const d = MODELS[p.kind].reactive?.discrete as true | ((a: unknown, b: unknown) => boolean) | undefined
+      if (d) out.push([String(p.id), d === true ? (a, b) => a !== b : d])
+    }
+    return out
   }
 }
