@@ -104,7 +104,7 @@ test('w4-p6, "El contador": a button clocks the counter, three LEDs take the lig
   await expect.poll(() => lit(leds[0]!)).toBeGreaterThan(0.3)
   await press(page, cdp, btn)
   await expect.poll(() => lit(leds[1]!)).toBeGreaterThan(0.3)
-  expect(await lit(leds[0]!)).toBeLessThan(0.05)
+  await expect.poll(() => lit(leds[0]!)).toBeLessThan(0.05)
   // Six presses finish the guided step, then eight more take three LEDs round twice for the challenge.
   for (let i = 0; i < 24 && (await player.getAttribute('data-phase')) !== 'done'; i++) {
     await press(page, cdp, btn)
@@ -213,6 +213,9 @@ test.describe('phone', () => {
       expect(overlap(button, panel), 'fast-forward button and meter panel').toBe(false)
       expect(h.x).toBeGreaterThanOrEqual(0)
       expect(h.x + h.width).toBeLessThanOrEqual(360)
+      // A narrow column of a few lines, not a tall sliver: at most about four lines of its own text (plus padding).
+      const lineHeight = await hint.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight))
+      expect(h.height, `hint ${h.height}px for ${lineHeight}px lines`).toBeLessThanOrEqual(5 * lineHeight)
     })
   })
 })
