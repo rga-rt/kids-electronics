@@ -6,10 +6,12 @@
 //   w4-p3  330 Ω, 330 Ω, 470 µF warble at 3 Hz; a 1 kΩ first resistor gives 1.8 Hz (1.7 to 2.6).
 //   w4-p4  330 Ω, a 1 kΩ knob, 1000 µF: knob in the middle 1 Hz, near its left end 3 Hz, a little further 2 Hz (1.6 to 2.6); the very end is avoided.
 //   w4-p5  10 kΩ + 100 µF hold about 0.8 s after a quick press; four 10 kΩ in a row about 4 s, one 10 kΩ + 470 µF about 5 s (3 to 6).
-//   w4-p6  no clock but the button: eight presses take three LEDs on Q0 to Q2 round twice (Q3 to Q5 are dark steps).
+//   w4-p6  no clock but the button: eight presses take three LEDs on Q0 to Q2 round twice (Q3 to Q5 are dark steps). RST goes to
+//          the − (left unwired it still counts, as the model reads it low).
 //   w4-p7  1 kΩ, three 10 kΩ in a row, 10 µF clock the counter at 2.3 Hz (1.5 to 4): five LEDs each lit alone twice in about
 //          5 s. Two 10 kΩ give 3.4 Hz, 100 µF 0.23 Hz (passes, but takes about 45 s), 1 µF about 21 Hz, which flickers and
-//          never passes. Without Q5 on RST it still passes: Q5 has no LED, so one step a lap is dark.
+//          never passes. Without Q5 on RST it still passes: Q5 has no LED, so one step a lap is dark. A reset from Q3 or Q4 (a
+//          3- or 4-LED chaser) is no flicker either: any return to 0 is no flip.
 import type { Project } from './schema'
 import type { TrayItem } from '../lib/circuit/doc'
 
@@ -395,8 +397,8 @@ export const WORLD_4: Project[] = [
       },
       {
         text: {
-          es: 'Pila de 9 V: + a la pata VCC y − a la pata GND. Pata Q0 a un LED, una resistencia de 330 Ω y el −.',
-          en: '9 V battery: + to the VCC pin and − to the GND pin. Q0 pin to an LED, a 330 Ω resistor and the −.',
+          es: 'Pila de 9 V: + a la pata VCC y − a la pata GND. La pata RST también va al −. Pata Q0 a un LED, una resistencia de 330 Ω y el −.',
+          en: '9 V battery: + to the VCC pin and − to the GND pin. The RST pin goes to the − too. Q0 pin to an LED, a 330 Ω resistor and the −.',
         },
         check: { type: 'lit', kind: 'led' },
         highlight: 'led',

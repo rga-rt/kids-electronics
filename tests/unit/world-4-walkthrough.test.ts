@@ -348,10 +348,12 @@ describe('w4-p6 and w4-p7: the counter projects', () => {
     return (steady.length - 1) / (steady.at(-1)! - steady[0]!)
   }
 
-  it('w4-p6: eight presses pass, four do not, and RST tied to VCC never passes', async () => {
+  it('w4-p6: eight presses pass, four do not, RST tied to VCC never passes, and an unwired RST still counts', async () => {
     expect(await judgeRun(check('w4-p6'), presses(countBench(3), 8))).toBe(true)
     expect(await judgeRun(check('w4-p6'), presses(countBench(3), 4))).toBe(false)
     expect(await judgeRun(check('w4-p6'), presses(countBench(3, false, 'vcc'), 12))).toBe(false)
+    // RST left unwired still counts (the model reads it low), though the step wires it to the −.
+    expect(await judgeRun(check('w4-p6'), presses(countBench(3, false, 'open'), 8))).toBe(true)
     // Its guided step (the light leaves Q0 and comes back) needs all six presses.
     expect(await judgeRun(check('w4-p6', 2), presses(countBench(1), 5))).toBe(false)
     expect(await judgeRun(check('w4-p6', 2), presses(countBench(1), 6))).toBe(true)

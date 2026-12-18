@@ -834,6 +834,10 @@ describe('World 4 content', () => {
       for (const tray of [byId4(id).tray, byId4(id).challenge.tray]) expect(tray.some((i) => i.kind === 'counter4017'), id).toBe(true)
     }
     // w4-p6: the button is its clock, and one 330 Ω serves every LED.
+    // Its RST pin is wired to the − (a real chip's floating RST misbehaves), in both languages.
+    expect(byId4('w4-p6').guided[1]!.text.es).toContain('La pata RST también va al −.')
+    expect(byId4('w4-p6').guided[1]!.text.en).toContain('The RST pin goes to the − too.')
+    expect(GUIDED_BUILDS_4['w4-p6']!().wires.some((w) => [w.from, w.to].sort().join() === 'bat:b,n:rst')).toBe(true)
     expect(byId4('w4-p6').challenge.tray.map((i) => i.kind).sort()).toEqual(['battery', 'button', 'counter4017', 'led', 'resistor'])
     expect(byId4('w4-p6').challenge.tray.find((i) => i.kind === 'resistor')!.params).toEqual({ ohms: 330 })
     // w4-p7: the 555 clock's parts, with the capacitor already at 10 µF.

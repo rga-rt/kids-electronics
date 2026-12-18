@@ -93,12 +93,12 @@ function counterLeds(n: number): [PlacedPart[], Pair[]] {
   return [[ohms(330, 'rl'), ...leds], [['rl:b', 'bat:b'], ...leds.flatMap((l, i): Pair[] => [[`n:q${i}` as TerminalId, `${l.id}:a`], [`${l.id}:b`, 'rl:a']])]]
 }
 
-/** w4-p6: the counter on the 9 V battery, `leds` LEDs from Q0 up, a button from VCC to CLK. RST unwired (it reads low), or tied to VCC. */
-export function countBench(leds = 1, pressed = false, rst: 'open' | 'vcc' = 'open'): CircuitDoc {
+/** w4-p6: the counter on the 9 V battery, `leds` LEDs from Q0 up, a button from VCC to CLK. RST on the − (as the step says), unwired (it reads low), or tied to VCC. */
+export function countBench(leds = 1, pressed = false, rst: 'gnd' | 'open' | 'vcc' = 'gnd'): CircuitDoc {
   const [parts, pairs] = counterLeds(leds)
   return w3(
     [bat(9), counter(), part('bt', 'button', { closed: pressed }), ...parts],
-    [['bat:a', 'n:vcc'], ['bat:b', 'n:gnd'], ['n:vcc', 'bt:a'], ['bt:b', 'n:clk'], ...pairs, ...(rst === 'vcc' ? [['n:vcc', 'n:rst'] as Pair] : [])],
+    [['bat:a', 'n:vcc'], ['bat:b', 'n:gnd'], ['n:vcc', 'bt:a'], ['bt:b', 'n:clk'], ...pairs, ...(rst === 'vcc' ? [['n:vcc', 'n:rst'] as Pair] : rst === 'gnd' ? [['n:rst', 'bat:b'] as Pair] : [])],
   )
 }
 
