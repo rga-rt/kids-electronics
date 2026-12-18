@@ -3,7 +3,7 @@ import { Transient } from '../../engine/transient'
 import { counter4017 } from '../../engine/parts/counter4017'
 import { stepNet } from '../../engine/solve'
 import type { NetPart, Netlist } from '../../engine/types'
-import { bat, counter, res, timer555 } from './fixtures'
+import { bat, cap, counter, res, timer555 } from './fixtures'
 
 const H = 0.002
 const button = (closed: boolean): NetPart => ({ id: 'S', kind: 'button', nodes: { a: 'p', b: 'c' }, params: { closed } })
@@ -120,6 +120,29 @@ describe('4017 counter', () => {
     let flicker = 0
     for (let k = 0; k < 10; k++) if (fast.advance(0.033).flicker) flicker++
     expect(flicker).toBeGreaterThan(8)
+  })
+
+  it('the drop from Q5 back to 0 is no flip, so a Q5-to-RST loop on a slow clock never reads as flicker', () => {
+    const discrete = counter4017.reactive!.discrete as (a: unknown, b: unknown) => boolean
+    expect(discrete(5 * 2, 0)).toBe(false)
+    expect(discrete(5 * 2 + 1, 1)).toBe(false)
+    expect(discrete(4 * 2, 5 * 2)).toBe(true)
+    expect(discrete(3 * 2, 0)).toBe(true)
+    // A 555 at about 3.4 Hz (1 kΩ, 20 kΩ, 10 µF) clocks a counter whose Q5 resets it: each lap goes 4 -> 5 -> 0 in two steps,
+    // in the same frame as the 555's own flip. That is three changes, but only two can be seen.
+    const tr = new Transient({
+      parts: [
+        bat(9),
+        res('R1', 'p', 'd', 1000),
+        res('R2', 'd', 't', 20000),
+        cap('C', 't', 'n', 10e-6),
+        timer555('T', { gnd: 'n', trig: 't', out: 'o', thr: 't', dis: 'd', vcc: 'p' }),
+        counter('U', { gnd: 'n', vcc: 'p', clk: 'o', rst: 'q5' }),
+      ],
+    })
+    let flicker = 0
+    for (let k = 0; k < 300; k++) if (tr.advance(0.033).flicker) flicker++
+    expect(flicker).toBe(0)
   })
 
   it('stepNet is bit-stable: the same state twice gives identical results', () => {
