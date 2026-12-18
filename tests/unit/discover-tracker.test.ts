@@ -9,6 +9,7 @@ import { bat as cellNet, cap, counter, res, timer555 } from '../engine/fixtures'
 import type { PartHealth } from '../../engine/health'
 import { bat, btn, healthy, lamp, loop, part, poppedHealth } from './fixtures/world1-docs'
 import { buzzer, motor, parallel } from './fixtures/world2-docs'
+import { countBench } from './fixtures/world4-docs'
 import { buttonLed, doorAlarm, lightBuzzer, lightEye, magnetAt, setParams, touchBuzzer, w3 } from './fixtures/world3-docs'
 
 function observe(doc: CircuitDoc, extra: Partial<Observation> = {}, health: Record<string, PartHealth> = healthy): Observation {
@@ -451,5 +452,18 @@ describe('the count discovery', () => {
     const out2: DiscoveryId[] = []
     for (let k = 0; k < 90; k++) out2.push(...t2.see(frame(withChip, only(Math.floor(k / 10) % 3), k * 0.033), none))
     expect(out2).toContain('count')
+  })
+})
+
+describe('reversed beside a counter', () => {
+  it('LEDs on Q pins sharing one resistor (an off LED reads reversed volts) do not earn reversed', () => {
+    for (const leds of [2, 3]) expect(run(empty, countBench(leds)).flat(), `${leds} LEDs`).not.toContain('reversed')
+  })
+  it('an LED really backwards on a Q pin (its cathode on the lit Q0) still earns it', () => {
+    const backwards = w3(
+      [bat(9), part('n', 'counter4017'), part('l', 'led', { color: 'red' }), part('rl', 'resistor', { ohms: 330 })],
+      [['bat:a', 'n:vcc'], ['bat:b', 'n:gnd'], ['n:rst', 'bat:b'], ['n:q0', 'l:b'], ['l:a', 'rl:a'], ['rl:b', 'bat:b']],
+    )
+    expect(run(empty, backwards).flat()).toContain('reversed')
   })
 })

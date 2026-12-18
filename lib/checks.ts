@@ -95,9 +95,13 @@ function onThenOff(on: () => number[] | null, off: () => number[] | null, count:
 function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
   const res = solved(net, known)
   if (!res.ok) return false
+  const onQ = onCounterOutput(net)
   for (const led of net.parts.filter((p) => p.kind === 'led')) {
     const v = res.parts[led.id]?.voltage ?? 0
     if (v >= REVERSE_V) continue
+    // An LED whose anode sits on a counter's output is off, not backwards: a lit output beside it on a shared resistor pushes its
+    // cathode up while its own output holds the anode low. One with its cathode on an output is still checked.
+    if (onQ(led.nodes.a!)) continue
     const probe: Netlist = {
       parts: net.parts.map((p) => (p.id === led.id ? { ...p, kind: 'resistor' as const, params: { ohms: PROBE_OHMS } } : p)),
     }
@@ -105,6 +109,28 @@ function hasReversedLed(net: Netlist, known?: SolveResult | null): boolean {
     if (pr.ok && (pr.parts[led.id]?.current ?? 0) < -PROBE_MIN_A) return true
   }
   return false
+}
+
+/**
+ * Is a node joined (through wires) to a counter chip's output, Q0 to Q5? In a netlist every terminal is its own node and wires
+ * are parts that join two nodes, so the groups are found here.
+ */
+function onCounterOutput(net: Netlist): (node: string) => boolean {
+  const chips = net.parts.filter((p) => p.kind === 'counter4017')
+  if (!chips.length) return () => false
+  const up = new Map<string, string>()
+  const root = (n: string): string => {
+    let r = n
+    while (up.has(r)) r = up.get(r)!
+    return r
+  }
+  for (const w of net.parts) {
+    if (w.kind !== 'wire') continue
+    const a = root(w.nodes.a!), b = root(w.nodes.b!)
+    if (a !== b) up.set(a, b)
+  }
+  const qs = new Set(chips.flatMap((p) => Object.entries(p.nodes).filter(([pin]) => pin.startsWith('q')).map(([, node]) => root(node))))
+  return (node) => qs.has(root(node))
 }
 
 /** Is this one multimeter reading the one a `measured` check asks for? Either probe order counts. */
