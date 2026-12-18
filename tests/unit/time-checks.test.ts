@@ -244,9 +244,29 @@ describe('sequence', () => {
   })
   it('a flicker frame clears progress', () => {
     const w = createTimeWatch(seq())
-    runN(w, chase(), 50 * 3 + 50 * 2, 0, 50 * 3 + 10) // a lap and a bit, then flicker
+    // Frames 0..249: LEDs 0 and 1 have 2 laps each, LED 2 only one. The flicker lands on the last of them.
+    runN(w, chase(), 250, 0, 249)
     expect(w.passed()).toBe(false)
-    runN(w, chase(), 50 * 3 * 2 + 1, 50 * 3 + 50 * 2)
+    // LED 2's second lap comes at frame 250: without the clear this would pass.
+    runN(w, chase(), 60, 250)
+    expect(w.passed()).toBe(false)
+    // All three need 2 laps counted since the flicker (done at frame 500).
+    runN(w, chase(), 211, 310)
+    expect(w.passed()).toBe(true)
+  })
+  it('one LED held sole-lit for 5000 frames is one lap, never a pass', () => {
+    const w = createTimeWatch(seq(1))
+    runN(w, () => [1, 0, 0], 5000)
+    expect(w.passed()).toBe(false)
+  })
+  it('a changed output count forgets the earlier laps', () => {
+    const w = createTimeWatch(seq(2))
+    runN(w, chase(3), 200) // LED 0 has 2 laps, LED 1 one
+    expect(w.passed()).toBe(false)
+    // Two LEDs now: kept laps would pass at frame 250; forgotten, it needs its own full laps (done at frame 350).
+    runN(w, chase(2), 150, 200)
+    expect(w.passed()).toBe(false)
+    runN(w, chase(2), 20, 350)
     expect(w.passed()).toBe(true)
   })
   it('reset clears and passed latches until reset', () => {
