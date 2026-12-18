@@ -183,7 +183,7 @@ describe('the save screen and the reminder', () => {
     const router = useRouter()
     await router.push('/mapa')
     const w = await mountSuspended(App, { route: '/mapa', attachTo: document.body })
-    await until(() => w.findAll('[data-node]').length === 22)
+    await until(() => w.findAll('[data-node]').length === 24)
     return w
   }
 

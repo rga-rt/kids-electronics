@@ -1,7 +1,8 @@
 // Hand-built circuits for the World 4 content tests, and the clock that plays them through the real engine.
 // Positions are irrelevant (checks look only at topology and simulated behavior). Pins: capacitor a (+) / b (−),
-// 555 gnd, trig, out, thr, dis, vcc, knob a / w / b, everything else a / b. Part ids: bat, u (the 555), r1, r2, rl
-// (the LED's 330 Ω), r (a lone resistor), c, led, bz, k, bt (button), sw (switch), rt (the 10 kΩ on TRIG).
+// 555 gnd, trig, out, thr, dis, vcc, counter gnd, vcc, clk, rst, q0..q5, knob a / w / b, everything else a / b. Part ids:
+// bat, u (the 555), n (the counter), r1, r2, rl (the LED's 330 Ω), r (a lone resistor), c, led, l0..l4 (the counter's
+// LEDs), bz, k, bt (button), sw (switch), rt (the 10 kΩ on TRIG).
 import type { CircuitDoc, PlacedPart, TerminalId } from '../../../lib/circuit/doc'
 import { toNetlist } from '../../../lib/circuit/doc'
 import { Transient } from '../../../engine/transient'
@@ -9,6 +10,7 @@ import { derive } from '../../../engine/derive'
 import type { Netlist, SolveResult } from '../../../engine/types'
 import type { TimeCheck } from '../../../content/schema'
 import { createTimeWatch } from '../../../lib/timeChecks'
+import { keepsPresses, netKey } from '../../../lib/checks'
 import { bat, led, part } from './world1-docs'
 import { buzzer } from './world2-docs'
 import { ohms, w3 } from './world3-docs'
@@ -17,7 +19,7 @@ type Pair = [TerminalId, TerminalId]
 
 export const cap = (farads: number, id = 'c') => part(id, 'capacitor', { farads })
 export const chip = (id = 'u') => part(id, 'timer555')
-export const counter = (id = 'c') => part(id, 'counter4017')
+export const counter = (id = 'n') => part(id, 'counter4017')
 export const knobPart = (position: number, id = 'k') => part(id, 'knob', { ohms: 1000, position })
 export const setParams = (doc: CircuitDoc, id: string, params: Record<string, unknown>): CircuitDoc => ({
   ...doc, parts: doc.parts.map((p) => (p.id === id ? { ...p, params: { ...p.params, ...params } } : p)),
@@ -84,6 +86,49 @@ export function oneShot(pressed = false, rs = 1, farads = 100e-6): CircuitDoc {
   )
 }
 
+// ---- the counter builds ----
+/** `n` LEDs on the counter's Q0 up, each with its − leg on the top of one shared 330 Ω to the −. */
+function counterLeds(n: number): [PlacedPart[], Pair[]] {
+  const leds = Array.from({ length: n }, (_, i) => led(`l${i}`))
+  return [[ohms(330, 'rl'), ...leds], [['rl:b', 'bat:b'], ...leds.flatMap((l, i): Pair[] => [[`n:q${i}` as TerminalId, `${l.id}:a`], [`${l.id}:b`, 'rl:a']])]]
+}
+
+/** w4-p6: the counter on the 9 V battery, `leds` LEDs from Q0 up, a button from VCC to CLK. RST unwired (it reads low), or tied to VCC. */
+export function countBench(leds = 1, pressed = false, rst: 'open' | 'vcc' = 'open'): CircuitDoc {
+  const [parts, pairs] = counterLeds(leds)
+  return w3(
+    [bat(9), counter(), part('bt', 'button', { closed: pressed }), ...parts],
+    [['bat:a', 'n:vcc'], ['bat:b', 'n:gnd'], ['n:vcc', 'bt:a'], ['bt:b', 'n:clk'], ...pairs, ...(rst === 'vcc' ? [['n:vcc', 'n:rst'] as Pair] : [])],
+  )
+}
+
+/** w4-p7's clock, 1 kΩ then three 10 kΩ in a row: R1 (r1) from + to DIS, R2 (r2, r3, r4) from DIS to THR and TRIG. */
+export const P7_ROW = 3
+export const P7_FARADS = 10e-6
+/**
+ * w4-p7: a 555 clock (1 kΩ, `rs` 10 kΩ in a row, `farads`) whose OUT drives the counter's CLK, `leds` LEDs from Q0 up,
+ * and Q5 tied to RST when `loop`.
+ */
+export function chaser({ leds = 5, loop = true, farads = P7_FARADS, rs = P7_ROW }: { leds?: number; loop?: boolean; farads?: number; rs?: number } = {}): CircuitDoc {
+  const row = Array.from({ length: rs }, (_, i) => ohms(10000, `r${i + 2}`))
+  const links: Pair[] = row.slice(1).map((r, i) => [`${row[i]!.id}:b`, `${r.id}:a`])
+  const end = `${row[rs - 1]!.id}:b` as TerminalId
+  const [parts, pairs] = counterLeds(leds)
+  return w3(
+    [bat(9), chip(), counter(), ohms(1000, 'r1'), ...row, cap(farads), ...parts],
+    [
+      ['bat:a', 'u:vcc'], ['bat:b', 'u:gnd'], ['bat:a', 'r1:a'], ['r1:b', 'u:dis'], ['u:dis', 'r2:a'], ...links, [end, 'u:thr'], [end, 'u:trig'], [end, 'c:a'], ['c:b', 'bat:b'],
+      ['bat:a', 'n:vcc'], ['bat:b', 'n:gnd'], ['u:out', 'n:clk'], ...pairs, ...(loop ? [['n:q5', 'n:rst'] as Pair] : []),
+    ],
+  )
+}
+
+/** The kid presses the button `times` times, 0.3 s down and 0.5 s up, after half a second of looking. */
+export const presses = (doc: CircuitDoc, times: number): Array<[CircuitDoc, number]> => [
+  [setParams(doc, 'bt', { closed: false }), 0.5],
+  ...Array.from({ length: times }, (): Array<[CircuitDoc, number]> => [[setParams(doc, 'bt', { closed: true }), 0.3], [setParams(doc, 'bt', { closed: false }), 0.5]]).flat(),
+]
+
 /** The frame the worker draws: 33 ms of simulated time. */
 export const FRAME_S = 0.033
 
@@ -126,18 +171,30 @@ export const RUNS: Record<string, (doc: CircuitDoc) => Run> = {
   'w4-p3': (d) => [[d, 12]],
   'w4-p4': (d) => [[d, 12]],
   'w4-p5': (d) => [[setParams(d, 'bt', { closed: false }), 1], [setParams(d, 'bt', { closed: true }), 0.3], [setParams(d, 'bt', { closed: false }), 8]],
+  // Eight presses take three LEDs on Q0 to Q2 round twice (Q3 to Q5 are dark), the last one left for a while.
+  'w4-p6': (d) => [...presses(d, 8), [setParams(d, 'bt', { closed: false }), 2]],
+  'w4-p7': (d) => [[d, 12]],
 }
 
-/** Runs the circuits in turn on one clock and feeds a fresh `createTimeWatch` (reset at every circuit change, as the player does). */
+/**
+ * Runs the circuits in turn on one clock and feeds a fresh `createTimeWatch`, reset at every circuit change as the player
+ * does (a chaser's watch not on a press, see `keepsPresses`).
+ */
 export async function judgeRun(check: TimeCheck, run: Run): Promise<boolean> {
   const watch = createTimeWatch(check)
+  let key = ''
+  let keyed: Netlist | null = null
   const bench = new Bench((result, net, t, flicker) => {
+    if (net !== keyed) {
+      keyed = net
+      const now = netKey(net, keepsPresses(check))
+      if (now !== key) { watch.reset(); key = now }
+    }
     const levels = result.ok ? net.parts.filter((p) => p.kind === check.kind).map((p) => (result.parts[p.id] ? derive(p, result.parts[p.id]!).lit : 0)) : []
     watch.feed(levels, t, result.ok, flicker)
   })
   let passed = false
   for (const [doc, seconds] of run) {
-    watch.reset()
     await bench.show(doc, seconds)
     passed ||= watch.passed()
   }

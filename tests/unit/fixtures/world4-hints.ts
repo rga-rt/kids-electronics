@@ -5,9 +5,9 @@ import type { CircuitDoc, PlacedPart, TerminalId } from '../../../lib/circuit/do
 import { toNetlist } from '../../../lib/circuit/doc'
 import { Transient } from '../../../engine/transient'
 import { derive } from '../../../engine/derive'
-import { part, wire } from './world1-docs'
+import { led, part, wire } from './world1-docs'
 import { ohms } from './world3-docs'
-import { FRAME_S, blinker, cap, chargeLed, emptyButton, metronome, oneShot, setParams, siren } from './world4-docs'
+import { FRAME_S, blinker, cap, chaser, chargeLed, countBench, emptyButton, metronome, oneShot, setParams, siren } from './world4-docs'
 
 type Pair = [TerminalId, TerminalId]
 
@@ -61,6 +61,16 @@ export const rowEdit = (rs: number): Edit4 => {
   }
 }
 
+/** w4-p6 and w4-p7: LEDs on the counter's Q`from` up to Q`to`, each with its − leg on the shared 330 Ω. */
+const moreLeds = (from: number, to: number): Edit4 => {
+  const ids = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  return {
+    addParts: ids.map((i) => led(`l${i}`)),
+    addWires: ids.flatMap((i): Pair[] => [[`n:q${i}` as TerminalId, `l${i}:a`], [`l${i}:b`, 'rl:a']]),
+  }
+}
+const CHASE_EDIT: Edit4 = { ...moreLeds(1, 4), addWires: [...moreLeds(1, 4).addWires!, ['n:q5', 'n:rst']] }
+
 /** Each last hint, quoted, with the edit it names (one choice of the ones it leaves open). */
 export const LAST_HINT_EDITS_4: Record<string, { quote: string; edit: Edit4 }> = {
   'w4-p1': {
@@ -83,6 +93,14 @@ export const LAST_HINT_EDITS_4: Record<string, { quote: string; edit: Edit4 }> =
     quote: 'Entre el + y las patas 6 y 7, pon cuatro resistencias de 10 kΩ en fila. También sirve un capacitor de 470 µF: tócalo para cambiar su tamaño.',
     edit: rowEdit(4),
   },
+  'w4-p6': {
+    quote: 'Pon un LED en la pata Q1 y otro en la Q2, con sus patas − en la resistencia de 330 Ω. Aprieta el botón ocho veces.',
+    edit: moreLeds(1, 2),
+  },
+  'w4-p7': {
+    quote: 'Pon un LED en cada pata de Q1 a Q4, con su pata − en la resistencia de 330 Ω. Une la pata Q5 con la pata RST.',
+    edit: CHASE_EDIT,
+  },
 }
 
 /** The guided build of each project, as its guided steps word it (the knob at the middle, a button not pressed). */
@@ -92,6 +110,8 @@ export const GUIDED_BUILDS_4: Record<string, () => CircuitDoc> = {
   'w4-p3': () => siren(),
   'w4-p4': () => setParams(metronome(), 'k', { position: 0.05 }),
   'w4-p5': () => oneShot(false, 1, 100e-6),
+  'w4-p6': () => countBench(1),
+  'w4-p7': () => chaser({ leds: 1, loop: false }),
 }
 
 export interface HintPath { name: string; before: CircuitDoc; edit: Edit4 }
@@ -122,6 +142,20 @@ export const HINT_PATHS_4: Record<string, () => HintPath[]> = {
     const g = oneShot(false, 1, 100e-6)
     const e = LAST_HINT_EDITS_4['w4-p5']!.edit
     return [{ name: 'guided build', before: g, edit: e }, { name: 'three resistors brought, loose', before: withParts(g, ohms(10000, 'r2'), ohms(10000, 'r3'), ohms(10000, 'r4')), edit: e }]
+  },
+  'w4-p6': () => {
+    const g = countBench(1)
+    const e = LAST_HINT_EDITS_4['w4-p6']!.edit
+    return [{ name: 'guided build', before: g, edit: e }, { name: 'two LEDs brought, loose', before: withParts(g, led('l1'), led('l2')), edit: e }]
+  },
+  'w4-p7': () => {
+    const g = chaser({ leds: 1, loop: false })
+    const e = LAST_HINT_EDITS_4['w4-p7']!.edit
+    return [
+      { name: 'guided build', before: g, edit: e },
+      { name: 'four LEDs brought, loose', before: withParts(g, led('l1'), led('l2'), led('l3'), led('l4')), edit: e },
+      { name: 'Q5 already on RST', before: chaser({ leds: 1, loop: true }), edit: e },
+    ]
   },
 }
 

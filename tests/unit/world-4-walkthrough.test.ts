@@ -10,15 +10,21 @@ import { useWorkbenchStore } from '../../stores/workbench'
 import { createProjectPlayer, HOLD_MS } from '../../composables/useProjectPlayer'
 import { WORLD_4 } from '../../content/world-4'
 import type { TimeCheck } from '../../content/schema'
-import type { CircuitDoc } from '../../lib/circuit/doc'
+import { toNetlist, type CircuitDoc } from '../../lib/circuit/doc'
+import { Transient } from '../../engine/transient'
 import { fakeStore } from './fixtures/fake-player-store'
-import { Bench, FRAME_S, RUNS, astable, blinker, chargeLed, emptyButton, judgeRun, metronome, oneShot, setParams, siren, cap } from './fixtures/world4-docs'
+import { Bench, FRAME_S, RUNS, astable, blinker, chargeLed, chaser, countBench, emptyButton, judgeRun, metronome, oneShot, presses, setParams, siren, cap } from './fixtures/world4-docs'
 import { GUIDED_BUILDS_4, HINT_PATHS_4, LAST_HINT_EDITS_4, afterLastHint4, dangers4, edit4 } from './fixtures/world4-hints'
 
 /** The doc with only these parts, and the wires between them. */
 const only = (doc: CircuitDoc, ...ids: string[]): CircuitDoc => ({
   parts: doc.parts.filter((p) => ids.includes(p.id)),
   wires: doc.wires.filter((w) => ids.includes(w.from.split(':')[0]!) && ids.includes(w.to.split(':')[0]!)),
+})
+
+/** The doc without one wire. */
+const unwired = (doc: CircuitDoc, a: string, b: string): CircuitDoc => ({
+  ...doc, wires: doc.wires.filter((w) => !((w.from === a && w.to === b) || (w.from === b && w.to === a))),
 })
 
 type Move = (show: (doc: CircuitDoc, seconds: number, until?: boolean) => Promise<void>) => Promise<void>
@@ -33,6 +39,8 @@ const PLAYS: Record<string, { steps: Move[]; challenge: Move }> = (() => {
   const p4 = metronome(0.5)
   const p5 = oneShot(false, 1, 100e-6)
   const press = (d: CircuitDoc, closed: boolean) => setParams(d, 'bt', { closed })
+  const p6 = countBench(1)
+  const p7 = chaser({ leds: 1, loop: false })
   return {
     'w4-p1': {
       steps: [
@@ -91,6 +99,28 @@ const PLAYS: Record<string, { steps: Move[]; challenge: Move }> = (() => {
         },
       ],
       challenge: challengeRun('w4-p5'),
+    },
+    'w4-p6': {
+      steps: [
+        async (show) => show(only(p6, 'n'), 1),
+        async (show) => show(only(p6, 'bat', 'n', 'rl', 'l0'), 1),
+        async (show) => {
+          // Six presses take the light from Q0 round to Q0 again.
+          const run = presses(p6, 6)
+          for (const [i, [doc, seconds]] of run.entries()) await show(doc, i === run.length - 1 ? 2 : seconds, i === run.length - 1)
+        },
+      ],
+      challenge: challengeRun('w4-p6'),
+    },
+    'w4-p7': {
+      steps: [
+        async (show) => show(only(p7, 'u', 'n'), 1),
+        async (show) => show(only(p7, 'bat', 'u', 'n', 'rl', 'l0'), 1),
+        async (show) => show(only(p7, 'bat', 'u', 'n', 'rl', 'l0', 'r1'), 1),
+        async (show) => show(unwired(p7, 'u:out', 'n:clk'), 1),
+        async (show) => show(p7, 15, true),
+      ],
+      challenge: challengeRun('w4-p7'),
     },
   }
 })()
@@ -286,11 +316,65 @@ describe('a capacitor taken from the tray, with the real value button', () => {
     expect(await judgeRun(checkOf('w4-p2'), [[capOf(blinker(), farads), 12]])).toBe(true)
     expect(fromTray('w4-p2', 'tray', 100e-6).taps).toBe(0)
   })
+  it('w4-p7: the 10 µF its steps name comes out of the tray with no tap, and its chase passes', async () => {
+    expect(fromTray('w4-p7', 'tray', 10e-6)).toEqual({ farads: 10e-6, taps: 0 })
+    const { farads } = fromTray('w4-p7', 'challenge', 10e-6)
+    expect(await judgeRun(checkOf('w4-p7'), [[setParams(chaser(), 'c', { farads }), 12]])).toBe(true)
+  })
   it('w4-p5: the 470 µF of the last hint is a tap from the tray, and the circuit with it passes', async () => {
     const { farads, taps } = fromTray('w4-p5', 'challenge', 470e-6)
     expect(farads).toBe(470e-6)
     expect(taps).toBeGreaterThan(0)
     const doc = capOf(oneShot(false, 1, 100e-6), farads)
     expect(await judgeRun(checkOf('w4-p5'), RUNS['w4-p5']!(doc))).toBe(true)
+  })
+})
+
+describe('w4-p6 and w4-p7: the counter projects', () => {
+  const check = (id: string, step?: number) => (step === undefined ? WORLD_4.find((p) => p.id === id)!.challenge.check : WORLD_4.find((p) => p.id === id)!.guided[step]!.check) as TimeCheck
+  /** Steps per second of the counter: changes of its count over `seconds`, after the 555's first (longer) cycle. */
+  function rate(doc: CircuitDoc, seconds: number): number {
+    const net = toNetlist(doc, {})
+    const tr = new Transient(net)
+    const at: number[] = []
+    let last: unknown
+    for (let k = 0; k < Math.round(seconds / FRAME_S); k++) {
+      const r = tr.advance(FRAME_S)
+      if (!r.result.ok) continue
+      const out = r.result.parts.n?.out
+      if (out !== last) { at.push(r.t); last = out }
+    }
+    const steady = at.slice(2)
+    return (steady.length - 1) / (steady.at(-1)! - steady[0]!)
+  }
+
+  it('w4-p6: eight presses pass, four do not, and RST tied to VCC never passes', async () => {
+    expect(await judgeRun(check('w4-p6'), presses(countBench(3), 8))).toBe(true)
+    expect(await judgeRun(check('w4-p6'), presses(countBench(3), 4))).toBe(false)
+    expect(await judgeRun(check('w4-p6'), presses(countBench(3, false, 'vcc'), 12))).toBe(false)
+    // Its guided step (the light leaves Q0 and comes back) needs all six presses.
+    expect(await judgeRun(check('w4-p6', 2), presses(countBench(1), 5))).toBe(false)
+    expect(await judgeRun(check('w4-p6', 2), presses(countBench(1), 6))).toBe(true)
+  })
+
+  it('w4-p7: the chase steps at 1.5 to 4 Hz (2.3 Hz measured)', () => {
+    const hz = rate(chaser(), 12)
+    expect(hz).toBeGreaterThan(1.5)
+    expect(hz).toBeLessThan(4)
+    console.log(`w4-p7 chase: ${hz.toFixed(2)} Hz`)
+  })
+
+  it('w4-p7 without Q5 tied to RST still passes: the count runs 0 to 5, Q5 has no LED, so one step a lap is dark', async () => {
+    expect(await judgeRun(check('w4-p7'), [[chaser({ loop: false }), 12]])).toBe(true)
+  })
+
+  it('w4-p7: four LEDs are not enough, however long it runs', async () => {
+    expect(await judgeRun(check('w4-p7'), [[chaser({ leds: 4 }), 20]])).toBe(false)
+  })
+
+  it('w4-p7 with 100 µF (about 0.23 Hz) still passes, slowly, and with 1 µF (about 21 Hz) it flickers and never does', async () => {
+    expect(await judgeRun(check('w4-p7'), [[chaser({ farads: 100e-6 }), 30]])).toBe(false)
+    expect(await judgeRun(check('w4-p7'), [[chaser({ farads: 100e-6 }), 60]])).toBe(true)
+    expect(await judgeRun(check('w4-p7'), [[chaser({ farads: 1e-6 }), 20]])).toBe(false)
   })
 })

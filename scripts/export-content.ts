@@ -1,6 +1,7 @@
 // Writes the Spanish text of each world to docs/content-review/world-<n>-es.md, and the discovery badges to
 // docs/content-review/discoveries-es.md (Spanish and English side by side), and the World 1 skip offer to
-// docs/content-review/skip-world-1-es.md, and the progress-code (backup) screens to docs/content-review/backup-es.md, and the capacitor's card and labels to docs/content-review/capacitor-es.md, for review.
+// docs/content-review/skip-world-1-es.md, and the progress-code (backup) screens to docs/content-review/backup-es.md, the capacitor's card and labels to docs/content-review/capacitor-es.md, and the 555's and the
+// counter's cards and pins to docs/content-review/timer555-es.md and counter-es.md, for review.
 // Run with: npx tsx scripts/export-content.ts
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -231,16 +232,16 @@ function exportCapacitor() {
 
 exportCapacitor()
 
-// The 555 timer's texts (card, tray name, the six pins' names for screen readers), in Spanish and English.
-function exportTimer555() {
-  const out = resolve(root, 'docs/content-review/timer555-es.md')
-  const card = COMPONENT_CARDS.timer555
+// A chip's texts (card, tray name, every pin's name for screen readers), in Spanish and English: the 555 and the counter.
+function exportChip(kind: 'timer555' | 'counter4017', file: string, title: string, note: string, pins: readonly string[]) {
+  const out = resolve(root, `docs/content-review/${file}`)
+  const card = COMPONENT_CARDS[kind]
   const fmt = (lang: 'es' | 'en') => (key: string, named: Record<string, unknown> = {}): string => t(key, named, lang === 'es' ? es : en)
   const row = (label: string, get: (l: 'es' | 'en') => string): string[] => [`- **${label}**`, `  - ES: ${get('es')}`, `  - EN: ${get('en')}`]
   const lines: string[] = [
-    '# Temporizador 555 (texto para revisión)',
+    `# ${title} (texto para revisión)`,
     '',
-    'La tarjeta de la pieza y los nombres de sus seis patas. Cada texto de la tarjeta tiene como máximo 25 palabras. El descubrimiento "El reloj" está en discoveries-es.md.',
+    note,
     '',
     '## Tarjeta',
     '',
@@ -252,8 +253,8 @@ function exportTimer555() {
     '',
     '## Bandeja y patas',
     '',
-    ...row('Nombre en la bandeja', (l) => fmt(l)('parts.timer555')),
-    ...(['Gnd', 'Trig', 'Out', 'Thr', 'Dis', 'Vcc'] as const).flatMap((p) => row(`Pata ${p.toUpperCase()}`, (l) => fmt(l)(`terminal.timer555${p}`))),
+    ...row('Nombre en la bandeja', (l) => fmt(l)(`parts.${kind}`)),
+    ...pins.flatMap((p) => row(`Pata ${p.toUpperCase()}`, (l) => fmt(l)(`terminal.${kind}${p}`))),
     '',
   ]
   mkdirSync(dirname(out), { recursive: true })
@@ -261,4 +262,5 @@ function exportTimer555() {
   console.log(`Wrote ${out}`)
 }
 
-exportTimer555()
+exportChip('timer555', 'timer555-es.md', 'Temporizador 555', 'La tarjeta de la pieza y los nombres de sus seis patas. Cada texto de la tarjeta tiene como máximo 25 palabras. El descubrimiento "El reloj" está en discoveries-es.md.', ['Gnd', 'Trig', 'Out', 'Thr', 'Dis', 'Vcc'])
+exportChip('counter4017', 'counter-es.md', 'Contador', 'La tarjeta de la pieza y los nombres de sus diez patas. Cada texto de la tarjeta tiene como máximo 25 palabras. El descubrimiento "Uno, dos, tres" está en discoveries-es.md.', ['Gnd', 'Vcc', 'Clk', 'Rst', 'Q0', 'Q1', 'Q2', 'Q3', 'Q4', 'Q5'])
