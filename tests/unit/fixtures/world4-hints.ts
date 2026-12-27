@@ -7,7 +7,7 @@ import { Transient } from '../../../engine/transient'
 import { derive } from '../../../engine/derive'
 import { led, part, wire } from './world1-docs'
 import { ohms } from './world3-docs'
-import { FRAME_S, blinker, cap, chaser, chargeLed, countBench, emptyButton, metronome, oneShot, setParams, siren } from './world4-docs'
+import { FRAME_S, blinker, cap, chaser, chargeLed, countBench, emptyButton, metronome, oneShot, reaction, setParams, siren } from './world4-docs'
 
 type Pair = [TerminalId, TerminalId]
 
@@ -71,6 +71,12 @@ const moreLeds = (from: number, to: number): Edit4 => {
 }
 const CHASE_EDIT: Edit4 = { ...moreLeds(1, 4), addWires: [...moreLeds(1, 4).addWires!, ['n:q5', 'n:rst']] }
 
+/** w4-p8: the CATCH branch as the hint names it, from OUT through the button, 330 Ω and the second LED to the −. */
+const CATCH_EDIT: Edit4 = {
+  addParts: [part('bc', 'button', { closed: false }), ohms(330, 'rw'), led('lw')],
+  addWires: [['u:out', 'bc:a'], ['bc:b', 'rw:a'], ['rw:b', 'lw:a'], ['lw:b', 'bat:b']],
+}
+
 /** Each last hint, quoted, with the edit it names (one choice of the ones it leaves open). */
 export const LAST_HINT_EDITS_4: Record<string, { quote: string; edit: Edit4 }> = {
   'w4-p1': {
@@ -101,6 +107,10 @@ export const LAST_HINT_EDITS_4: Record<string, { quote: string; edit: Edit4 }> =
     quote: 'Pon un LED en cada pata de Q1 a Q4, con su pata − en la resistencia de 330 Ω. Une la pata Q5 con la pata RST.',
     edit: CHASE_EDIT,
   },
+  'w4-p8': {
+    quote: 'Pata 3, OUT, a ATRAPAR, una resistencia de 330 Ω, el segundo LED y el −. La primera luz va ahí sin botón.',
+    edit: CATCH_EDIT,
+  },
 }
 
 /** The guided build of each project, as its guided steps word it (the knob at the middle, a button not pressed). */
@@ -112,6 +122,7 @@ export const GUIDED_BUILDS_4: Record<string, () => CircuitDoc> = {
   'w4-p5': () => oneShot(false, 1, 100e-6),
   'w4-p6': () => countBench(1),
   'w4-p7': () => chaser({ leds: 1, loop: false }),
+  'w4-p8': () => reaction(),
 }
 
 export interface HintPath { name: string; before: CircuitDoc; edit: Edit4 }
@@ -155,6 +166,15 @@ export const HINT_PATHS_4: Record<string, () => HintPath[]> = {
       { name: 'guided build', before: g, edit: e },
       { name: 'four LEDs brought, loose', before: withParts(g, led('l1'), led('l2'), led('l3'), led('l4')), edit: e },
       { name: 'Q5 already on RST', before: chaser({ leds: 1, loop: true }), edit: e },
+    ]
+  },
+  'w4-p8': () => {
+    const g = reaction()
+    const e = LAST_HINT_EDITS_4['w4-p8']!.edit
+    return [
+      { name: 'guided build', before: g, edit: e },
+      { name: 'the timer alone, no CATCH branch', before: edit4(g, { dropParts: ['bc', 'rw', 'lw'] }), edit: e },
+      { name: 'the CATCH parts brought, loose', before: edit4(g, { unwire: ['bc', 'rw', 'lw'] }), edit: e },
     ]
   },
 }

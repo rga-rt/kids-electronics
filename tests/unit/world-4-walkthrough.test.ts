@@ -9,11 +9,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useWorkbenchStore } from '../../stores/workbench'
 import { createProjectPlayer, HOLD_MS } from '../../composables/useProjectPlayer'
 import { WORLD_4 } from '../../content/world-4'
-import type { TimeCheck } from '../../content/schema'
+import type { Check, Project, TimeCheck } from '../../content/schema'
 import { toNetlist, type CircuitDoc } from '../../lib/circuit/doc'
 import { Transient } from '../../engine/transient'
+import { LIT_MIN, derive } from '../../engine/derive'
+import { evaluate } from '../../lib/checks'
 import { fakeStore } from './fixtures/fake-player-store'
-import { Bench, FRAME_S, RUNS, astable, blinker, chargeLed, chaser, countBench, emptyButton, judgeRun, metronome, oneShot, presses, setParams, siren, cap } from './fixtures/world4-docs'
+import { Bench, FRAME_S, RUNS, astable, blinker, chargeLed, chaser, countBench, emptyButton, judgeRun, metronome, oneShot, presses, reaction, setParams, siren, cap } from './fixtures/world4-docs'
 import { GUIDED_BUILDS_4, HINT_PATHS_4, LAST_HINT_EDITS_4, afterLastHint4, dangers4, edit4 } from './fixtures/world4-hints'
 
 /** The doc with only these parts, and the wires between them. */
@@ -41,6 +43,7 @@ const PLAYS: Record<string, { steps: Move[]; challenge: Move }> = (() => {
   const press = (d: CircuitDoc, closed: boolean) => setParams(d, 'bt', { closed })
   const p6 = countBench(1)
   const p7 = chaser({ leds: 1, loop: false })
+  const p8 = reaction()
   return {
     'w4-p1': {
       steps: [
@@ -122,6 +125,32 @@ const PLAYS: Record<string, { steps: Move[]; challenge: Move }> = (() => {
       ],
       challenge: challengeRun('w4-p7'),
     },
+    'w4-p8': {
+      steps: [
+        async (show) => show(only(p8, 'bat', 'u'), 1),
+        async (show) => show(only(p8, 'bat', 'u', 'rl', 'led'), 1),
+        async (show) => {
+          const timer = only(p8, 'bat', 'u', 'rl', 'led', 'rt', 'bt', 'r', 'r2', 'c')
+          await show(press(timer, false), 1)
+          await show(press(timer, true), 0.3)
+          await show(press(timer, false), 5, true)
+        },
+        async (show) => {
+          await show(p8, 1)
+          await show(reaction({ startPressed: true }), 0.2)
+          await show(p8, 0.3)
+          await show(reaction({ catchPressed: true }), 1.5, true)
+          // Its goal is the challenge's own, so the kid lets go of CATCH when the step is met (see the w4-p8 tests below).
+          await show(p8, 0.1)
+        },
+      ],
+      challenge: async (show) => {
+        await show(p8, 1)
+        await show(reaction({ startPressed: true }), 0.2)
+        await show(p8, 0.3)
+        await show(reaction({ catchPressed: true }), 1.5, true)
+      },
+    },
   }
 })()
 
@@ -181,15 +210,17 @@ describe('World 4 played through the real player', () => {
   }
 })
 
-describe('World 4 circuits judged by the time checks alone', () => {
-  const challengeCheck = (id: string) => WORLD_4.find((p) => p.id === id)!.challenge.check as TimeCheck
+describe('World 4 circuits judged by their challenge checks alone', () => {
+  const challengeCheck = (id: string) => WORLD_4.find((p) => p.id === id)!.challenge.check as TimeCheck | Extract<Check, { type: 'lit' }>
+  /** The guided build as the kid leaves it. w4-p8's is the whole game, so it meets the challenge as soon as it is played: here nobody plays it. */
+  const untouched = (id: string): Array<[CircuitDoc, number]> => (id === 'w4-p8' ? [[GUIDED_BUILDS_4[id]!(), 8]] : RUNS[id]!(GUIDED_BUILDS_4[id]!()))
 
   for (const project of WORLD_4) {
     const id = project.id
     it(`${id}: the last hint's edit meets the challenge, and the guided build does not`, async () => {
       expect(project.challenge.hints[2].es).toBe(LAST_HINT_EDITS_4[id]!.quote)
       expect(await judgeRun(challengeCheck(id), RUNS[id]!(afterLastHint4(id)))).toBe(true)
-      expect(await judgeRun(challengeCheck(id), RUNS[id]!(GUIDED_BUILDS_4[id]!()))).toBe(false)
+      expect(await judgeRun(challengeCheck(id), untouched(id))).toBe(false)
     })
 
     it(`${id}: meets the challenge from every bench and every choice the last hint leaves open`, async () => {
@@ -202,7 +233,10 @@ describe('World 4 circuits judged by the time checks alone', () => {
     })
 
     it(`${id}: nothing it builds pops, in any state of its button or switch`, () => {
-      for (const doc of [GUIDED_BUILDS_4[id]!(), afterLastHint4(id), ...HINT_PATHS_4[id]!().map((p) => edit4(p.before, p.edit))]) expect(dangers4(doc)).toEqual([])
+      // Many paths end in the same circuit (w4-p8's all do, and its two buttons double the states): each is run once.
+      const same = (d: CircuitDoc) => JSON.stringify([d.parts.map((p) => JSON.stringify(p)).sort(), d.wires.map((w) => [w.from, w.to].sort().join()).sort()])
+      const docs = [GUIDED_BUILDS_4[id]!(), afterLastHint4(id), ...HINT_PATHS_4[id]!().map((p) => edit4(p.before, p.edit))]
+      for (const doc of new Map(docs.map((d) => [same(d), d])).values()) expect(dangers4(doc)).toEqual([])
     })
   }
 })
@@ -321,6 +355,9 @@ describe('a capacitor taken from the tray, with the real value button', () => {
     const { farads } = fromTray('w4-p7', 'challenge', 10e-6)
     expect(await judgeRun(checkOf('w4-p7'), [[setParams(chaser(), 'c', { farads }), 12]])).toBe(true)
   })
+  it('w4-p8: the 100 µF its game is timed for comes out of both trays with no tap', () => {
+    for (const tray of ['tray', 'challenge'] as const) expect(fromTray('w4-p8', tray, 100e-6)).toEqual({ farads: 100e-6, taps: 0 })
+  })
   it('w4-p5: the 470 µF of the last hint is a tap from the tray, and the circuit with it passes', async () => {
     const { farads, taps } = fromTray('w4-p5', 'challenge', 470e-6)
     expect(farads).toBe(470e-6)
@@ -378,5 +415,111 @@ describe('w4-p6 and w4-p7: the counter projects', () => {
     expect(await judgeRun(check('w4-p7'), [[chaser({ farads: 100e-6 }), 30]])).toBe(false)
     expect(await judgeRun(check('w4-p7'), [[chaser({ farads: 100e-6 }), 60]])).toBe(true)
     expect(await judgeRun(check('w4-p7'), [[chaser({ farads: 1e-6 }), 20]])).toBe(false)
+  })
+})
+
+describe('w4-p8: the reaction game, on the real engine', () => {
+  const BOTH = { type: 'lit', kind: 'led', count: 2 } as const
+  type Moves = Array<{ start?: boolean; catch?: boolean; s: number }>
+  const runOf = (moves: Moves, size: { rs?: number; farads?: number } = {}): Array<[CircuitDoc, number]> =>
+    moves.map((m) => [reaction({ startPressed: m.start ?? false, catchPressed: m.catch ?? false, ...size }), m.s])
+  /** Every frame of a run: its time, whether each light is lit, and whether the challenge check is met at that instant. */
+  async function frames(moves: Moves, size?: { rs?: number; farads?: number }) {
+    const out: Array<{ t: number; go: boolean; win: boolean; met: boolean }> = []
+    let doc!: CircuitDoc
+    const bench = new Bench((result, net, t) => {
+      const lit = (id: string) => result.ok && derive(net.parts.find((p) => p.id === id)!, result.parts[id]!).lit >= LIT_MIN
+      out.push({ t, go: lit('led'), win: lit('lw'), met: evaluate(BOTH, doc, {}, result) })
+    })
+    for (const [d, seconds] of runOf(moves, size)) { doc = d; await bench.show(d, seconds) }
+    return out
+  }
+  /** Simulated seconds the frames that `pick` chooses add up to. */
+  const span = (fs: Awaited<ReturnType<typeof frames>>, pick: (f: { go: boolean; win: boolean; met: boolean }) => boolean) => fs.filter(pick).length * FRAME_S
+  const TAP = [{ s: 1 }, { start: true, s: 0.2 }] as Moves
+
+  it('START alone lights only GO, for 2.2 s from the press (1.5 to 4 s), and never meets the goal', async () => {
+    const fs = await frames([...TAP, { s: 6 }])
+    const on = span(fs, (f) => f.go)
+    expect(on).toBeGreaterThan(1.5)
+    expect(on).toBeLessThan(4)
+    expect(on).toBeCloseTo(2.2, 1)
+    expect(fs.some((f) => f.win || f.met)).toBe(false)
+    expect(fs.at(-1)!.go).toBe(false)
+  })
+  it('one 10 kΩ lights GO for only 1.1 s from the press, too short: why the row has two', async () => {
+    expect(span(await frames([...TAP, { s: 6 }], { rs: 1 }), (f) => f.go)).toBeLessThan(1.5)
+  })
+  it('CATCH half a second after START, while GO is on, lights both at the same instant and meets the goal', async () => {
+    const fs = await frames([...TAP, { s: 0.3 }, { catch: true, s: 0.7 }, { s: 1 }])
+    expect(fs.some((f) => f.go && f.win)).toBe(true)
+    for (const f of fs) expect(f.met).toBe(f.go && f.win)
+    expect(await judgeRun(BOTH, runOf([...TAP, { s: 0.3 }, { catch: true, s: 0.7 }, { s: 1 }]))).toBe(true)
+  })
+  it('CATCH after GO has gone off lights nothing', async () => {
+    const fs = await frames([...TAP, { s: 5 }, { catch: true, s: 3 }])
+    expect(fs.some((f) => f.win || f.met)).toBe(false)
+  })
+  it('CATCH held with START never pressed lights nothing', async () => {
+    const fs = await frames([{ s: 1 }, { catch: true, s: 8 }])
+    expect(fs.some((f) => f.go || f.win || f.met)).toBe(false)
+  })
+  it('START again in the middle of GO neither lights WIN nor ends or stretches GO', async () => {
+    const again = await frames([...TAP, { s: 0.8 }, { start: true, s: 0.2 }, { s: 5 }])
+    expect(again.some((f) => f.win || f.met)).toBe(false)
+    expect(span(again, (f) => f.go)).toBeCloseTo(2.2, 1)
+  })
+
+  // ---- the same game through the real player ----
+  const p8 = () => WORLD_4.find((p) => p.id === 'w4-p8')!
+  /** Plays runs on the real player, one after another, and answers its phase after each. `project` starts it where the test needs it. */
+  async function phases(project: Project, runs: Moves[]): Promise<string[]> {
+    vi.useFakeTimers()
+    const store = fakeStore()
+    const scope = effectScope()
+    try {
+      const player = scope.run(() => createProjectPlayer({ project, store, record: vi.fn() }))!
+      player.start()
+      const bench = new Bench(async (result, net, t, flicker) => {
+        player.onResult(result, net, t, flicker)
+        await vi.advanceTimersByTimeAsync(FRAME_S * 1000)
+      }, () => toRaw(store.netlist))
+      const out: string[] = []
+      for (const moves of runs) {
+        for (const [doc, seconds] of runOf(moves)) { store.doc = structuredClone(doc); await bench.show(doc, seconds) }
+        out.push(player.phase.value)
+      }
+      return out
+    } finally {
+      scope.stop()
+      vi.useRealTimers()
+    }
+  }
+  /** The project with the guided part cut to one step any build meets, so the first second of a run brings its challenge. */
+  const straight = (): Project => ({ ...p8(), guided: [{ ...p8().guided[0]!, check: { type: 'hasPart', kind: 'battery' } }] })
+  const IDLE: Moves = [{ s: 2 }]
+
+  it('the player passes the challenge on a catch in time', async () => {
+    expect(await phases(straight(), [IDLE, [...TAP, { s: 0.3 }, { catch: true, s: 0.7 }]])).toEqual(['challenge', 'done'])
+  })
+  it('the player does not pass it on START alone, on CATCH alone, or on a catch after GO is off, and still passes a good try after them', async () => {
+    const runs: Moves[] = [IDLE, [...TAP, { s: 5 }], [{ catch: true, s: 8 }], [...TAP, { s: 5 }, { catch: true, s: 3 }], [...TAP, { s: 0.3 }, { catch: true, s: 0.7 }]]
+    expect(await phases(straight(), runs)).toEqual(['challenge', 'challenge', 'challenge', 'challenge', 'done'])
+  })
+  it('START again in the middle of GO passes nothing by itself, and a catch right after it still counts', async () => {
+    const again: Moves = [...TAP, { s: 0.6 }, { start: true, s: 0.2 }]
+    expect(await phases(straight(), [IDLE, [...again, { s: 5 }], [...again, { s: 0.2 }, { catch: true, s: 0.7 }]])).toEqual(['challenge', 'challenge', 'done'])
+  })
+  it('both lights must stay lit HOLD_MS: a 0.2 s tap on CATCH is too short, and so is a catch in GO’s last half second (the text says to hold it)', async () => {
+    expect(await phases(straight(), [IDLE, [...TAP, { s: 0.3 }, { catch: true, s: 0.2 }, { s: 5 }], [...TAP, { s: 1.6 }, { catch: true, s: 3 }]])).toEqual(['challenge', 'challenge', 'challenge'])
+  })
+  it('CATCH held from before START passes too: a legal circuit, by design', async () => {
+    expect(await phases(straight(), [IDLE, [{ catch: true, s: 1 }, { start: true, catch: true, s: 0.2 }, { catch: true, s: 1 }]])).toEqual(['challenge', 'done'])
+  })
+  // KNOWN LIMIT, recorded as it is today: the last guided step and the challenge ask the same thing, so one long catch meets both.
+  it('one CATCH held on past the last guided step passes the challenge as well, and letting go when the step is met does not', async () => {
+    const last = (): Project => ({ ...p8(), guided: p8().guided.slice(-1) })
+    expect(await phases(last(), [[...TAP, { s: 0.3 }, { catch: true, s: 1.4 }]])).toEqual(['done'])
+    expect(await phases(last(), [[...TAP, { s: 0.3 }, { catch: true, s: 0.7 }, { s: 3 }]])).toEqual(['challenge'])
   })
 })

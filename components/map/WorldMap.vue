@@ -130,6 +130,7 @@ function remember(e: MouseEvent) {
         :style="pos(w.header)"
         @click="emit('back')"
       >{{ t('map.skip.back') }}</button>
+      <!-- Wide: eight nodes in a row sit about 95px apart on a small tablet, so their labels wrap sooner. -->
       <NuxtLink
         v-for="{ p, at } in w.nodes"
         :key="p.id"
@@ -139,7 +140,7 @@ function remember(e: MouseEvent) {
         :data-recommended="recommended === p.id ? 'true' : undefined"
         :aria-label="`${t('map.node', { world: t(w.title), n: p.order, title: title(p) })}. ${t('map.starsOf', { n: stars(p.id) })}`"
         class="group absolute flex -translate-x-1/2 flex-col items-center gap-1 rounded-3xl text-center outline-none"
-        :class="narrow ? 'w-36 -translate-y-[44px] sm:w-40' : 'w-[8.25rem] -translate-y-[38px]'"
+        :class="narrow ? 'w-36 -translate-y-[44px] sm:w-40' : [w.nodes.length > 7 ? 'w-22' : 'w-[8.25rem]', '-translate-y-[38px]']"
         :style="pos(at)"
         @click="remember"
       >

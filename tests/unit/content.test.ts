@@ -767,12 +767,12 @@ const byId4 = (id: string) => WORLD_4.find((p) => p.id === id)!
 const sentences = (s: string) => s.split(/(?<=[.!?])\s+/).filter(Boolean)
 
 describe('World 4 content', () => {
-  it('has seven projects with unique ids, world 4, ordered 1..7', () => {
-    expect(WORLD_4.map((p) => p.id)).toEqual(['w4-p1', 'w4-p2', 'w4-p3', 'w4-p4', 'w4-p5', 'w4-p6', 'w4-p7'])
-    expect(WORLD_4.map((p) => p.order)).toEqual([1, 2, 3, 4, 5, 6, 7])
+  it('has eight projects with unique ids, world 4, ordered 1..8', () => {
+    expect(WORLD_4.map((p) => p.id)).toEqual(['w4-p1', 'w4-p2', 'w4-p3', 'w4-p4', 'w4-p5', 'w4-p6', 'w4-p7', 'w4-p8'])
+    expect(WORLD_4.map((p) => p.order)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
     for (const p of WORLD_4) expect(p.world).toBe(4)
-    expect(WORLD_4.map((p) => p.title.es)).toEqual(['El capacitor', 'Luz intermitente', 'La sirena', 'El metrónomo', 'El temporizador', 'El contador', 'Luces que corren'])
-    expect(WORLD_4.map((p) => p.title.en)).toEqual(['The capacitor', 'Blinking light', 'The siren', 'The metronome', 'The timer', 'The counter', 'Chasing lights'])
+    expect(WORLD_4.map((p) => p.title.es)).toEqual(['El capacitor', 'Luz intermitente', 'La sirena', 'El metrónomo', 'El temporizador', 'El contador', 'Luces que corren', 'Reflejos'])
+    expect(WORLD_4.map((p) => p.title.en)).toEqual(['The capacitor', 'Blinking light', 'The siren', 'The metronome', 'The timer', 'The counter', 'Chasing lights', 'Reflexes'])
   })
 
   it('uses the brief challenges', () => {
@@ -784,6 +784,7 @@ describe('World 4 content', () => {
     expect(ch('w4-p5')).toEqual({ type: 'holds', kind: 'led', min: 3, max: 6 })
     expect(ch('w4-p6')).toEqual({ type: 'sequence', kind: 'led', min: 3 })
     expect(ch('w4-p7')).toEqual({ type: 'sequence', kind: 'led', min: 5 })
+    expect(ch('w4-p8')).toEqual({ type: 'lit', kind: 'led', count: 2 })
   })
 
   it('never asks a sequence of more LEDs than the tray’s circuit can hold, or than a counter has outputs', () => {
@@ -802,7 +803,7 @@ describe('World 4 content', () => {
     }
   })
 
-  it('ends each guided build with a time check, in the bands the text says', () => {
+  it('ends each guided build with a check of what it does, in the bands the text says', () => {
     expect(lastGuided(byId4('w4-p1'))).toEqual({ type: 'controls', control: 'button', kind: 'led' })
     expect(lastGuided(byId4('w4-p2')).type).toBe('blinks')
     expect(lastGuided(byId4('w4-p3'))).toEqual({ type: 'blinks', kind: 'buzzer', min: 1, max: 4 })
@@ -815,6 +816,11 @@ describe('World 4 content', () => {
     // The light leaves Q0 and comes back: one LED, lit alone twice.
     expect(lastGuided(byId4('w4-p6'))).toEqual({ type: 'sequence', kind: 'led', min: 1 })
     expect(lastGuided(byId4('w4-p7'))).toEqual({ type: 'sequence', kind: 'led', min: 1 })
+    // w4-p8: the timer on its own (one press of START), then both lights at once.
+    expect(byId4('w4-p8').guided.slice(-2).map((s) => s.check)).toEqual([
+      { type: 'holds', kind: 'led', min: 0.3, max: 4 },
+      { type: 'lit', kind: 'led', count: 2 },
+    ])
   })
 
   it('offers a 9 V battery and only parts a World 4 project needs, every 555 project included', () => {
@@ -843,6 +849,21 @@ describe('World 4 content', () => {
     // w4-p7: the 555 clock's parts, with the capacitor already at 10 µF.
     expect(byId4('w4-p7').challenge.tray.filter((i) => i.kind === 'resistor').map((i) => i.params?.ohms)).toEqual([330, 1000, 10000])
     expect(byId4('w4-p7').challenge.tray.find((i) => i.kind === 'capacitor')!.params).toEqual({ farads: 10e-6 })
+    // w4-p8: one tile a kind (a kid takes as many as they need), and the build takes two buttons, two LEDs and two 330 Ω.
+    for (const tray of [byId4('w4-p8').tray, byId4('w4-p8').challenge.tray]) {
+      expect(tray.map((i) => i.kind).sort()).toEqual(['battery', 'button', 'capacitor', 'led', 'resistor', 'resistor', 'timer555'])
+      expect(tray.filter((i) => i.kind === 'resistor').map((i) => i.params?.ohms)).toEqual([330, 10000])
+      expect(tray.find((i) => i.kind === 'capacitor')!.params).toEqual({ farads: 100e-6 })
+    }
+    const kinds = GUIDED_BUILDS_4['w4-p8']!().parts.map((x) => (x.kind === 'resistor' ? `${x.params.ohms} Ω` : x.kind)).sort()
+    expect(kinds).toEqual(['10000 Ω', '10000 Ω', '10000 Ω', '330 Ω', '330 Ω', 'battery', 'button', 'button', 'capacitor', 'led', 'led', 'timer555'])
+  })
+
+  it('w4-p8: each hint is at most 25 words in all, and the last one names the CATCH wiring', () => {
+    const hints = byId4('w4-p8').challenge.hints
+    for (const h of hints) for (const locale of ['es', 'en'] as const) expect(words(h[locale]), h[locale]).toBeLessThanOrEqual(25)
+    for (const token of ['Pata 3, OUT', 'ATRAPAR', '330 Ω', 'LED']) expect(hints[2].es).toContain(token)
+    for (const token of ['Pin 3, OUT', 'CATCH', '330 Ω', 'LED']) expect(hints[2].en).toContain(token)
   })
 
   it('names the 555 pins by number and name in the guided steps and hints, in both languages', () => {
@@ -973,7 +994,7 @@ describe('worlds', () => {
     expect(WORLDS[3]!.tone).toEqual({ wire: 'var(--amber)', header: 'border-amber text-amber' })
     expect(WORLDS[3]!.tools).toEqual({ meter: true, units: true })
     expect(ALL_PROJECTS.map((p) => p.id)).toEqual([...WORLD_1, ...WORLD_2, ...WORLD_3, ...WORLD_4].map((p) => p.id))
-    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(24)
+    expect(new Set(ALL_PROJECTS.map((p) => p.id)).size).toBe(25)
   })
 
   it('finds projects by id', () => {
@@ -992,7 +1013,8 @@ describe('worlds', () => {
     expect(nextProject('w4-p4')?.id).toBe('w4-p5')
     expect(nextProject('w4-p5')?.id).toBe('w4-p6')
     expect(nextProject('w4-p6')?.id).toBe('w4-p7')
-    expect(nextProject('w4-p7')).toBeUndefined()
+    expect(nextProject('w4-p7')?.id).toBe('w4-p8')
+    expect(nextProject('w4-p8')).toBeUndefined()
     expect(nextProject('nope')).toBeUndefined()
   })
 })
