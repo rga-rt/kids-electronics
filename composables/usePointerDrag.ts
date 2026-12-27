@@ -14,7 +14,7 @@ const SETTLE_MS = 300
 
 type Mode =
   | { t: 'none' }
-  | { t: 'part'; id: string; kind: string; off: Pt; sx: number; sy: number; moved: boolean; pressed: boolean; x: number; y: number }
+  | { t: 'part'; finger: number; id: string; kind: string; off: Pt; sx: number; sy: number; moved: boolean; pressed: boolean; x: number; y: number }
   | { t: 'turn'; id: string; read: (at: Pt) => number | null; sx: number; sy: number; moved: boolean }
   | { t: 'wire'; from: TerminalId; sx: number; sy: number; moved: boolean }
   | { t: 'probe'; color: ProbeColor; sx: number; sy: number; moved: boolean }
@@ -36,7 +36,7 @@ interface Deps {
   meter?: ReturnType<typeof useMeterStore>
 }
 
-// Pointer gestures on the canvas: part drag/tap, multimeter probes, knob turning and light sliding, wiring, pan, pinch zoom, wheel zoom.
+// Pointer gestures on the canvas: part drag/tap, two buttons held at once, multimeter probes, knob turning and light sliding, wiring, pan, pinch zoom, wheel zoom.
 export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
   const lifted = ref<string | null>(null)
   const settling = ref<string | null>(null)
@@ -45,6 +45,9 @@ export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
   const near = ref<Set<string>>(new Set())
   const pointers = new Map<number, Pt>()
   let mode: Mode = { t: 'none' }
+  // Two hands, two buttons: which part each finger holds, once a second one has joined. Such a finger only holds and lets go: it never
+  // drags, taps or pinches. A single press stays in `mode`, where it may still turn into a drag.
+  const held = new Map<number, string>()
   let settleTimer: ReturnType<typeof setTimeout> | undefined
 
   const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -128,6 +131,32 @@ export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
     }
   }
 
+  /** The button or touch pad under a new finger, if other fingers are already holding different ones: then it is pressed as well. */
+  function joinPress(e: PointerEvent): boolean {
+    const id = (e.target as Element | null)?.closest?.('[data-part-id]')?.getAttribute('data-part-id')
+    const part = id ? store.partsById.get(id) : undefined
+    if (!part || !isMomentary(part.kind)) return false
+    const first = mode.t === 'part' && mode.pressed ? mode : null
+    if (!first && !held.size) return false
+    if (first?.id === part.id || [...held.values()].includes(part.id)) return false
+    if (first) {
+      held.set(first.finger, first.id)
+      mode = { t: 'none' }
+    }
+    held.set(e.pointerId, part.id)
+    store.setPressed(part.id, true)
+    return true
+  }
+
+  /** Lets go of the part a finger holds beside others. False when it holds none that way. */
+  function letGo(finger: number): boolean {
+    const id = held.get(finger)
+    if (id === undefined) return false
+    held.delete(finger)
+    store.setPressed(id, false)
+    return true
+  }
+
   function onDown(e: PointerEvent) {
     // Floating selection buttons handle their own click.
     if ((e.target as Element | null)?.closest?.('[data-sel-action]')) return
@@ -135,6 +164,8 @@ export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     capturePointer(e)
     if (pointers.size >= 2) {
+      if (joinPress(e)) return
+      for (const finger of [...held.keys()]) letGo(finger)
       endSingle(false)
       const [a, b] = two()
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
@@ -167,7 +198,7 @@ export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
       const c = view.toCanvas(e.clientX, e.clientY)
       const pressed = isMomentary(part.kind)
       if (pressed) store.setPressed(id, true)
-      mode = { t: 'part', id, kind: part.kind, off: { x: c.x - part.x, y: c.y - part.y }, sx: e.clientX, sy: e.clientY, moved: false, pressed, x: part.x, y: part.y }
+      mode = { t: 'part', finger: e.pointerId, id, kind: part.kind, off: { x: c.x - part.x, y: c.y - part.y }, sx: e.clientX, sy: e.clientY, moved: false, pressed, x: part.x, y: part.y }
     } else if (wireEl) {
       mode = { t: 'wiretap', id: wireEl.getAttribute('data-wire-id')!, anchor: view.toCanvas(e.clientX, e.clientY), sx: e.clientX, sy: e.clientY }
     } else {
@@ -222,12 +253,14 @@ export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
 
   function onUp(e: PointerEvent) {
     pointers.delete(e.pointerId)
+    if (letGo(e.pointerId)) return
     if (mode.t === 'pinch') { if (pointers.size < 2) mode = { t: 'none' }; return }
     endSingle(true, e)
   }
 
   function onCancel(e: PointerEvent) {
     pointers.delete(e.pointerId)
+    if (letGo(e.pointerId)) return
     if (mode.t === 'pinch') { if (pointers.size < 2) mode = { t: 'none' }; return }
     endSingle(false, e)
   }
