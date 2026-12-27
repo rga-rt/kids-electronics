@@ -860,6 +860,17 @@ describe('World 4 content', () => {
     expect(kinds).toEqual(['10000 Ω', '10000 Ω', '10000 Ω', '330 Ω', '330 Ω', 'battery', 'button', 'button', 'capacitor', 'led', 'led', 'timer555'])
   })
 
+  it('w4-p8: the last step leaves CATCH alone, and the challenge goal and a hint say to hold it', () => {
+    const p = byId4('w4-p8')
+    expect(p.guided.at(-1)!.text.es).toContain('no toques ATRAPAR')
+    expect(p.guided.at(-1)!.text.en).toContain('don’t touch CATCH')
+    expect(p.guided.at(-1)!.text.es + p.guided.at(-1)!.text.en).not.toMatch(/mantén|hold/)
+    for (const l of [p.challenge.goal, p.challenge.hints[1]]) {
+      expect(l.es).toContain('mantén apretado ATRAPAR')
+      expect(l.en).toContain('hold CATCH')
+    }
+  })
+
   it('w4-p8: each hint is at most 25 words in all, and the last one names the CATCH wiring', () => {
     const hints = byId4('w4-p8').challenge.hints
     for (const h of hints) for (const locale of ['es', 'en'] as const) expect(words(h[locale]), h[locale]).toBeLessThanOrEqual(25)

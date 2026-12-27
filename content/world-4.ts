@@ -557,18 +557,19 @@ export const WORLD_4: Project[] = [
       },
       {
         text: {
-          es: 'Pata 3, OUT, al botón ATRAPAR, otra resistencia de 330 Ω, otro LED y el −. Aprieta INICIO. Cuando veas la primera luz, mantén apretado ATRAPAR hasta que se apague.',
-          en: 'Pin 3, OUT, to the CATCH button, another 330 Ω resistor, another LED and the −. Press START. When you see the first light, hold CATCH down until it goes out.',
+          es: 'Pata 3, OUT, al botón ATRAPAR, otra resistencia de 330 Ω, otro LED y el −. Aprieta INICIO, no toques ATRAPAR y mira cómo la primera luz se apaga sola.',
+          en: 'Pin 3, OUT, to the CATCH button, another 330 Ω resistor, another LED and the −. Press START, don’t touch CATCH, and watch the first light go out by itself.',
         },
-        // Met when GO goes off, so a CATCH still held never meets the challenge too.
+        // Met when GO goes off, so a CATCH held meanwhile never meets the challenge too. The text leaves CATCH alone: letting go of it
+        // within half a second of the dark is a new circuit, and the step would start over.
         check: { type: 'allOf', checks: [{ type: 'hasPart', kind: 'button', count: 2 }, { type: 'hasPart', kind: 'led', count: 2 }, { type: 'holds', kind: 'led', min: 0.3, max: 4 }] },
         highlight: 'button',
       },
     ],
     challenge: {
       goal: {
-        es: '¡Atrapa la luz! Que los dos LEDs estén prendidos al mismo tiempo.',
-        en: 'Catch the light! Get both LEDs lit at the same time.',
+        es: '¡Atrapa la luz! Aprieta INICIO y mantén apretado ATRAPAR mientras está prendida, para que brillen los dos LEDs juntos.',
+        en: 'Catch the light! Press START, then hold CATCH while it’s on, so both LEDs glow together.',
       },
       tray: [battery9, chip, resistor330, resistor10k, cap100, button, led],
       check: { type: 'lit', kind: 'led', count: 2 },

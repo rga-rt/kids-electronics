@@ -137,10 +137,9 @@ const PLAYS: Record<string, { steps: Move[]; challenge: Move }> = (() => {
         },
         async (show) => {
           await show(p8, 1)
+          // START alone, as the text says: CATCH is left for the challenge.
           await show(reaction({ startPressed: true }), 0.2)
-          await show(p8, 0.3)
-          // CATCH held until the light goes out, as the text says. Still held, it does not meet the challenge.
-          await show(reaction({ catchPressed: true }), 5, true)
+          await show(p8, 5, true)
         },
       ],
       challenge: async (show) => {
@@ -522,6 +521,16 @@ describe('w4-p8: the reaction game, on the real engine', () => {
     for (const after of [0.1, 0.3, 0.5, 0.7, 1.2]) expect(await phases(last(), [held(after), second]), `CATCH ${after} s after START`).toEqual(['challenge', 'done'])
     // CATCH down before START, and never let go.
     expect(await phases(last(), [[{ catch: true, s: 1 }, { start: true, catch: true, s: 0.2 }, { catch: true, s: 6 }], second])).toEqual(['challenge', 'done'])
+  })
+  it('the last step is met by START alone, once the light has gone out, and leaves the challenge open', async () => {
+    const last = (): Project => ({ ...p8(), guided: p8().guided.slice(-1) })
+    expect(await phases(last(), [[...TAP, { s: 1.8 }]])).toEqual(['guided'])
+    expect(await phases(last(), [[...TAP, { s: 5 }]])).toEqual(['challenge'])
+  })
+  it('the challenge has no release to time: CATCH held 0.6 s or more passes, let go before the light goes out, just after, or never', async () => {
+    for (const s of [0.6, 1, 1.6, 1.8, 2, 2.2, 5]) {
+      expect(await phases(straight(), [IDLE, [...TAP, { s: 0.3 }, { catch: true, s }, { s: 0.2 }]]), `held ${s} s`).toEqual(['challenge', 'done'])
+    }
   })
   it('the last step is still open while both lights are on: it is met only once GO has gone off', async () => {
     const last = (): Project => ({ ...p8(), guided: p8().guided.slice(-1) })
