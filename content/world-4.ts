@@ -557,10 +557,11 @@ export const WORLD_4: Project[] = [
       },
       {
         text: {
-          es: 'Pata 3, OUT, al botón ATRAPAR, otra resistencia de 330 Ω, otro LED y el −. Aprieta INICIO. Cuando veas la primera luz, mantén apretado ATRAPAR.',
-          en: 'Pin 3, OUT, to the CATCH button, another 330 Ω resistor, another LED and the −. Press START. When you see the first light, hold CATCH down.',
+          es: 'Pata 3, OUT, al botón ATRAPAR, otra resistencia de 330 Ω, otro LED y el −. Aprieta INICIO. Cuando veas la primera luz, mantén apretado ATRAPAR hasta que se apague.',
+          en: 'Pin 3, OUT, to the CATCH button, another 330 Ω resistor, another LED and the −. Press START. When you see the first light, hold CATCH down until it goes out.',
         },
-        check: { type: 'lit', kind: 'led', count: 2 },
+        // Met when GO goes off, so a CATCH still held never meets the challenge too.
+        check: { type: 'allOf', checks: [{ type: 'hasPart', kind: 'button', count: 2 }, { type: 'hasPart', kind: 'led', count: 2 }, { type: 'holds', kind: 'led', min: 0.3, max: 4 }] },
         highlight: 'button',
       },
     ],

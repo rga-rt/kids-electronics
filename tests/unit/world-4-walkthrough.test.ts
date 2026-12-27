@@ -139,9 +139,8 @@ const PLAYS: Record<string, { steps: Move[]; challenge: Move }> = (() => {
           await show(p8, 1)
           await show(reaction({ startPressed: true }), 0.2)
           await show(p8, 0.3)
-          await show(reaction({ catchPressed: true }), 1.5, true)
-          // Its goal is the challenge's own, so the kid lets go of CATCH when the step is met (see the w4-p8 tests below).
-          await show(p8, 0.1)
+          // CATCH held until the light goes out, as the text says. Still held, it does not meet the challenge.
+          await show(reaction({ catchPressed: true }), 5, true)
         },
       ],
       challenge: async (show) => {
@@ -212,15 +211,15 @@ describe('World 4 played through the real player', () => {
 
 describe('World 4 circuits judged by their challenge checks alone', () => {
   const challengeCheck = (id: string) => WORLD_4.find((p) => p.id === id)!.challenge.check as TimeCheck | Extract<Check, { type: 'lit' }>
-  /** The guided build as the kid leaves it. w4-p8's is the whole game, so it meets the challenge as soon as it is played: here nobody plays it. */
-  const untouched = (id: string): Array<[CircuitDoc, number]> => (id === 'w4-p8' ? [[GUIDED_BUILDS_4[id]!(), 8]] : RUNS[id]!(GUIDED_BUILDS_4[id]!()))
+  /** The guided build, run. w4-p8's is the whole game (its challenge is to play it, not to change it), so a run without a catch: START alone. */
+  const guidedRun = (id: string): Array<[CircuitDoc, number]> => (id === 'w4-p8' ? [[reaction(), 1], [reaction({ startPressed: true }), 0.2], [reaction(), 6]] : RUNS[id]!(GUIDED_BUILDS_4[id]!()))
 
   for (const project of WORLD_4) {
     const id = project.id
     it(`${id}: the last hint's edit meets the challenge, and the guided build does not`, async () => {
       expect(project.challenge.hints[2].es).toBe(LAST_HINT_EDITS_4[id]!.quote)
       expect(await judgeRun(challengeCheck(id), RUNS[id]!(afterLastHint4(id)))).toBe(true)
-      expect(await judgeRun(challengeCheck(id), untouched(id))).toBe(false)
+      expect(await judgeRun(challengeCheck(id), guidedRun(id))).toBe(false)
     })
 
     it(`${id}: meets the challenge from every bench and every choice the last hint leaves open`, async () => {
@@ -516,10 +515,17 @@ describe('w4-p8: the reaction game, on the real engine', () => {
   it('CATCH held from before START passes too: a legal circuit, by design', async () => {
     expect(await phases(straight(), [IDLE, [{ catch: true, s: 1 }, { start: true, catch: true, s: 0.2 }, { catch: true, s: 1 }]])).toEqual(['challenge', 'done'])
   })
-  // KNOWN LIMIT, recorded as it is today: the last guided step and the challenge ask the same thing, so one long catch meets both.
-  it('one CATCH held on past the last guided step passes the challenge as well, and letting go when the step is met does not', async () => {
+  it('a held catch on the last step leaves the challenge open, whenever it starts, and a second START and catch then passes', async () => {
     const last = (): Project => ({ ...p8(), guided: p8().guided.slice(-1) })
-    expect(await phases(last(), [[...TAP, { s: 0.3 }, { catch: true, s: 1.4 }]])).toEqual(['done'])
-    expect(await phases(last(), [[...TAP, { s: 0.3 }, { catch: true, s: 0.7 }, { s: 3 }]])).toEqual(['challenge'])
+    const held = (after: number): Moves => [...TAP, { s: after }, { catch: true, s: 6 }]
+    const second: Moves = [{ s: 1 }, { start: true, s: 0.2 }, { s: 0.3 }, { catch: true, s: 0.7 }]
+    for (const after of [0.1, 0.3, 0.5, 0.7, 1.2]) expect(await phases(last(), [held(after), second]), `CATCH ${after} s after START`).toEqual(['challenge', 'done'])
+    // CATCH down before START, and never let go.
+    expect(await phases(last(), [[{ catch: true, s: 1 }, { start: true, catch: true, s: 0.2 }, { catch: true, s: 6 }], second])).toEqual(['challenge', 'done'])
+  })
+  it('the last step is still open while both lights are on: it is met only once GO has gone off', async () => {
+    const last = (): Project => ({ ...p8(), guided: p8().guided.slice(-1) })
+    expect(await phases(last(), [[...TAP, { s: 0.3 }, { catch: true, s: 1.4 }]])).toEqual(['guided'])
+    expect(await phases(last(), [[...TAP, { s: 0.3 }, { catch: true, s: 3.4 }]])).toEqual(['challenge'])
   })
 })

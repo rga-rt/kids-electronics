@@ -816,10 +816,11 @@ describe('World 4 content', () => {
     // The light leaves Q0 and comes back: one LED, lit alone twice.
     expect(lastGuided(byId4('w4-p6'))).toEqual({ type: 'sequence', kind: 'led', min: 1 })
     expect(lastGuided(byId4('w4-p7'))).toEqual({ type: 'sequence', kind: 'led', min: 1 })
-    // w4-p8: the timer on its own (one press of START), then both lights at once.
+    // w4-p8: the timer on its own (one press of START), then a whole turn of GO with the CATCH parts placed. That step ends with
+    // the lights out, so it never leaves the challenge (both lights at once) already met.
     expect(byId4('w4-p8').guided.slice(-2).map((s) => s.check)).toEqual([
       { type: 'holds', kind: 'led', min: 0.3, max: 4 },
-      { type: 'lit', kind: 'led', count: 2 },
+      { type: 'allOf', checks: [{ type: 'hasPart', kind: 'button', count: 2 }, { type: 'hasPart', kind: 'led', count: 2 }, { type: 'holds', kind: 'led', min: 0.3, max: 4 }] },
     ])
   })
 
