@@ -113,7 +113,7 @@ test('w4-p6, "El contador": a button clocks the counter, three LEDs take the lig
   await expect(player).toHaveAttribute('data-phase', 'done')
 })
 
-test('w4-p7, "Luces que corren": a 555 clocks the counter, five LEDs chase by themselves, and the challenge passes', async ({ page }) => {
+test('w4-p7, "Luces que corren": a 555 clocks the counter, five LEDs chase by themselves, the challenge passes, and w4-p8 is next', async ({ page }) => {
   test.setTimeout(150_000)
   const cdp = await page.context().newCDPSession(page)
   await onboard(page)
@@ -145,6 +145,8 @@ test('w4-p7, "Luces que corren": a 555 clocks the counter, five LEDs chase by th
     [[u, 'out'], [n, 'clk']], [[n, 'q5'], [n, 'rst']],
   ])
   await expect(player).toHaveAttribute('data-phase', 'done', { timeout: 60_000 })
+  await page.locator('[data-action="next"]').tap()
+  await expect(page).toHaveURL(/\/proyecto\/w4-p8$/)
 })
 
 test('every pin of the counter has a hit target of at least 44 x 44 px at 1024 x 600', async ({ page }) => {
