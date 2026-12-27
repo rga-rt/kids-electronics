@@ -42,6 +42,7 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ 'part-popped': [id: string]; result: [result: SolveResult | null, net: Netlist | null, t?: number, flicker?: boolean, jumped?: boolean]; reading: [reading: Reading | null] }>()
 
+const { t: tr, locale } = useI18n()
 const store = useWorkbenchStore()
 const sim = useSimulation()
 const { reduced } = useMotion()
@@ -109,9 +110,13 @@ const dockInset = () => {
   return h > 0 ? (h + 16) / (view.scale.value || 1) : 0
 }
 const fitDoc = () => view.fitContent(store.doc.parts, 70, dockInset())
+// Another language wraps the texts around the bench differently, which on a phone resizes the bench: it is measured again, but the view
+// stays where the child left it. A second covers a slow tablet's re-render.
+let keepViewUntil = 0
+watch(locale, () => { keepViewUntil = performance.now() + 1000 })
 async function remeasure() {
   await view.measure()
-  fitDoc()
+  if (performance.now() >= keepViewUntil) fitDoc()
 }
 // Window resizes and every observed box report the same change: measure once per frame.
 let remeasureFrame: number | null = null
@@ -120,6 +125,11 @@ function scheduleRemeasure() {
   remeasureFrame = requestAnimationFrame(() => { remeasureFrame = null; void remeasure() })
 }
 let resizeObs: ResizeObserver | null = null
+// The fast-forward button and its hint: only their height is noted, for the probes that rest below them. This box is watched on its own
+// so that a change in it (another state, another language) never refits the view.
+const ffSlot = ref<HTMLElement | null>(null)
+const ffHeight = ref(0)
+let ffObs: ResizeObserver | null = null
 onMounted(() => {
   void remeasure()
   window.addEventListener('resize', scheduleRemeasure)
@@ -128,6 +138,10 @@ onMounted(() => {
     resizeObs = new ResizeObserver(scheduleRemeasure)
     resizeObs.observe(svg.value)
     if (dockSlot.value) resizeObs.observe(dockSlot.value)
+    if (ffSlot.value) {
+      ffObs = new ResizeObserver(() => { ffHeight.value = ffSlot.value?.offsetHeight ?? 0 })
+      ffObs.observe(ffSlot.value)
+    }
   }
 })
 watch(() => store.doc, fitDoc)
@@ -135,6 +149,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', scheduleRemeasure)
   if (remeasureFrame !== null) cancelAnimationFrame(remeasureFrame)
   resizeObs?.disconnect()
+  ffObs?.disconnect()
   window.removeEventListener('blur', keys.releaseAll)
   stopActions()
   meter.reset() // the meter is per screen: it is off again next time
@@ -227,7 +242,6 @@ const wires = computed(() => store.doc.wires.flatMap((w) => {
 }))
 
 // Terminal labels for screen readers ("plus of the battery"), built here once instead of per terminal.
-const { t: tr } = useI18n()
 function terminalLabel(p: PlacedPart, tid: TerminalId) {
   const pin = pinOf(tid)
   const pole = tr(`terminal.${terminalKey(p.kind, pin)}`)
@@ -263,11 +277,18 @@ const probePlaced = computed(() => {
   const at = (tid: TerminalId | null) => (tid ? terminalOf(store.partsById, tid)?.pos ?? null : null)
   return { red: at(meter.red), black: at(meter.black) }
 })
-// Unplaced probes rest in the top-right corner of what is on screen: the bottom is where the player's banner and
-// Chispa's peek dock, and the meter panel takes the top-left.
+// Unplaced probes rest side by side at the top right of what is on screen, below the fast-forward button and its hint when they are up:
+// the bottom is where the player's banner and Chispa's peek dock, and the meter panel takes the top-left.
+// Gaps are in screen px, like the button and the panel, so they hold at any zoom.
+const probeR = computed(() => Math.max(view.hitR.value * 0.85, 18))
 const probeRest = computed(() => {
   const v = view.visible.value
-  return { red: { x: v.x + v.w - 90, y: v.y + 50 }, black: { x: v.x + v.w - 40, y: v.y + 50 } }
+  const px = 1 / (view.scale.value * view.zoom.value)
+  const r = probeR.value
+  const x = v.x + v.w - r - 8 * px
+  // The slot starts 8 px down (`top-2`); the probes come 8 px below it, or take its place while it is empty.
+  const y = v.y + r + (ffHeight.value ? ffHeight.value + 16 : 8) * px
+  return { red: { x: x - 2 * r - 8 * px, y }, black: { x, y } }
 })
 const probeLabels = computed(() => ({ red: tr('meter.red'), black: tr('meter.black') }))
 
@@ -375,7 +396,7 @@ const discoveries = useDiscoveries({
           :rest="probeRest"
           :drag="drag.probeDrag.value"
           :labels="probeLabels"
-          :r="view.hitR.value"
+          :r="probeR"
         />
         <SelectionActions
           v-if="selectedPart"
@@ -429,7 +450,9 @@ const discoveries = useDiscoveries({
       </button>
       <MeterPanel v-if="meterOn" class="pointer-events-auto ml-2" :reading="reading" @clear="meter.clearProbes()" />
     </div>
-    <FastForwardButton class="absolute right-2 top-2 z-[25]" :state="ffState" @press="sim.fastForward()" />
+    <div ref="ffSlot" class="pointer-events-none absolute right-2 top-2 z-[25]">
+      <FastForwardButton :state="ffState" @press="sim.fastForward()" />
+    </div>
     <div aria-live="polite" role="status" class="pointer-events-none absolute inset-x-0 top-3 z-30 flex justify-center px-4">
       <div
         v-if="batteryHot" data-toast="battery-hot"

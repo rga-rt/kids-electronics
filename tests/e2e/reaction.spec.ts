@@ -1,5 +1,5 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test'
-import { dropFromTray, holdWhile, onboard, partId, wire } from './helpers'
+import { dropFromTray, holdWhile, onboard, partId, touchDrag, wire } from './helpers'
 
 test.use({ hasTouch: true, locale: 'es-MX', viewport: { width: 1024, height: 600 } })
 
@@ -107,24 +107,84 @@ test('w4-p8, "Reflejos": built by touch, CATCH held while GO is lit passes the c
   await expect(page.locator('[data-action="next"]')).toHaveCount(0)
 })
 
-// Known gap, found by this spec and not fixed here: the fast-forward button (top right, on screen once the board has a 555 or a
-// capacitor) lies over the meter's two resting probes, so a finger cannot pick them up. Drop the `test.fail` line with the fix.
-test('the resting probes are not under the fast-forward button', async ({ page }) => {
-  const cdp = await page.context().newCDPSession(page)
-  await openP8(page)
-  await page.locator('[data-action="meter"]').tap()
-  await expect(page.locator('[data-meter-panel]')).toBeVisible()
-  await drop(page, cdp, 'capacitor', 0.4, 0.8)
-  await expect(page.locator('[data-testid="fast-forward"]')).toBeVisible()
-  const reached: (string | null | undefined)[] = []
-  for (const color of ['red', 'black']) {
-    await expect(page.locator(`[data-probe="${color}"]`)).toBeVisible()
-    const b = await box(page, `[data-probe="${color}"]`)
-    reached.push(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.getAttribute('data-probe'), [b.x + b.width / 2, b.y + b.height / 2]))
-  }
-  test.fail(true, 'the fast-forward button lies over the resting probes')
-  expect(reached, 'what a finger on each probe reaches').toEqual(['red', 'black'])
-})
+// The fast-forward button is on screen once the board has a capacitor; a 555 beside it switches it off and adds a hint below.
+// Both sit in the top-right corner, where the meter's unplaced probes rest.
+for (const [width, height] of [[1024, 600], [360, 740], [390, 700], [768, 1024], [1280, 800]] as const) {
+  test.describe(`resting probes, ${width} x ${height}`, () => {
+    test.use({ viewport: { width, height }, isMobile: width < 600 })
+
+    test('a finger reaches each one, with and without the fast-forward button and its hint, in both languages, and the view stays put', async ({ page }) => {
+      test.setTimeout(90_000)
+      const cdp = await page.context().newCDPSession(page)
+      await openP8(page)
+      await page.locator('[data-action="meter"]').tap()
+      await expect(page.locator('[data-meter-panel]')).toBeVisible()
+      const button = page.locator('[data-testid="fast-forward"]')
+      const hint = page.locator('[data-fast-forward-hint]')
+
+      /** All in one look, so nothing moves in between: null when every probe is clear, or what is wrong. */
+      const trouble = () => page.evaluate(() => {
+        const rect = (sel: string) => document.querySelector(sel)?.getBoundingClientRect()
+        const hits = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+        const bench = rect('[data-workbench]')!
+        const wrong: string[] = []
+        for (const color of ['red', 'black']) {
+          const own = `[data-probe="${color}"]`
+          const p = rect(own)
+          if (!p) { wrong.push(`no ${color} probe`); continue }
+          const top = document.elementFromPoint(p.x + p.width / 2, p.y + p.height / 2)
+          if (top?.getAttribute('data-probe') !== color) wrong.push(`${color} is under ${top?.outerHTML.slice(0, 80)}`)
+          if (p.left < bench.left || p.right > bench.right || p.top < bench.top || p.bottom > bench.bottom) wrong.push(`${color} is off the bench`)
+          for (const other of ['[data-testid="fast-forward"]', '[data-fast-forward-hint]', '[data-meter-panel]', '[data-action="meter"]', '[data-probe="red"]', '[data-probe="black"]']) {
+            const o = other === own ? undefined : rect(other)
+            if (o && hits(p, o)) wrong.push(`${color} overlaps ${other}`)
+          }
+        }
+        return wrong.length ? wrong.join('; ') : null
+      })
+      const view = () => page.locator('[data-canvas-layer]').getAttribute('transform')
+      const language = page.locator('[data-action="language"]')
+      const both = async (state: string) => {
+        const before = await view()
+        for (const lang of ['es', 'en']) {
+          await expect(language).toHaveText(lang === 'es' ? 'EN' : 'ES')
+          await expect.poll(trouble, `${state}, ${lang}`).toBeNull()
+          if (state === 'hint') await page.screenshot({ path: `test-results/probes-${width}-${lang}.png` })
+          await language.tap()
+        }
+        await expect(language).toHaveText('EN')
+        await page.waitForTimeout(150) // a refit would come a frame or two later
+        expect(await view(), `${state}: the view after switching language and back`).toBe(before)
+      }
+
+      await both('no button')
+
+      const cap = await drop(page, cdp, 'capacitor', 0.5, 0.7)
+      await expect(button).toBeVisible()
+      await expect(hint).toHaveCount(0)
+      // Pan until the capacitor is half off the bottom: any refit from here on would bring it back.
+      const bench = await box(page, '[data-workbench]')
+      // A bare spot: right of the meter panel and of the capacitor, below the probes.
+      const from = { x: bench.x + bench.width * 0.9, y: bench.y + bench.height * 0.7 }
+      const at = await box(page, `[data-part-id="${cap}"]`)
+      await touchDrag(cdp, from, { x: from.x, y: from.y + (bench.y + bench.height - at.y - at.height / 2) })
+      const panned = await view()
+      expect(panned).not.toBe('translate(0 0) scale(1)')
+      await both('button')
+
+      await drop(page, cdp, 'timer555', 0.5, 0.6)
+      await expect(hint).toBeVisible()
+      await both('hint')
+      expect(await view(), 'the view once the hint is up').toBe(panned)
+
+      // Zoomed in and out, the button and the hint keep their size on screen, and so must the gap.
+      for (const [label, wheel] of [['zoomed in', -2000], ['zoomed out', 4000]] as const) {
+        await page.locator('[data-workbench]').dispatchEvent('wheel', { deltaY: wheel, clientX: from.x, clientY: from.y, bubbles: true, cancelable: true })
+        await expect.poll(trouble, label).toBeNull()
+      }
+    })
+  })
+}
 
 test.describe('360 x 740', () => {
   test.use({ viewport: { width: 360, height: 740 }, isMobile: true })

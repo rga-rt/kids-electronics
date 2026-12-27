@@ -280,7 +280,9 @@ test('a very long paste on a phone: the field stops at 40% of the screen and scr
   const field = page.locator('[data-restore="field"]')
   await field.fill('CHISPA1-' + 'ABCD-'.repeat(120).slice(0, 592))
   await expect.poll(() => field.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true)
-  expect((await field.boundingBox())!.height).toBeLessThanOrEqual(0.4 * 740 + 0.5)
+  const { height } = (await field.boundingBox())!
+  expect(height, 'it did grow').toBeGreaterThan(200)
+  expect(height).toBeLessThanOrEqual(0.4 * 740 + 0.5)
 })
 
 // ---- the iPhone/iPad reminder ----
