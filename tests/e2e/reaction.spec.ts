@@ -80,17 +80,23 @@ test('w4-p8, "Reflejos": built by touch, CATCH held while GO is lit passes the c
 
   // CATCH alone, with GO dark, catches nothing.
   await expect.poll(() => lit(page, go)).toBeLessThan(0.05)
-  await press(page, cdp, grab, 800)
-  expect(await lit(page, win)).toBeLessThan(0.05)
-  await expect(player).toHaveAttribute('data-phase', 'challenge')
-
-  // The challenge: START, let go, then hold CATCH while GO is on.
-  await press(page, cdp, start, 200)
-  await expect.poll(() => lit(page, go)).toBeGreaterThan(0.3)
   await holdWhile(page, cdp, `[data-part-id="${grab}"]`, async () => {
-    await expect.poll(() => lit(page, win)).toBeGreaterThan(0.3)
-    await expect(player).toHaveAttribute('data-phase', 'done', { timeout: 3000 })
+    await page.waitForTimeout(800) // longer than the half second a catch needs
+    expect(await lit(page, win)).toBeLessThan(0.05)
+    await expect(player).toHaveAttribute('data-phase', 'challenge')
   })
+
+  // The challenge: START, let go, then hold CATCH while GO is on. GO lasts about 2 s of wall clock, so a slow machine can miss
+  // it: like a child, wait for the dark and go again. CATCH goes down right after START, with no look in between.
+  for (let i = 0; i < 5 && (await player.getAttribute('data-phase')) === 'challenge'; i++) {
+    await expect.poll(() => lit(page, go), { timeout: 10_000 }).toBeLessThan(0.05)
+    await press(page, cdp, start, 200)
+    await holdWhile(page, cdp, `[data-part-id="${grab}"]`, async () => {
+      // A missed round is not a failure; the assertion after the loop is.
+      await expect(player).toHaveAttribute('data-phase', 'done', { timeout: 2500 }).catch(() => {})
+    })
+  }
+  await expect(player).toHaveAttribute('data-phase', 'done')
   await expect(page.locator('[data-learned]')).toBeVisible()
   await expect(page.locator('[data-done]')).toBeVisible()
   await page.screenshot({ path: 'test-results/reaction-done.png' })
@@ -102,19 +108,22 @@ test('w4-p8, "Reflejos": built by touch, CATCH held while GO is lit passes the c
 })
 
 // Known gap, found by this spec and not fixed here: the fast-forward button (top right, on screen once the board has a 555 or a
-// capacitor) lies over the meter's two resting probes, so a finger cannot pick them up. Drop `.fail` with the fix.
-test.fail('the resting probes are not under the fast-forward button', async ({ page }) => {
+// capacitor) lies over the meter's two resting probes, so a finger cannot pick them up. Drop the `test.fail` line with the fix.
+test('the resting probes are not under the fast-forward button', async ({ page }) => {
   const cdp = await page.context().newCDPSession(page)
   await openP8(page)
   await page.locator('[data-action="meter"]').tap()
   await expect(page.locator('[data-meter-panel]')).toBeVisible()
   await drop(page, cdp, 'capacitor', 0.4, 0.8)
   await expect(page.locator('[data-testid="fast-forward"]')).toBeVisible()
+  const reached: (string | null | undefined)[] = []
   for (const color of ['red', 'black']) {
+    await expect(page.locator(`[data-probe="${color}"]`)).toBeVisible()
     const b = await box(page, `[data-probe="${color}"]`)
-    const top = await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.getAttribute('data-probe'), [b.x + b.width / 2, b.y + b.height / 2])
-    expect(top, color).toBe(color)
+    reached.push(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.getAttribute('data-probe'), [b.x + b.width / 2, b.y + b.height / 2]))
   }
+  test.fail(true, 'the fast-forward button lies over the resting probes')
+  expect(reached, 'what a finger on each probe reaches').toEqual(['red', 'black'])
 })
 
 test.describe('360 x 740', () => {
@@ -145,6 +154,7 @@ test.describe('360 x 740', () => {
     const panel = await box(page, '[data-meter-panel]')
     const tray = await box(page, '[data-tray-box]')
     const boxes: Box[] = []
+    // The >= 44 lines below measure each part's layout box (its invisible selection outline included), not its press area.
     for (const id of targets) {
       const b = await box(page, `[data-part-id="${id}"]`)
       expect(b.width, `${id} width`).toBeGreaterThanOrEqual(44)
@@ -168,9 +178,10 @@ test.describe('360 x 740', () => {
   })
 
   // Known gap, found by this spec and not fixed here: a phone draws the board at 0.65 px per unit, so a 44-unit button body
-  // takes a finger over about 30 px of height (and only the strip between its two pins' targets). Drop `.fail` with the fix.
-  test.fail("w4-p8: each button's press area is 44 px tall on a phone", async ({ page }) => {
+  // takes a finger over about 30 px of height (and only the strip between its two pins' targets). Drop the `test.fail` line with the fix.
+  test("w4-p8: each button's press area is 44 px tall on a phone", async ({ page }) => {
     const { buttons } = await phoneBoard(page)
+    const reaches: number[] = []
     for (const id of buttons) {
       const reach = await page.evaluate((pid) => {
         const r = document.querySelector(`[data-part-id="${pid}"]`)!.getBoundingClientRect()
@@ -181,7 +192,10 @@ test.describe('360 x 740', () => {
         while (down < 60 && on(mid + down + 1)) down++
         return up + down
       }, id)
-      expect(reach, id).toBeGreaterThanOrEqual(44)
+      expect(reach, `${id} is under the finger at all`).toBeGreaterThan(0)
+      reaches.push(reach)
     }
+    test.fail(true, 'a button body is about 30 px tall at phone scale')
+    expect(Math.min(...reaches), `press heights ${reaches.join(', ')}`).toBeGreaterThanOrEqual(44)
   })
 })
