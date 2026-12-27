@@ -56,6 +56,8 @@ const emit = defineEmits<{ drop: [item: TrayItem, cx: number, cy: number]; pick:
 const ART_VIEWBOX = '-60 -66 120 132'
 // The counter chip is wide and flat, so it gets its own frame.
 const viewBoxOf = (kind: string) => (kind === 'counter4017' ? '-192 -72 384 144' : ART_VIEWBOX)
+// Being wide and flat, it also needs a wider picture than the other parts, or its chip is too small to read.
+const artClass = (kind: string) => (kind === 'counter4017' ? 'h-9 w-16' : compact.value ? 'h-9 w-10' : 'h-9 w-12')
 // Static class names so Tailwind can see them.
 const border = { battery: 'border-lime', switch: 'border-cyan', button: 'border-cyan', lamp: 'border-magenta', led: 'border-magenta', resistor: 'border-yellow', knob: 'border-yellow', buzzer: 'border-lime', motor: 'border-yellow', transistor: 'border-lime', ldr: 'border-yellow', touch: 'border-cyan', reed: 'border-cyan', magnet: 'border-magenta', capacitor: 'border-cyan', timer555: 'border-yellow', counter4017: 'border-yellow' }
 
@@ -119,7 +121,7 @@ function pick(item: TrayItem) {
       @pointercancel="end($event, true)"
       v-tap="() => pick(item)"
     >
-      <svg :viewBox="viewBoxOf(item.kind)" :class="compact ? 'h-9 w-10' : 'h-9 w-12'" aria-hidden="true">
+      <svg :viewBox="viewBoxOf(item.kind)" :class="artClass(item.kind)" aria-hidden="true">
         <component :is="partArt[item.kind]" :lit="0" :closed="false" v-bind="artExtras(item.kind, item.params)" />
       </svg>
       <span v-if="!compact">{{ $t(`parts.${item.kind}`) }}</span>

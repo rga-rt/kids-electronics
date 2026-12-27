@@ -207,7 +207,9 @@ async function layout(page: Page, route: string, tag: string) {
       sideScroll: document.documentElement.scrollWidth > window.innerWidth || [...document.querySelectorAll('main')].some((x) => x.scrollWidth > x.clientWidth),
       taps: [...document.querySelectorAll('button, a[href]')].filter(vis).map((e) => ({ label: label(e), ...rect(e) })),
       blocks: [...document.querySelectorAll('[data-backup-code], [data-qr], [data-restore="field"], [data-restore="preview"]')].filter(vis).map((e) => ({
-        label: label(e) || e.tagName, ...rect(e), clipped: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1,
+        label: label(e) || e.tagName, ...rect(e),
+        // The restore field alone may scroll downwards, and only once it has grown to its cap of 40% of the screen.
+        clipped: e.scrollWidth > e.clientWidth + 1 || (e.scrollHeight > e.clientHeight + 1 && !(e.getAttribute('data-restore') === 'field' && e.getBoundingClientRect().height >= window.innerHeight * 0.4 - 1)),
         viewBox: e.getAttribute('viewBox'),
       })),
       main: rect(document.querySelector('main')!),
@@ -271,6 +273,15 @@ for (const lang of ['es', 'en'] as const) {
     }
   })
 }
+
+test('a very long paste on a phone: the field stops at 40% of the screen and scrolls inside', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('/restaurar')
+  const field = page.locator('[data-restore="field"]')
+  await field.fill('CHISPA1-' + 'ABCD-'.repeat(120).slice(0, 592))
+  await expect.poll(() => field.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true)
+  expect((await field.boundingBox())!.height).toBeLessThanOrEqual(0.4 * 740 + 0.5)
+})
 
 // ---- the iPhone/iPad reminder ----
 
