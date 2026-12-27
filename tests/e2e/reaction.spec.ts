@@ -150,7 +150,8 @@ for (const [width, height] of [[1024, 600], [360, 740], [390, 700], [768, 1024],
           await expect(language).toHaveText(lang === 'es' ? 'EN' : 'ES')
           await expect.poll(trouble, `${state}, ${lang}`).toBeNull()
           if (state === 'hint') await page.screenshot({ path: `test-results/probes-${width}-${lang}.png` })
-          await language.tap()
+          // A click, not a tap: on a slow runner Chromium swallows a touch tap that follows a scripted (instant, so fling-fast) drag.
+          await language.click()
         }
         await expect(language).toHaveText('EN')
         await page.waitForTimeout(150) // a refit would come a frame or two later
