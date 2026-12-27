@@ -283,7 +283,7 @@ const probePlaced = computed(() => {
 const probeR = computed(() => Math.max(view.hitR.value * 0.85, 18))
 const probeRest = computed(() => {
   const v = view.visible.value
-  const px = 1 / (view.scale.value * view.zoom.value)
+  const px = view.unitsFor(1, 0)
   const r = probeR.value
   const x = v.x + v.w - r - 8 * px
   // The slot starts 8 px down (`top-2`); the probes come 8 px below it, or take its place while it is empty.

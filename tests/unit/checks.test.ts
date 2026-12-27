@@ -117,9 +117,9 @@ describe('evaluate: reversed', () => {
   })
 })
 
-describe('evaluate: reversed beside a counter, through a button or a switch', () => {
+describe('evaluate: reversed beside a counter, through a closed contact', () => {
   // Q0 (lit) and Q1 (off) LEDs share one 330 Ω; Q1's LED sits behind a button (or a switch), its off anode reads reversed volts.
-  const behind = (closed: boolean, backwards = false, control: 'button' | 'switch' = 'button') =>
+  const behind = (closed: boolean, backwards = false, control: 'button' | 'switch' | 'touch' = 'button') =>
     w3(
       [bat(9), part('n', 'counter4017'), part('bt', control, { closed }), part('l0', 'led', { color: 'red' }), part('l1', 'led', { color: 'red' }), part('rl', 'resistor', { ohms: 330 })],
       [
@@ -132,7 +132,7 @@ describe('evaluate: reversed beside a counter, through a button or a switch', ()
     )
   const rev = (doc: CircuitDoc) => evaluate({ type: 'reversed', kind: 'led' }, doc, healthy)
 
-  it.each(['button', 'switch'] as const)('an LED behind a closed %s on a counter output is not reversed', (control) => {
+  it.each(['button', 'switch', 'touch'] as const)('an LED behind a closed %s on a counter output is not reversed', (control) => {
     const doc = behind(true, false, control)
     // The case only counts if the LED does read reversed volts, enough of them for the check to look at it.
     const res = solve(toNetlist(doc, healthy))

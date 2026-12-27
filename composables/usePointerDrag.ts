@@ -165,7 +165,7 @@ export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
     capturePointer(e)
     if (pointers.size >= 2) {
       if (joinPress(e)) return
-      for (const finger of [...held.keys()]) letGo(finger)
+      for (const finger of held.keys()) letGo(finger)
       endSingle(false)
       const [a, b] = two()
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
@@ -251,19 +251,15 @@ export function usePointerDrag({ store, view, svg, overTray, meter }: Deps) {
     }
   }
 
-  function onUp(e: PointerEvent) {
+  function lift(e: PointerEvent, completed: boolean) {
     pointers.delete(e.pointerId)
     if (letGo(e.pointerId)) return
     if (mode.t === 'pinch') { if (pointers.size < 2) mode = { t: 'none' }; return }
-    endSingle(true, e)
+    endSingle(completed, e)
   }
 
-  function onCancel(e: PointerEvent) {
-    pointers.delete(e.pointerId)
-    if (letGo(e.pointerId)) return
-    if (mode.t === 'pinch') { if (pointers.size < 2) mode = { t: 'none' }; return }
-    endSingle(false, e)
-  }
+  const onUp = (e: PointerEvent) => lift(e, true)
+  const onCancel = (e: PointerEvent) => lift(e, false)
 
   function onWheel(e: WheelEvent) {
     view.refreshScale()

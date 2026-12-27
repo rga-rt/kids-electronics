@@ -128,8 +128,8 @@ function onCounterOutput(net: Netlist): (node: string) => boolean {
     return r
   }
   for (const w of net.parts) {
-    // A held (closed) button or switch conducts like a wire, so an LED behind one is still on the output.
-    if (w.kind !== 'wire' && !((w.kind === 'button' || w.kind === 'switch') && w.params.closed === true)) continue
+    // A closed contact (button, switch, reed, touch) conducts like a wire, so an LED behind one is still on the output.
+    if (w.kind !== 'wire' && w.params.closed !== true) continue
     const a = root(w.nodes.a!), b = root(w.nodes.b!)
     if (a !== b) up.set(a, b)
   }
