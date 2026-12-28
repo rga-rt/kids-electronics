@@ -1,5 +1,5 @@
 import { test, expect, type CDPSession, type Page } from '@playwright/test'
-import { dropFromTray, holdWhile, onboard, partId, wire } from './helpers'
+import { dropFromTray, holdWhile, onboard, partId, showInTray, wire } from './helpers'
 
 test.use({ hasTouch: true, locale: 'es-MX', viewport: { width: 1024, height: 600 } })
 
@@ -113,7 +113,7 @@ test('w4-p6, "El contador": a button clocks the counter, three LEDs take the lig
   await expect(player).toHaveAttribute('data-phase', 'done')
 })
 
-test('w4-p7, "Luces que corren": a 555 clocks the counter, five LEDs chase by themselves, and the challenge passes', async ({ page }) => {
+test('w4-p7, "Luces que corren": a 555 clocks the counter, five LEDs chase by themselves, the challenge passes, and w4-p8 is next', async ({ page }) => {
   test.setTimeout(150_000)
   const cdp = await page.context().newCDPSession(page)
   await onboard(page)
@@ -145,6 +145,8 @@ test('w4-p7, "Luces que corren": a 555 clocks the counter, five LEDs chase by th
     [[u, 'out'], [n, 'clk']], [[n, 'q5'], [n, 'rst']],
   ])
   await expect(player).toHaveAttribute('data-phase', 'done', { timeout: 60_000 })
+  await page.locator('[data-action="next"]').tap()
+  await expect(page).toHaveURL(/\/proyecto\/w4-p8$/)
 })
 
 test('every pin of the counter has a hit target of at least 44 x 44 px at 1024 x 600', async ({ page }) => {
@@ -196,6 +198,18 @@ test.describe('phone', () => {
 
   test.describe('360 x 740', () => {
     test.use({ viewport: { width: 360, height: 740 }, isMobile: true })
+
+    test('the counter tray tile draws its chip at least 64 px wide, inside the screen', async ({ page }) => {
+      await openTaller(page)
+      await showInTray(page, '[data-tray-item="counter4017"]')
+      const tile = page.locator('[data-tray-item="counter4017"]')
+      expect((await tile.locator('svg').boundingBox())!.width).toBeGreaterThanOrEqual(64)
+      const box = (await tile.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(360)
+      expect(box.y + box.height).toBeLessThanOrEqual(740)
+    })
 
     test('with a clocked circuit and the meter panel open, the fast-forward hint and the panel do not overlap', async ({ page }) => {
       const cdp = await page.context().newCDPSession(page)

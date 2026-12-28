@@ -122,5 +122,5 @@ export function useCanvasView(svg: Ref<SVGSVGElement | null>) {
     pan.value = { x: c.x - zoom.value * (minX + maxX) / 2, y: c.y - zoom.value * (minY + maxY) / 2 }
   }
 
-  return { pan, zoom, scale, refreshScale, hitR, visR, snapR, capR, visible, transform, clientToView, toCanvas, anchorTo, setZoomAt, box, viewBox, centre, measure, fitContent }
+  return { pan, zoom, scale, refreshScale, unitsFor, hitR, visR, snapR, capR, visible, transform, clientToView, toCanvas, anchorTo, setZoomAt, box, viewBox, centre, measure, fitContent }
 }

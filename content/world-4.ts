@@ -12,6 +12,9 @@
 //          5 s. Two 10 kΩ give 3.4 Hz, 100 µF 0.23 Hz (passes, but takes about 45 s), 1 µF about 21 Hz, which flickers and
 //          never passes. Without Q5 on RST it still passes: Q5 has no LED, so one step a lap is dark. A reset from Q3 or Q4 (a
 //          3- or 4-LED chaser) is no flicker either: any return to 0 is no flip.
+//   w4-p8  two 10 kΩ in a row + 100 µF light GO for 2.2 s from the press of START (1.5 to 4 s), 1.9 s after letting go of a 0.3 s press.
+//          One 10 kΩ gives 1.1 s, three 3.3 s. Both lights must stay lit half a second, so CATCH has to go down within about 1.6 s
+//          of START and be held: a quick tap is not enough, and the texts say to hold it.
 import type { Project } from './schema'
 import type { TrayItem } from '../lib/circuit/doc'
 
@@ -27,7 +30,7 @@ const knob: TrayItem = { kind: 'knob', params: { ohms: 1000 } }
 const chip: TrayItem = { kind: 'timer555', params: {} }
 const counter: TrayItem = { kind: 'counter4017', params: {} }
 // A capacitor leaves the tray at the size its project needs (w4-p1 and w4-p4 1000 µF, w4-p3 470 µF), so no step waits on a tap of the
-// size button. w4-p2 and w4-p5 start at 100 µF and the challenge hints tell to tap for another size, which their checks wait for.
+// size button. w4-p8 takes the 100 µF as it comes. w4-p2 and w4-p5 start at 100 µF and the challenge hints tell to tap for another size, which their checks wait for.
 const cap10: TrayItem = { kind: 'capacitor', params: { farads: 10e-6 } }
 const cap100: TrayItem = { kind: 'capacitor', params: { farads: 100e-6 } }
 const cap470: TrayItem = { kind: 'capacitor', params: { farads: 470e-6 } }
@@ -515,6 +518,79 @@ export const WORLD_4: Project[] = [
     learned: {
       es: 'El 555 marca el ritmo y el contador cuenta los pulsos. Juntos hacen luces que corren solas.',
       en: 'The 555 keeps the beat and the counter counts the pulses. Together they make lights that run by themselves.',
+    },
+  },
+  {
+    id: 'w4-p8',
+    world: 4,
+    order: 8,
+    title: { es: 'Reflejos', en: 'Reflexes' },
+    intro: {
+      es: '¿Qué tan rápidas son tus manos? Una luz se prende un ratito. Aprieta tu botón antes de que se apague y se prenderá otra luz.',
+      en: 'How fast are your hands? A light comes on for a short time. Press your button before it goes out, and a second light comes on.',
+    },
+    tray: [battery9, chip, resistor330, resistor10k, cap100, button, led],
+    guided: [
+      {
+        text: {
+          es: 'Trae el 555 y la pila de 9 V. Pata 8, VCC, al + y pata 1, GND, al −.',
+          en: 'Bring the 555 and the 9 V battery. Pin 8, VCC, to the + and pin 1, GND, to the −.',
+        },
+        check: { type: 'allOf', checks: [{ type: 'hasPart', kind: 'timer555' }, { type: 'hasPart', kind: 'battery' }] },
+        highlight: 'timer555',
+      },
+      {
+        text: {
+          es: 'Esta es la primera luz: de la pata 3, OUT, a una resistencia de 330 Ω, un LED y el −.',
+          en: 'This is the first light: from pin 3, OUT, to a 330 Ω resistor, an LED and the −.',
+        },
+        check: { type: 'hasPart', kind: 'led' },
+        highlight: 'led',
+      },
+      {
+        text: {
+          es: 'Pata 2: resistencia de 10 kΩ al + y botón INICIO al −. Patas 6 y 7: dos resistencias de 10 kΩ en fila al + y capacitor al −. Aprieta INICIO y suelta.',
+          en: 'Pin 2: 10 kΩ resistor to + and START button to −. Pins 6 and 7: two 10 kΩ resistors in a row to +, and capacitor to −. Press START and let go.',
+        },
+        check: { type: 'holds', kind: 'led', min: 0.3, max: 4 },
+        highlight: 'capacitor',
+      },
+      {
+        text: {
+          es: 'Pata 3, OUT, al botón ATRAPAR, otra resistencia de 330 Ω, otro LED y el −. Aprieta INICIO, no toques ATRAPAR y mira cómo la primera luz se apaga sola.',
+          en: 'Pin 3, OUT, to the CATCH button, another 330 Ω resistor, another LED and the −. Press START, don’t touch CATCH, and watch the first light go out by itself.',
+        },
+        // Met when GO goes off, so a CATCH held meanwhile never meets the challenge too. The text leaves CATCH alone: letting go of it
+        // within half a second of the dark is a new circuit, and the step would start over.
+        check: { type: 'allOf', checks: [{ type: 'hasPart', kind: 'button', count: 2 }, { type: 'hasPart', kind: 'led', count: 2 }, { type: 'holds', kind: 'led', min: 0.3, max: 4 }] },
+        highlight: 'button',
+      },
+    ],
+    challenge: {
+      goal: {
+        es: '¡Atrapa la luz! Aprieta INICIO y mantén apretado ATRAPAR mientras está prendida, para que brillen los dos LEDs juntos.',
+        en: 'Catch the light! Press START, then hold CATCH while it’s on, so both LEDs glow together.',
+      },
+      tray: [battery9, chip, resistor330, resistor10k, cap100, button, led],
+      check: { type: 'lit', kind: 'led', count: 2 },
+      hints: [
+        {
+          es: '{name}, INICIO prende la primera luz unos dos segundos. ATRAPAR solo funciona mientras esa luz está prendida.',
+          en: '{name}, START lights the first LED for about two seconds. CATCH only works while that light is on.',
+        },
+        {
+          es: 'Aprieta INICIO y suelta. Apenas veas la luz, mantén apretado ATRAPAR un segundo. Un toque muy corto no alcanza.',
+          en: 'Press START and let go. As soon as you see the light, hold CATCH down for one second. A quick tap isn’t enough.',
+        },
+        {
+          es: 'Pata 3, OUT, a ATRAPAR, una resistencia de 330 Ω, el segundo LED y el −. La primera luz va ahí sin botón.',
+          en: 'Pin 3, OUT, to CATCH, a 330 Ω resistor, the second LED and the −. The first light goes there without a button.',
+        },
+      ],
+    },
+    learned: {
+      es: 'Un temporizador abre una ventana de tiempo. Un interruptor, como tu botón, decide quién pasa mientras está abierta.',
+      en: 'A timer opens a window of time. A switch, like your button, decides who gets through while it’s open.',
     },
   },
 ]

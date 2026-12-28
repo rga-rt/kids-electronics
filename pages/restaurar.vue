@@ -48,7 +48,7 @@ function readHash() {
   try { text.value = decodeURIComponent(h) } catch { text.value = h }
 }
 
-/** A pasted code is long: the field grows to show all of it instead of hiding most of it behind its own scrollbar. */
+/** A pasted code is long: the field grows to show it, up to the CSS cap (40% of the screen), so the button below stays near; beyond that it scrolls. */
 function fit() {
   const el = field.value
   if (!el) return
@@ -115,7 +115,7 @@ async function restore() {
         autocapitalize="characters"
         spellcheck="false"
         :placeholder="t('backup.restore.placeholder')"
-        class="w-full rounded-2xl border-[3px] border-cyan bg-night-3 p-3 font-mono text-xl font-bold leading-snug text-white outline-none placeholder:text-white/30 focus-visible:border-white"
+        class="max-h-[40vh] w-full rounded-2xl border-[3px] border-cyan bg-night-3 p-3 font-mono text-xl font-bold leading-snug text-white outline-none placeholder:text-white/30 focus-visible:border-white"
       />
       <p v-if="failed" data-restore="failed" role="alert" class="text-lg font-bold text-yellow">{{ t('backup.restore.importFailed') }}</p>
       <p v-if="error" data-restore="error" role="alert" class="text-lg font-bold text-yellow">{{ t(`backup.restore.error.${error}`) }}</p>

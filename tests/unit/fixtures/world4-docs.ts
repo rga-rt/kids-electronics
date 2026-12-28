@@ -2,15 +2,16 @@
 // Positions are irrelevant (checks look only at topology and simulated behavior). Pins: capacitor a (+) / b (−),
 // 555 gnd, trig, out, thr, dis, vcc, counter gnd, vcc, clk, rst, q0..q5, knob a / w / b, everything else a / b. Part ids:
 // bat, u (the 555), n (the counter), r1, r2, rl (the LED's 330 Ω), r (a lone resistor), c, led, l0..l4 (the counter's
-// LEDs), bz, k, bt (button), sw (switch), rt (the 10 kΩ on TRIG).
+// LEDs), bz, k, bt (button), sw (switch), rt (the 10 kΩ on TRIG), bc, rw, lw (w4-p8's CATCH button, its 330 Ω and the WIN LED).
 import type { CircuitDoc, PlacedPart, TerminalId } from '../../../lib/circuit/doc'
 import { toNetlist } from '../../../lib/circuit/doc'
 import { Transient } from '../../../engine/transient'
 import { derive } from '../../../engine/derive'
 import type { Netlist, SolveResult } from '../../../engine/types'
-import type { TimeCheck } from '../../../content/schema'
+import type { Check, TimeCheck } from '../../../content/schema'
 import { createTimeWatch } from '../../../lib/timeChecks'
-import { counterTick, netKey } from '../../../lib/checks'
+import { counterTick, evaluate, netKey } from '../../../lib/checks'
+import { HOLD_MS } from '../../../composables/useProjectPlayer'
 import { bat, led, part } from './world1-docs'
 import { buzzer } from './world2-docs'
 import { ohms, w3 } from './world3-docs'
@@ -83,6 +84,20 @@ export function oneShot(pressed = false, rs = 1, farads = 100e-6): CircuitDoc {
       ['bat:a', 'r:a'], ...links, [`${last}:b`, 'u:thr'], [`${last}:b`, 'u:dis'], [`${last}:b`, 'c:a'], ['c:b', 'bat:b'],
       ['u:out', 'rl:a'], ['rl:b', 'led:a'], ['led:b', 'bat:b'],
     ],
+  )
+}
+
+/** w4-p8's timing resistors, 10 kΩ each in a row: with 100 µF, GO is lit about 2.2 s. */
+export const P8_ROW = 2
+/**
+ * w4-p8: the one-shot (START is `bt`, the GO light is `led`) and the CATCH branch: OUT -> CATCH button (bc) -> 330 Ω (rw)
+ * -> the WIN light (lw) -> −.
+ */
+export function reaction({ startPressed = false, catchPressed = false, rs = P8_ROW, farads = 100e-6 }: { startPressed?: boolean; catchPressed?: boolean; rs?: number; farads?: number } = {}): CircuitDoc {
+  const go = oneShot(startPressed, rs, farads)
+  return w3(
+    [...go.parts, part('bc', 'button', { closed: catchPressed }), ohms(330, 'rw'), led('lw')],
+    [...go.wires.map((w) => [w.from, w.to] as Pair), ['u:out', 'bc:a'], ['bc:b', 'rw:a'], ['rw:b', 'lw:a'], ['lw:b', 'bat:b']],
   )
 }
 
@@ -160,10 +175,12 @@ export class Bench {
 }
 
 type Run = Array<[CircuitDoc, number]>
+type LitCheck = Extract<Check, { type: 'lit' }>
 
 /**
  * What the kid does to run each project's challenge circuit `doc`, as (circuit, seconds) pairs: the switch of w4-p1 closed
- * to fill the capacitor and then opened, the button of w4-p5 left alone, pressed quickly and let go, the rest just left to run.
+ * to fill the capacitor and then opened, the button of w4-p5 left alone, pressed quickly and let go,
+ * the two buttons of w4-p8 played as the game asks, the rest just left to run.
  */
 export const RUNS: Record<string, (doc: CircuitDoc) => Run> = {
   'w4-p1': (d) => [[setParams(d, 'sw', { closed: true }), 3], [setParams(d, 'sw', { closed: false }), 7]],
@@ -174,13 +191,32 @@ export const RUNS: Record<string, (doc: CircuitDoc) => Run> = {
   // Eight presses take three LEDs on Q0 to Q2 round twice (Q3 to Q5 are dark), the last one left for a while.
   'w4-p6': (d) => [...presses(d, 8), [setParams(d, 'bt', { closed: false }), 2]],
   'w4-p7': (d) => [[d, 12]],
+  // START pressed and let go, then CATCH held as soon as the first light is seen, and let go.
+  'w4-p8': (d) => {
+    const at = (start: boolean, held: boolean) => setParams(setParams(d, 'bt', { closed: start }), 'bc', { closed: held })
+    return [[at(false, false), 1], [at(true, false), 0.2], [at(false, false), 0.3], [at(false, true), 0.8], [at(false, false), 1]]
+  },
+}
+
+/** A `lit` check on the same clock: met once it has been true for HOLD_MS of frames without a break, as the player asks. */
+async function judgeLit(check: LitCheck, run: Run): Promise<boolean> {
+  let doc!: CircuitDoc
+  let since: number | null = null
+  let passed = false
+  const bench = new Bench((result, _net, t) => {
+    if (!evaluate(check, doc, {}, result)) since = null
+    else passed ||= t - (since ??= t) >= HOLD_MS / 1000
+  })
+  for (const [d, seconds] of run) { doc = d; await bench.show(d, seconds) }
+  return passed
 }
 
 /**
  * Runs the circuits in turn on one clock and feeds a fresh `createTimeWatch`, reset at every circuit change as the player
  * does (a chaser's watch not on a press, see `TimeWatch.ignoresPresses`), and a chaser's watch the counters' tick, as the player does.
  */
-export async function judgeRun(check: TimeCheck, run: Run): Promise<boolean> {
+export async function judgeRun(check: TimeCheck | LitCheck, run: Run): Promise<boolean> {
+  if (check.type === 'lit') return judgeLit(check, run)
   const watch = createTimeWatch(check)
   let key = ''
   let keyed: Netlist | null = null

@@ -13,6 +13,7 @@ const props = defineProps<{
   rest: Record<ProbeColor, Pt>
   drag: ProbeDrag | null
   labels: Record<ProbeColor, string>
+  /** Radius of a probe, in canvas units. */
   r: number
 }>()
 
@@ -39,7 +40,7 @@ const probes = computed(() => (['red', 'black'] as const).map((color) => {
       <line v-if="p.tip" :x1="p.handle.x" :y1="p.handle.y" :x2="p.tip.x" :y2="p.tip.y" stroke="#fff" stroke-width="1.5" stroke-linecap="round" class="pointer-events-none" />
       <g :transform="`translate(${p.handle.x} ${p.handle.y})`">
         <circle
-          :r="Math.max(r * 0.85, 18)" :fill="p.fill" stroke="#fff" stroke-width="3"
+          :r="r" :fill="p.fill" stroke="#fff" stroke-width="3"
           class="cursor-grab"
           role="img" :aria-label="labels[p.color]" :data-probe="p.color"
           :data-placed="p.tip && !drag ? 'true' : undefined"

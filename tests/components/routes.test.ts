@@ -42,13 +42,13 @@ describe('route guards', () => {
     w.unmount()
   })
 
-  it('the map shows the twenty-two project nodes of all four worlds for the active profile', async () => {
+  it('the map shows the twenty-five project nodes of all four worlds for the active profile', async () => {
     await useProfilesStore().create('Sofi', 10, 'lumi')
     const router = useRouter()
     await router.push('/mapa')
     const w = await mountSuspended(App, { route: '/mapa' })
-    await until(() => w.findAll('[data-node]').length === 24)
-    expect(w.findAll('[data-node]')).toHaveLength(24)
+    await until(() => w.findAll('[data-node]').length === 25)
+    expect(w.findAll('[data-node]')).toHaveLength(25)
     expect(w.find('[data-node="w1-p1"]').attributes('data-recommended')).toBe('true')
     w.unmount()
   })
@@ -58,7 +58,7 @@ describe('route guards', () => {
     const router = useRouter()
     await router.push('/mapa')
     const w = await mountSuspended(App, { route: '/mapa' })
-    await until(() => w.findAll('[data-node]').length === 24)
+    await until(() => w.findAll('[data-node]').length === 25)
     const links = w.findAll('[data-action="sandbox"]')
     expect(links).toHaveLength(1)
     expect(links[0]!.element.tagName).toBe('A')

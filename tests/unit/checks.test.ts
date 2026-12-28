@@ -9,7 +9,7 @@ import { derive } from '../../engine/derive'
 import { toNetlist } from '../../lib/circuit/doc'
 import { bat, btn, controlParallel, healthy, lamp, led, loop, part, poppedHealth, res, sw, wire } from './fixtures/world1-docs'
 import { SOLUTIONS_2, buzzer, knob, motor, rheo, switchedMotor } from './fixtures/world2-docs'
-import { npnMotor, sensorLed, transistorLed } from './fixtures/world3-docs'
+import { npnMotor, sensorLed, transistorLed, w3 } from './fixtures/world3-docs'
 
 const empty: CircuitDoc = { parts: [], wires: [] }
 
@@ -115,6 +115,32 @@ describe('evaluate: reversed', () => {
       expect(evaluate({ type: 'reversed', kind: 'led' }, doc, healthy)).toBe(false)
     }
   })
+})
+
+describe('evaluate: reversed beside a counter, through a closed contact', () => {
+  // Q0 (lit) and Q1 (off) LEDs share one 330 Ω; Q1's LED sits behind a button (or a switch), its off anode reads reversed volts.
+  const behind = (closed: boolean, backwards = false, control: 'button' | 'switch' | 'touch' = 'button') =>
+    w3(
+      [bat(9), part('n', 'counter4017'), part('bt', control, { closed }), part('l0', 'led', { color: 'red' }), part('l1', 'led', { color: 'red' }), part('rl', 'resistor', { ohms: 330 })],
+      [
+        ['bat:a', 'n:vcc'], ['bat:b', 'n:gnd'], ['n:rst', 'bat:b'], ['rl:b', 'bat:b'],
+        ...(backwards ? [] : [['n:q0', 'l0:a'], ['l0:b', 'rl:a']]),
+        ...(backwards
+          ? [['n:q0', 'bt:a'], ['bt:b', 'l1:b'], ['l1:a', 'rl:a']] // the lit Q0 drives the cathode
+          : [['n:q1', 'bt:a'], ['bt:b', 'l1:a'], ['l1:b', 'rl:a']]),
+      ] as Array<[never, never]>,
+    )
+  const rev = (doc: CircuitDoc) => evaluate({ type: 'reversed', kind: 'led' }, doc, healthy)
+
+  it.each(['button', 'switch', 'touch'] as const)('an LED behind a closed %s on a counter output is not reversed', (control) => {
+    const doc = behind(true, false, control)
+    // The case only counts if the LED does read reversed volts, enough of them for the check to look at it.
+    const res = solve(toNetlist(doc, healthy))
+    expect(res.ok && res.parts.l1!.voltage).toBeLessThan(-0.5)
+    expect(rev(doc)).toBe(false)
+  })
+  it('an LED behind an open button is not reversed either', () => expect(rev(behind(false))).toBe(false))
+  it('an LED really backwards behind the closed button is still reported', () => expect(rev(behind(true, true))).toBe(true))
 })
 
 describe('evaluate: allOf', () => {

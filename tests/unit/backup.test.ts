@@ -214,6 +214,14 @@ describe('backup codec', () => {
       expect(back.projects).toEqual({ 'w4-p6': { stars: 2, hintsUsed: 1 }, 'w4-p7': { stars: 3, hintsUsed: 0 } })
     })
 
+    it('w4-p8 round-trips beside older projects, and the codes from before it still decode without it', () => {
+      const back = ok(encodeBackup(profile, { ...fullIn, projects: { ...fullIn.projects, 'w4-p8': { stars: 3, completedAt: 1, hintsUsed: 2 } } }))
+      expect(back.projects).toEqual({ ...fullData.projects, 'w4-p8': { stars: 3, hintsUsed: 2 } })
+      expect(back.badges).toEqual(fullData.badges)
+      expect(ok(GOLDEN_FULL).projects).toEqual(fullData.projects)
+      expect(ok(GOLDEN_13).projects).toEqual({ 'w4-p5': { stars: 3, hintsUsed: 0 } })
+    })
+
     it('encodes that data to exactly the golden codes', () => {
       expect(encodeBackup(profile, fullIn)).toBe(GOLDEN_FULL)
       expect(encodeBackup({ ...profile, id: 'p1', name: 'Ana', age: 8, avatar: 'zum' }, { profileId: 'p1', projects: {} })).toBe(GOLDEN_MIN)
